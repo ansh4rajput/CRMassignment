@@ -1,0 +1,223 @@
+import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { useState } from "react";
+import { useServerFn } from "@tanstack/react-start";
+import {
+  getAssignmentDetail,
+  getMessages,
+  getAssignmentFiles,
+  getTimeline,
+  updateAssignmentStatus,
+  sendStaffMessage,
+  deleteAssignment as deleteAssignmentFn,
+  updateAssignmentNotes,
+  deleteAssignmentFile,
+  getStaffFileDownloadUrl,
+} from "@/lib/assignments.functions";
+import { Button } from "@/components/ui/button";
+import { Textarea } from "@/components/ui/textarea";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { StatusBadge, PriorityBadge } from "@/components/status-badge";
+import { ChatPanel, type ChatMessage } from "@/components/chat-panel";
+import { FilesPanel, type FileItem } from "@/components/files-panel";
+import { TimelinePanel } from "@/components/timeline-panel";
+import { ArrowLeft, Trash2, Loader2, Lock } from "lucide-react";
+import { toast } from "sonner";
+import { formatDate, formatPrice, ASSIGNMENT_STATUSES, STATUS_LABEL } from "@/lib/format";
+import { uploadStaffFile } from "@/lib/staff";
+
+export const Route = createFileRoute("/_authenticated/assignments/$id")({
+  head: () => ({ meta: [{ title: "Assignment — Scholaris" }] }),
+  component: AssignmentDetailPage,
+});
+
+function AssignmentDetailPage() {
+  const { id } = Route.useParams();
+  const qc = useQueryClient();
+  const navigate = useNavigate();
+  const { user } = Route.useRouteContext();
+  const staffName = user?.name ?? "Staff";
+
+  const getDetail = useServerFn(getAssignmentDetail);
+  const getMessagesFn = useServerFn(getMessages);
+  const getFiles = useServerFn(getAssignmentFiles);
+  const getTimelineFn = useServerFn(getTimeline);
+  const doUpdateStatus = useServerFn(updateAssignmentStatus);
+  const doSendMessage = useServerFn(sendStaffMessage);
+  const doDeleteAssignment = useServerFn(deleteAssignmentFn);
+  const doUpdateNotes = useServerFn(updateAssignmentNotes);
+  const doDeleteFile = useServerFn(deleteAssignmentFile);
+  const doGetDownloadUrl = useServerFn(getStaffFileDownloadUrl);
+
+  const { data: a, refetch: refetchA } = useQuery({
+    queryKey: ["assignment", id],
+    queryFn: () => getDetail({ data: { id } }),
+  });
+
+  const { data: messages = [], refetch: refetchMessages } = useQuery({
+    queryKey: ["assignment-messages", id],
+    queryFn: (): Promise<ChatMessage[]> => getMessagesFn({ data: { assignmentId: id } }) as Promise<ChatMessage[]>,
+    refetchInterval: 4000,
+  });
+
+  const { data: files = [], refetch: refetchFiles } = useQuery({
+    queryKey: ["assignment-files", id],
+    queryFn: (): Promise<FileItem[]> => getFiles({ data: { assignmentId: id } }) as Promise<FileItem[]>,
+  });
+
+  const { data: timeline = [] } = useQuery({
+    queryKey: ["assignment-timeline", id],
+    queryFn: () => getTimelineFn({ data: { assignmentId: id } }),
+  });
+
+  async function updateStatus(newStatus: string) {
+    if (!a) return;
+    try {
+      await doUpdateStatus({ data: { id, status: newStatus } });
+      toast.success("Status updated");
+      qc.invalidateQueries({ queryKey: ["assignment", id] });
+      qc.invalidateQueries({ queryKey: ["assignment-timeline", id] });
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : "Failed");
+    }
+  }
+
+  async function sendMessage(body: string) {
+    await doSendMessage({ data: { assignmentId: id, body } });
+  }
+
+  async function deleteAssignment() {
+    if (!confirm("Delete this assignment permanently?")) return;
+    try {
+      await doDeleteAssignment({ data: { id } });
+      toast.success("Deleted");
+      navigate({ to: "/users" });
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : "Failed");
+    }
+  }
+
+  async function saveNotes(notes: string) {
+    try {
+      await doUpdateNotes({ data: { id, internalNotes: notes } });
+      toast.success("Notes saved");
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : "Failed");
+    }
+    refetchA();
+  }
+
+  async function deleteFile(f: FileItem) {
+    await doDeleteFile({ data: { fileId: f.id } });
+    refetchFiles();
+  }
+
+  if (!a) return <div className="grid h-40 place-items-center"><Loader2 className="size-5 animate-spin text-muted-foreground" /></div>;
+
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  const client = a.clients as any;
+
+  return (
+    <div className="space-y-6">
+      <Link to="/users/$id" params={{ id: client?.id ?? "" }} className="inline-flex items-center gap-1.5 text-sm text-muted-foreground hover:text-foreground">
+        <ArrowLeft className="size-4" /> Back to {client?.name}
+      </Link>
+
+      <div className="card-soft p-5 md:p-6">
+        <div className="flex flex-wrap items-start justify-between gap-4">
+          <div className="min-w-0">
+            <h1 className="text-2xl font-semibold tracking-tight md:text-3xl">{a.title}</h1>
+            <div className="mt-3 flex flex-wrap items-center gap-3 text-sm">
+              <StatusBadge status={a.status} />
+              <PriorityBadge priority={a.priority} />
+              <span className="text-muted-foreground">Due {formatDate(a.deadline)}</span>
+              <span className="text-muted-foreground">{formatPrice(a.price)}</span>
+            </div>
+            <div className="mt-2 text-sm text-muted-foreground">
+              Client: <span className="text-foreground">{client?.name}</span>
+              {a.assigned_staff && <> · Staff: <span className="text-foreground">{a.assigned_staff}</span></>}
+            </div>
+          </div>
+          <div className="flex items-center gap-2">
+            <Select value={a.status} onValueChange={updateStatus}>
+              <SelectTrigger className="h-10 w-[160px] rounded-full"><SelectValue /></SelectTrigger>
+              <SelectContent>
+                {ASSIGNMENT_STATUSES.map((s) => (<SelectItem key={s} value={s}>{STATUS_LABEL[s]}</SelectItem>))}
+              </SelectContent>
+            </Select>
+            <Button variant="ghost" size="icon" onClick={deleteAssignment}><Trash2 className="size-4 text-destructive" /></Button>
+          </div>
+        </div>
+      </div>
+
+      <Tabs defaultValue="overview">
+        <TabsList className="w-full justify-start overflow-x-auto rounded-full bg-muted p-1 md:w-auto">
+          <TabsTrigger value="overview" className="rounded-full">Overview</TabsTrigger>
+          <TabsTrigger value="chat" className="rounded-full">Chat</TabsTrigger>
+          <TabsTrigger value="files" className="rounded-full">Files</TabsTrigger>
+          <TabsTrigger value="timeline" className="rounded-full">Timeline</TabsTrigger>
+          <TabsTrigger value="notes" className="rounded-full"><Lock className="mr-1 size-3" />Notes</TabsTrigger>
+        </TabsList>
+
+        <TabsContent value="overview" className="mt-5 space-y-3">
+          <div className="card-soft p-5">
+            <div className="mb-1 text-xs font-medium uppercase tracking-wide text-muted-foreground">Description</div>
+            <div className="whitespace-pre-wrap text-sm">{a.description || <span className="text-muted-foreground">No description.</span>}</div>
+          </div>
+        </TabsContent>
+
+        <TabsContent value="chat" className="mt-5">
+          <ChatPanel
+            me={{ type: "staff", name: staffName }}
+            send={sendMessage}
+            initialMessages={messages}
+            refetch={refetchMessages}
+          />
+        </TabsContent>
+
+        <TabsContent value="files" className="mt-5">
+          <FilesPanel
+            files={files}
+            canUpload
+            onUpload={async (file) => {
+              await uploadStaffFile(id, file);
+              refetchFiles();
+            }}
+            onDownload={async (f) => (await doGetDownloadUrl({ data: { fileId: f.id } })).url}
+            onDelete={deleteFile}
+          />
+        </TabsContent>
+
+        <TabsContent value="timeline" className="mt-5">
+          <TimelinePanel events={timeline} />
+        </TabsContent>
+
+        <TabsContent value="notes" className="mt-5">
+          <InternalNotes initial={a.internal_notes ?? ""} onSave={saveNotes} />
+        </TabsContent>
+      </Tabs>
+    </div>
+  );
+}
+
+function InternalNotes({ initial, onSave }: { initial: string; onSave: (v: string) => Promise<void> }) {
+  const [v, setV] = useState(initial);
+  const [saving, setSaving] = useState(false);
+  return (
+    <div className="card-soft space-y-3 p-5">
+      <div className="flex items-center gap-2 text-sm text-muted-foreground">
+        <Lock className="size-4" /> Only staff can see these notes.
+      </div>
+      <Textarea rows={8} value={v} onChange={(e) => setV(e.target.value)} className="rounded-xl" placeholder="Write anything the client shouldn't see..." />
+      <Button
+        onClick={async () => { setSaving(true); await onSave(v); setSaving(false); }}
+        disabled={saving}
+        className="rounded-full"
+      >
+        {saving && <Loader2 className="mr-2 size-4 animate-spin" />} Save notes
+      </Button>
+    </div>
+  );
+}
+

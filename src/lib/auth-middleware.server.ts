@@ -1,0 +1,11 @@
+// Server-only. Call `requireStaffUser()` as the first line of every staff-facing
+// server function handler — a route's beforeLoad guard is UX only, it does not
+// protect the RPC endpoint itself.
+import { findValidSession, readSessionCookie, type StaffUser } from "./auth.server";
+
+export function requireStaffUser(): StaffUser {
+  const token = readSessionCookie();
+  const staffUser = token ? findValidSession(token) : null;
+  if (!staffUser) throw new Error("Unauthorized");
+  return staffUser;
+}
