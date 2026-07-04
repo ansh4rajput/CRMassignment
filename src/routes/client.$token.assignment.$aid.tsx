@@ -1,3 +1,4 @@
+import { useRef, useState } from "react";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
 import { useQuery } from "@tanstack/react-query";
@@ -6,8 +7,9 @@ import { StatusBadge } from "@/components/status-badge";
 import { ChatPanel } from "@/components/chat-panel";
 import { FilesPanel } from "@/components/files-panel";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { ArrowLeft, Loader2, Clock, Calendar, User } from "lucide-react";
-import { formatDate, formatDateTime, formatPrice } from "@/lib/format";
+import { ArrowLeft, Loader2, Clock, Calendar, User, Upload, FileIcon } from "lucide-react";
+import { formatDate, formatDateTime, formatBytes, formatPrice } from "@/lib/format";
+import { toast } from "sonner";
 
 export const Route = createFileRoute("/client/$token/assignment/$aid")({
   ssr: false,
@@ -20,6 +22,9 @@ function ClientAssignmentPage() {
   const fetchAssignment = useServerFn(getClientAssignment);
   const sendMsg = useServerFn(clientSendMessage);
   const getUrl = useServerFn(clientGetFileUrl);
+  const [tab, setTab] = useState("chat");
+  const [uploading, setUploading] = useState(false);
+  const fileInputRef = useRef<HTMLInputElement>(null);
 
   const { data, isLoading, refetch } = useQuery({
     queryKey: ["client-assignment", token, aid],
@@ -37,6 +42,24 @@ function ClientAssignmentPage() {
 
   const { assignment, client, messages, files, timeline } = data;
   const lastEvent = timeline[timeline.length - 1];
+
+  async function uploadFile(file: File) {
+    setUploading(true);
+    try {
+      const formData = new FormData();
+      formData.append("file", file);
+      formData.append("assignmentId", aid);
+      formData.append("clientToken", token);
+      const res = await fetch("/api/upload", { method: "POST", body: formData });
+      if (!res.ok) throw new Error(await res.text().catch(() => "Upload failed"));
+      await refetch();
+      toast.success("Uploaded");
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : "Upload failed");
+    } finally {
+      setUploading(false);
+    }
+  }
 
   return (
     <div className="min-h-screen bg-background pb-12">
@@ -60,35 +83,100 @@ function ClientAssignmentPage() {
       </header>
 
       <main className="mx-auto max-w-3xl px-4 py-5">
-        <Tabs defaultValue="chat">
+        <input
+          ref={fileInputRef}
+          type="file"
+          className="hidden"
+          onChange={(e) => {
+            const file = e.target.files?.[0];
+            e.target.value = "";
+            if (file) uploadFile(file);
+          }}
+        />
+        <Tabs value={tab} onValueChange={setTab}>
           <TabsList className="w-full justify-start rounded-full bg-muted p-1">
             <TabsTrigger value="chat" className="flex-1 rounded-full">Chat</TabsTrigger>
             <TabsTrigger value="files" className="flex-1 rounded-full">Files</TabsTrigger>
             <TabsTrigger value="status" className="flex-1 rounded-full">Status</TabsTrigger>
           </TabsList>
 
-          <TabsContent value="chat" className="mt-5">
+          <TabsContent value="chat" className="mt-5 space-y-4">
             <ChatPanel
               me={{ type: "client", name: client.name }}
               initialMessages={messages as never}
               refetch={refetch}
               send={async (body) => { await sendMsg({ data: { token, assignmentId: aid, body } }); }}
             />
+
+            <div className="grid grid-cols-2 gap-3">
+              <div className="card-soft p-4">
+                <div className="flex items-center justify-between">
+                  <span className="text-sm font-medium">Files</span>
+                  <button onClick={() => setTab("files")} className="text-xs text-muted-foreground hover:text-foreground">
+                    See all
+                  </button>
+                </div>
+                <button
+                  onClick={() => fileInputRef.current?.click()}
+                  disabled={uploading}
+                  className="mt-3 flex w-full items-center justify-center gap-2 rounded-xl border-2 border-dashed border-border py-3 text-xs font-medium text-muted-foreground hover:border-primary/40 hover:text-foreground disabled:opacity-60"
+                >
+                  {uploading ? <Loader2 className="size-3.5 animate-spin" /> : <Upload className="size-3.5" />}
+                  Upload File
+                </button>
+                <div className="mt-3 space-y-2">
+                  {files.slice(0, 2).map((f) => (
+                    <div key={f.id} className="flex min-w-0 items-center gap-2 text-xs">
+                      <FileIcon className="size-3.5 shrink-0 text-muted-foreground" />
+                      <div className="min-w-0 flex-1">
+                        <div className="truncate font-medium">{f.file_name}</div>
+                        <div className="text-muted-foreground">
+                          {formatBytes(f.file_size)} · {formatDate(f.created_at)}
+                        </div>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              </div>
+
+              <div className="card-soft p-4">
+                <div className="flex items-center justify-between">
+                  <span className="text-sm font-medium">Status</span>
+                  <button onClick={() => setTab("status")} className="text-xs text-muted-foreground hover:text-foreground">
+                    View all
+                  </button>
+                </div>
+                <div className="mt-3">
+                  <StatusBadge status={assignment.status} />
+                </div>
+                <div className="mt-3 space-y-2 text-xs">
+                  {assignment.assigned_staff && (
+                    <div className="flex items-center gap-2">
+                      <User className="size-3.5 shrink-0 text-muted-foreground" />
+                      <span className="text-muted-foreground">Writer:</span>
+                      <span className="font-medium">{assignment.assigned_staff}</span>
+                    </div>
+                  )}
+                  <div className="flex items-center gap-2">
+                    <Calendar className="size-3.5 shrink-0 text-muted-foreground" />
+                    <span className="text-muted-foreground">Deadline:</span>
+                    <span className="font-medium">{formatDate(assignment.deadline)}</span>
+                  </div>
+                  <div className="flex items-center gap-2">
+                    <Clock className="size-3.5 shrink-0 text-muted-foreground" />
+                    <span className="text-muted-foreground">Updated:</span>
+                    <span className="font-medium">{formatDateTime(lastEvent?.created_at ?? assignment.updated_at)}</span>
+                  </div>
+                </div>
+              </div>
+            </div>
           </TabsContent>
 
           <TabsContent value="files" className="mt-5">
             <FilesPanel
               files={files}
               canUpload
-              onUpload={async (file) => {
-                const formData = new FormData();
-                formData.append("file", file);
-                formData.append("assignmentId", aid);
-                formData.append("clientToken", token);
-                const res = await fetch("/api/upload", { method: "POST", body: formData });
-                if (!res.ok) throw new Error(await res.text().catch(() => "Upload failed"));
-                refetch();
-              }}
+              onUpload={uploadFile}
               onDownload={async (f) => {
                 const r = await getUrl({ data: { token, fileId: f.id } });
                 return r.url;
