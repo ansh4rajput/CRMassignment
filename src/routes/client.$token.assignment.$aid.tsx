@@ -13,7 +13,7 @@ import { formatDate, STATUS_PROGRESS } from "@/lib/format";
 
 export const Route = createFileRoute("/client/$token/assignment/$aid")({
   ssr: false,
-  head: () => ({ meta: [{ title: "Assignment — Scholaris" }, { name: "robots", content: "noindex, nofollow" }] }),
+  head: () => ({ meta: [{ title: "Assignment — Assignment CRM" }, { name: "robots", content: "noindex, nofollow" }] }),
   component: ClientAssignmentPage,
 });
 

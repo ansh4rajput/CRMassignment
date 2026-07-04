@@ -11,8 +11,8 @@ import { toast } from "sonner";
 export const Route = createFileRoute("/auth")({
   head: () => ({
     meta: [
-      { title: "Sign in — Scholaris" },
-      { name: "description", content: "Staff sign in to Scholaris." },
+      { title: "Sign in — Assignment CRM" },
+      { name: "description", content: "Staff sign in to Assignment CRM." },
       { name: "robots", content: "noindex" },
     ],
   }),
@@ -47,7 +47,7 @@ function AuthPage() {
           <div className="grid size-14 place-items-center rounded-2xl bg-primary text-primary-foreground shadow-[var(--shadow-elevated)]">
             <GraduationCap className="size-7" />
           </div>
-          <h1 className="mt-5 text-2xl font-semibold tracking-tight">Scholaris</h1>
+          <h1 className="mt-5 text-2xl font-semibold tracking-tight">Assignment CRM</h1>
           <p className="mt-1 text-sm text-muted-foreground">Staff sign in</p>
         </div>
 

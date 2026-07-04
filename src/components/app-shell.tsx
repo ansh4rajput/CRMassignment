@@ -31,7 +31,7 @@ export function AppShell({ children, userEmail }: { children: ReactNode; userEma
             <GraduationCap className="size-5" />
           </div>
           <div className="leading-tight">
-            <div className="text-sm font-semibold">Scholaris</div>
+            <div className="text-sm font-semibold">Assignment CRM</div>
             <div className="text-xs text-muted-foreground">Client portal</div>
           </div>
         </div>
@@ -75,7 +75,7 @@ export function AppShell({ children, userEmail }: { children: ReactNode; userEma
           <div className="grid size-8 place-items-center rounded-lg bg-primary text-primary-foreground">
             <GraduationCap className="size-4" />
           </div>
-          <span className="text-sm font-semibold">Scholaris</span>
+          <span className="text-sm font-semibold">Assignment CRM</span>
         </div>
         <Button variant="ghost" size="sm" onClick={signOut}>
           <LogOut className="size-4" />

@@ -19,7 +19,7 @@ import { formatDate, formatPrice, ASSIGNMENT_STATUSES, STATUS_LABEL, PRIORITIES 
 import { clientPortalUrl } from "@/lib/staff";
 
 export const Route = createFileRoute("/_authenticated/users/$id")({
-  head: () => ({ meta: [{ title: "User — Scholaris" }] }),
+  head: () => ({ meta: [{ title: "User — Assignment CRM" }] }),
   component: UserDetailPage,
 });
 

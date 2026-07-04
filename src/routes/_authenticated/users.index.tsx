@@ -13,7 +13,7 @@ import { formatDate } from "@/lib/format";
 import { clientPortalUrl } from "@/lib/staff";
 
 export const Route = createFileRoute("/_authenticated/users/")({
-  head: () => ({ meta: [{ title: "Users — Scholaris" }] }),
+  head: () => ({ meta: [{ title: "Users — Assignment CRM" }] }),
   component: UsersPage,
 });
 

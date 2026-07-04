@@ -11,7 +11,7 @@ export const Route = createFileRoute("/client/$token/")({
   ssr: false,
   head: () => ({
     meta: [
-      { title: "Your Portal — Scholaris" },
+      { title: "Your Portal — Assignment CRM" },
       { name: "robots", content: "noindex, nofollow" },
     ],
   }),
@@ -68,7 +68,7 @@ function ClientPortalPage() {
               <GraduationCap className="size-5" />
             </div>
             <div>
-              <div className="text-sm font-semibold">Scholaris</div>
+              <div className="text-sm font-semibold">Assignment CRM</div>
               <div className="text-xs text-muted-foreground">Your workspace</div>
             </div>
           </div>

@@ -8,7 +8,7 @@ import { formatDate } from "@/lib/format";
 import { cn } from "@/lib/utils";
 
 export const Route = createFileRoute("/_authenticated/dashboard")({
-  head: () => ({ meta: [{ title: "Dashboard — Scholaris" }] }),
+  head: () => ({ meta: [{ title: "Dashboard — Assignment CRM" }] }),
   component: DashboardPage,
 });
 

@@ -7,7 +7,7 @@ import { FilesPanel, type FileItem } from "@/components/files-panel";
 import { Loader2 } from "lucide-react";
 
 export const Route = createFileRoute("/_authenticated/files")({
-  head: () => ({ meta: [{ title: "Files — Scholaris" }] }),
+  head: () => ({ meta: [{ title: "Files — Assignment CRM" }] }),
   component: FilesPage,
 });
 

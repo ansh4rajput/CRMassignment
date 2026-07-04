@@ -28,7 +28,7 @@ import { formatDate, formatPrice, ASSIGNMENT_STATUSES, STATUS_LABEL } from "@/li
 import { uploadStaffFile } from "@/lib/staff";
 
 export const Route = createFileRoute("/_authenticated/assignments/$id")({
-  head: () => ({ meta: [{ title: "Assignment — Scholaris" }] }),
+  head: () => ({ meta: [{ title: "Assignment — Assignment CRM" }] }),
   component: AssignmentDetailPage,
 });
 
