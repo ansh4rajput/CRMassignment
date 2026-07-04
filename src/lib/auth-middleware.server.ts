@@ -3,9 +3,9 @@
 // protect the RPC endpoint itself.
 import { findValidSession, readSessionCookie, type StaffUser } from "./auth.server";
 
-export function requireStaffUser(): StaffUser {
+export async function requireStaffUser(): Promise<StaffUser> {
   const token = readSessionCookie();
-  const staffUser = token ? findValidSession(token) : null;
+  const staffUser = token ? await findValidSession(token) : null;
   if (!staffUser) throw new Error("Unauthorized");
   return staffUser;
 }

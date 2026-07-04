@@ -6,7 +6,7 @@ export const Route = createFileRoute("/api/upload")({
   server: {
     handlers: {
       POST: async ({ request }) => {
-        const { db, newId, nowIso } = await import("@/lib/db.server");
+        const { supabase } = await import("@/lib/supabase.server");
         const { readSessionCookie, findValidSession } = await import("@/lib/auth.server");
         const { buildStoragePath, saveFile } = await import("@/lib/storage.server");
 
@@ -26,19 +26,24 @@ export const Route = createFileRoute("/api/upload")({
         let uploaderName: string;
 
         if (typeof clientToken === "string" && clientToken) {
-          const client = db.prepare("SELECT id, name FROM clients WHERE client_token = ?").get(clientToken) as
-            | { id: string; name: string }
-            | undefined;
+          const { data: client } = await supabase
+            .from("clients")
+            .select("id, name")
+            .eq("client_token", clientToken)
+            .maybeSingle();
           if (!client) return new Response("Invalid or expired link", { status: 403 });
-          const assignment = db
-            .prepare("SELECT id FROM assignments WHERE id = ? AND client_id = ?")
-            .get(assignmentId, client.id);
+          const { data: assignment } = await supabase
+            .from("assignments")
+            .select("id")
+            .eq("id", assignmentId)
+            .eq("client_id", client.id)
+            .maybeSingle();
           if (!assignment) return new Response("Assignment not found", { status: 404 });
           uploaderType = "client";
           uploaderName = client.name;
         } else {
           const token = readSessionCookie();
-          const staffUser = token ? findValidSession(token) : null;
+          const staffUser = token ? await findValidSession(token) : null;
           if (!staffUser) return new Response("Unauthorized", { status: 401 });
           uploaderType = "staff";
           uploaderName = staffUser.name;
@@ -46,24 +51,35 @@ export const Route = createFileRoute("/api/upload")({
 
         const storagePath = buildStoragePath(assignmentId, uploaderType, file.name);
         const buffer = Buffer.from(await file.arrayBuffer());
-        await saveFile(storagePath, buffer);
+        await saveFile(storagePath, buffer, file.type);
 
-        const id = newId();
-        const now = nowIso();
-        const tx = db.transaction(() => {
-          db.prepare(
-            `INSERT INTO files (id, assignment_id, uploader_type, uploader_name, file_name, storage_path, file_size, mime_type, visibility, created_at)
-             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-          ).run(id, assignmentId, uploaderType, uploaderName, file.name, storagePath, file.size, file.type || null, visibility, now);
-          db.prepare(
-            `INSERT INTO timeline_events (id, assignment_id, event_type, description, actor_type, actor_name, visibility, created_at)
-             VALUES (?, ?, 'file_uploaded', ?, ?, ?, ?, ?)`,
-          ).run(newId(), assignmentId, `${uploaderName} uploaded ${file.name}`, uploaderType, uploaderName, visibility, now);
+        const { data: fileRow, error } = await supabase
+          .from("files")
+          .insert({
+            assignment_id: assignmentId,
+            uploader_type: uploaderType,
+            uploader_name: uploaderName,
+            file_name: file.name,
+            storage_path: storagePath,
+            file_size: file.size,
+            mime_type: file.type || null,
+            visibility,
+          })
+          .select("id, created_at")
+          .single();
+        if (error) throw error;
+
+        await supabase.from("timeline_events").insert({
+          assignment_id: assignmentId,
+          event_type: "file_uploaded",
+          description: `${uploaderName} uploaded ${file.name}`,
+          actor_type: uploaderType,
+          actor_name: uploaderName,
+          visibility,
         });
-        tx();
 
         return Response.json({
-          id,
+          id: fileRow.id,
           assignmentId,
           fileName: file.name,
           storagePath,
@@ -72,7 +88,7 @@ export const Route = createFileRoute("/api/upload")({
           uploaderType,
           uploaderName,
           visibility,
-          createdAt: now,
+          createdAt: fileRow.created_at,
         });
       },
     },

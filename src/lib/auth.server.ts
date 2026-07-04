@@ -1,7 +1,7 @@
 // Server-only session + password primitives.
 import crypto from "node:crypto";
 import { getCookie, setCookie, deleteCookie } from "@tanstack/react-start/server";
-import { db, newId, nowIso } from "./db.server.ts";
+import { supabase, nowIso } from "./supabase.server.ts";
 
 const SESSION_COOKIE = "session";
 const SESSION_TTL_MS = 30 * 24 * 60 * 60 * 1000; // 30 days
@@ -67,36 +67,36 @@ function hashToken(rawToken: string): string {
   return crypto.createHash("sha256").update(rawToken).digest("hex");
 }
 
-export function createSession(staffUserId: string): string {
+export async function createSession(staffUserId: string): Promise<string> {
   const rawToken = crypto.randomBytes(32).toString("base64url");
   const expiresAt = new Date(Date.now() + SESSION_TTL_MS).toISOString();
-  db.prepare("INSERT INTO sessions (id, staff_user_id, expires_at, created_at) VALUES (?, ?, ?, ?)").run(
-    hashToken(rawToken),
-    staffUserId,
-    expiresAt,
-    nowIso(),
-  );
+  const { error } = await supabase
+    .from("sessions")
+    .insert({ id: hashToken(rawToken), staff_user_id: staffUserId, expires_at: expiresAt, created_at: nowIso() });
+  if (error) throw error;
   return rawToken;
 }
 
-export function revokeAllSessionsForUser(staffUserId: string): void {
-  db.prepare("DELETE FROM sessions WHERE staff_user_id = ?").run(staffUserId);
+export async function revokeAllSessionsForUser(staffUserId: string): Promise<void> {
+  const { error } = await supabase.from("sessions").delete().eq("staff_user_id", staffUserId);
+  if (error) throw error;
 }
 
-export function revokeSessionByRawToken(rawToken: string): void {
-  db.prepare("DELETE FROM sessions WHERE id = ?").run(hashToken(rawToken));
+export async function revokeSessionByRawToken(rawToken: string): Promise<void> {
+  const { error } = await supabase.from("sessions").delete().eq("id", hashToken(rawToken));
+  if (error) throw error;
 }
 
-export function findValidSession(rawToken: string): StaffUser | null {
-  const row = db
-    .prepare(
-      `SELECT su.id as id, su.email as email, su.name as name
-       FROM sessions s
-       JOIN staff_users su ON su.id = s.staff_user_id
-       WHERE s.id = ? AND s.expires_at > ?`,
-    )
-    .get(hashToken(rawToken), nowIso()) as StaffUser | undefined;
-  return row ?? null;
+export async function findValidSession(rawToken: string): Promise<StaffUser | null> {
+  const { data } = await supabase
+    .from("sessions")
+    .select("expires_at, staff_users(id, email, name)")
+    .eq("id", hashToken(rawToken))
+    .gt("expires_at", nowIso())
+    .maybeSingle();
+  if (!data) return null;
+  const staffUser = data.staff_users as unknown as StaffUser | null;
+  return staffUser ?? null;
 }
 
 // --- Cookie helpers ---
@@ -121,21 +121,22 @@ export function readSessionCookie(): string | null {
 
 // --- Staff user lookups (used by login + seed script) ---
 
-export function findStaffUserByEmail(email: string): (StaffUser & { passwordHash: string }) | null {
-  const row = db
-    .prepare("SELECT id, email, name, password_hash as passwordHash FROM staff_users WHERE email = ?")
-    .get(email) as (StaffUser & { passwordHash: string }) | undefined;
-  return row ?? null;
+export async function findStaffUserByEmail(email: string): Promise<(StaffUser & { passwordHash: string }) | null> {
+  const { data } = await supabase
+    .from("staff_users")
+    .select("id, email, name, password_hash")
+    .eq("email", email)
+    .maybeSingle();
+  if (!data) return null;
+  return { id: data.id, email: data.email, name: data.name, passwordHash: data.password_hash };
 }
 
-export function createStaffUser(email: string, passwordHash: string, name: string): StaffUser {
-  const id = newId();
-  db.prepare("INSERT INTO staff_users (id, email, password_hash, name, created_at) VALUES (?, ?, ?, ?, ?)").run(
-    id,
-    email,
-    passwordHash,
-    name,
-    nowIso(),
-  );
-  return { id, email, name };
+export async function createStaffUser(email: string, passwordHash: string, name: string): Promise<StaffUser> {
+  const { data, error } = await supabase
+    .from("staff_users")
+    .insert({ email, password_hash: passwordHash, name })
+    .select("id, email, name")
+    .single();
+  if (error) throw error;
+  return data;
 }

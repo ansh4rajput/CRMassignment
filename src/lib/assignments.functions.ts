@@ -20,7 +20,8 @@ export interface AssignmentRow {
 
 export interface MessageRow {
   id: string;
-  assignment_id: string;
+  assignment_id: string | null;
+  client_id: string | null;
   sender_type: "staff" | "client";
   sender_name: string;
   body: string | null;
@@ -53,12 +54,12 @@ export interface FileRow {
 }
 
 async function serverDeps() {
-  const [{ db, newId, nowIso }, { requireStaffUser }, storage] = await Promise.all([
-    import("@/lib/db.server"),
+  const [{ supabase }, { requireStaffUser }, storage] = await Promise.all([
+    import("@/lib/supabase.server"),
     import("@/lib/auth-middleware.server"),
     import("@/lib/storage.server"),
   ]);
-  return { db, newId, nowIso, requireStaffUser, storage };
+  return { supabase, requireStaffUser, storage };
 }
 
 const STATUS_PROGRESS: Record<string, number> = {
@@ -82,24 +83,30 @@ const STATUS_LABEL: Record<string, string> = {
 export const getAssignmentDetail = createServerFn({ method: "GET" })
   .validator(z.object({ id: z.string() }))
   .handler(async ({ data }) => {
-    const { db, requireStaffUser } = await serverDeps();
-    requireStaffUser();
-    const assignment = db.prepare("SELECT * FROM assignments WHERE id = ?").get(data.id) as
-      | AssignmentRow
-      | undefined;
+    const { supabase, requireStaffUser } = await serverDeps();
+    await requireStaffUser();
+    const { data: assignment } = await supabase.from("assignments").select("*").eq("id", data.id).maybeSingle();
     if (!assignment) throw new Error("Assignment not found");
-    const client = db.prepare("SELECT * FROM clients WHERE id = ?").get(assignment.client_id) as ClientRow;
-    return { ...assignment, clients: client };
+    const { data: client } = await supabase
+      .from("clients")
+      .select("*")
+      .eq("id", assignment.client_id)
+      .maybeSingle();
+    return { ...assignment, clients: client as ClientRow };
   });
 
 export const listClientAssignments = createServerFn({ method: "GET" })
   .validator(z.object({ clientId: z.string() }))
   .handler(async ({ data }) => {
-    const { db, requireStaffUser } = await serverDeps();
-    requireStaffUser();
-    return db
-      .prepare("SELECT * FROM assignments WHERE client_id = ? ORDER BY created_at DESC")
-      .all(data.clientId) as AssignmentRow[];
+    const { supabase, requireStaffUser } = await serverDeps();
+    await requireStaffUser();
+    const { data: assignments, error } = await supabase
+      .from("assignments")
+      .select("*")
+      .eq("client_id", data.clientId)
+      .order("created_at", { ascending: false });
+    if (error) throw error;
+    return assignments as AssignmentRow[];
   });
 
 export const createAssignment = createServerFn({ method: "POST" })
@@ -118,152 +125,172 @@ export const createAssignment = createServerFn({ method: "POST" })
     }),
   )
   .handler(async ({ data }) => {
-    const { db, newId, nowIso, requireStaffUser } = await serverDeps();
-    const staffUser = requireStaffUser();
-    const id = newId();
-    const now = nowIso();
+    const { supabase, requireStaffUser } = await serverDeps();
+    const staffUser = await requireStaffUser();
 
-    const tx = db.transaction(() => {
-      db.prepare(
-        `INSERT INTO assignments
-           (id, client_id, title, description, price, deadline, status, priority, assigned_staff, internal_notes, progress, created_at, updated_at)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-      ).run(
-        id,
-        data.clientId,
-        data.title,
-        data.description,
-        data.price,
-        data.deadline,
-        data.status,
-        data.priority,
-        data.assignedStaff,
-        data.internalNotes,
-        STATUS_PROGRESS[data.status] ?? 0,
-        now,
-        now,
-      );
-      db.prepare(
-        `INSERT INTO timeline_events (id, assignment_id, event_type, description, actor_type, actor_name, visibility, created_at)
-         VALUES (?, ?, 'created', ?, 'staff', ?, 'shared', ?)`,
-      ).run(newId(), id, `Assignment created for ${data.clientName}`, data.assignedStaff || staffUser.name, now);
+    const { data: assignment, error } = await supabase
+      .from("assignments")
+      .insert({
+        client_id: data.clientId,
+        title: data.title,
+        description: data.description,
+        price: data.price,
+        deadline: data.deadline,
+        status: data.status,
+        priority: data.priority,
+        assigned_staff: data.assignedStaff,
+        internal_notes: data.internalNotes,
+        progress: STATUS_PROGRESS[data.status] ?? 0,
+      })
+      .select("id")
+      .single();
+    if (error) throw error;
+
+    await supabase.from("timeline_events").insert({
+      assignment_id: assignment.id,
+      event_type: "created",
+      description: `Assignment created for ${data.clientName}`,
+      actor_type: "staff",
+      actor_name: data.assignedStaff || staffUser.name,
+      visibility: "shared",
     });
-    tx();
 
-    return { id };
+    return { id: assignment.id };
   });
 
 export const updateAssignmentStatus = createServerFn({ method: "POST" })
   .validator(z.object({ id: z.string(), status: z.string() }))
   .handler(async ({ data }) => {
-    const { db, newId, nowIso, requireStaffUser } = await serverDeps();
-    const staffUser = requireStaffUser();
-    const assignment = db.prepare("SELECT progress FROM assignments WHERE id = ?").get(data.id) as
-      | { progress: number }
-      | undefined;
+    const { supabase, requireStaffUser } = await serverDeps();
+    const staffUser = await requireStaffUser();
+    const { data: assignment } = await supabase
+      .from("assignments")
+      .select("progress")
+      .eq("id", data.id)
+      .maybeSingle();
     if (!assignment) throw new Error("Assignment not found");
     const progress = STATUS_PROGRESS[data.status] ?? assignment.progress;
-    const now = nowIso();
 
-    const tx = db.transaction(() => {
-      db.prepare("UPDATE assignments SET status = ?, progress = ? WHERE id = ?").run(data.status, progress, data.id);
-      db.prepare(
-        `INSERT INTO timeline_events (id, assignment_id, event_type, description, actor_type, actor_name, visibility, created_at)
-         VALUES (?, ?, ?, ?, 'staff', ?, 'shared', ?)`,
-      ).run(
-        newId(),
-        data.id,
-        data.status === "completed" ? "completed" : "status_changed",
-        `Status changed to ${STATUS_LABEL[data.status] ?? data.status}`,
-        staffUser.name,
-        now,
-      );
+    const { error } = await supabase
+      .from("assignments")
+      .update({ status: data.status, progress })
+      .eq("id", data.id);
+    if (error) throw error;
+
+    await supabase.from("timeline_events").insert({
+      assignment_id: data.id,
+      event_type: data.status === "completed" ? "completed" : "status_changed",
+      description: `Status changed to ${STATUS_LABEL[data.status] ?? data.status}`,
+      actor_type: "staff",
+      actor_name: staffUser.name,
+      visibility: "shared",
     });
-    tx();
     return { ok: true };
   });
 
 export const updateAssignmentNotes = createServerFn({ method: "POST" })
   .validator(z.object({ id: z.string(), internalNotes: z.string() }))
   .handler(async ({ data }) => {
-    const { db, requireStaffUser } = await serverDeps();
-    requireStaffUser();
-    db.prepare("UPDATE assignments SET internal_notes = ? WHERE id = ?").run(data.internalNotes, data.id);
+    const { supabase, requireStaffUser } = await serverDeps();
+    await requireStaffUser();
+    const { error } = await supabase
+      .from("assignments")
+      .update({ internal_notes: data.internalNotes })
+      .eq("id", data.id);
+    if (error) throw error;
     return { ok: true };
   });
 
 export const deleteAssignment = createServerFn({ method: "POST" })
   .validator(z.object({ id: z.string() }))
   .handler(async ({ data }) => {
-    const { db, requireStaffUser, storage } = await serverDeps();
-    requireStaffUser();
-    const files = db.prepare("SELECT storage_path FROM files WHERE assignment_id = ?").all(data.id) as {
-      storage_path: string;
-    }[];
-    db.prepare("DELETE FROM assignments WHERE id = ?").run(data.id);
-    await storage.deleteFiles(files.map((f) => f.storage_path));
+    const { supabase, requireStaffUser, storage } = await serverDeps();
+    await requireStaffUser();
+    const { data: files } = await supabase.from("files").select("storage_path").eq("assignment_id", data.id);
+    const { error } = await supabase.from("assignments").delete().eq("id", data.id);
+    if (error) throw error;
+    await storage.deleteFiles((files ?? []).map((f) => f.storage_path));
     return { ok: true };
   });
 
 export const getMessages = createServerFn({ method: "GET" })
   .validator(z.object({ assignmentId: z.string() }))
   .handler(async ({ data }) => {
-    const { db, requireStaffUser } = await serverDeps();
-    requireStaffUser();
-    return db
-      .prepare("SELECT * FROM messages WHERE assignment_id = ? ORDER BY created_at")
-      .all(data.assignmentId) as MessageRow[];
+    const { supabase, requireStaffUser } = await serverDeps();
+    await requireStaffUser();
+    const { data: messages, error } = await supabase
+      .from("messages")
+      .select("*")
+      .eq("assignment_id", data.assignmentId)
+      .order("created_at");
+    if (error) throw error;
+    return messages as MessageRow[];
   });
 
 export const sendStaffMessage = createServerFn({ method: "POST" })
   .validator(z.object({ assignmentId: z.string(), body: z.string().trim().min(1).max(4000) }))
   .handler(async ({ data }) => {
-    const { db, newId, nowIso, requireStaffUser } = await serverDeps();
-    const staffUser = requireStaffUser();
-    const now = nowIso();
-    const tx = db.transaction(() => {
-      db.prepare(
-        "INSERT INTO messages (id, assignment_id, sender_type, sender_name, body, created_at) VALUES (?, ?, 'staff', ?, ?, ?)",
-      ).run(newId(), data.assignmentId, staffUser.name, data.body, now);
-      db.prepare(
-        `INSERT INTO timeline_events (id, assignment_id, event_type, description, actor_type, actor_name, visibility, created_at)
-         VALUES (?, ?, 'message', ?, 'staff', ?, 'internal', ?)`,
-      ).run(newId(), data.assignmentId, `${staffUser.name} sent a message`, staffUser.name, now);
+    const { supabase, requireStaffUser } = await serverDeps();
+    const staffUser = await requireStaffUser();
+    const { error } = await supabase.from("messages").insert({
+      assignment_id: data.assignmentId,
+      sender_type: "staff",
+      sender_name: staffUser.name,
+      body: data.body,
     });
-    tx();
+    if (error) throw error;
+    await supabase.from("timeline_events").insert({
+      assignment_id: data.assignmentId,
+      event_type: "message",
+      description: `${staffUser.name} sent a message`,
+      actor_type: "staff",
+      actor_name: staffUser.name,
+      visibility: "internal",
+    });
     return { ok: true };
   });
 
 export const getTimeline = createServerFn({ method: "GET" })
   .validator(z.object({ assignmentId: z.string() }))
   .handler(async ({ data }) => {
-    const { db, requireStaffUser } = await serverDeps();
-    requireStaffUser();
-    return db
-      .prepare("SELECT * FROM timeline_events WHERE assignment_id = ? ORDER BY created_at")
-      .all(data.assignmentId) as TimelineEventRow[];
+    const { supabase, requireStaffUser } = await serverDeps();
+    await requireStaffUser();
+    const { data: timeline, error } = await supabase
+      .from("timeline_events")
+      .select("*")
+      .eq("assignment_id", data.assignmentId)
+      .order("created_at");
+    if (error) throw error;
+    return timeline as TimelineEventRow[];
   });
 
 export const getAssignmentFiles = createServerFn({ method: "GET" })
   .validator(z.object({ assignmentId: z.string() }))
   .handler(async ({ data }) => {
-    const { db, requireStaffUser } = await serverDeps();
-    requireStaffUser();
-    return db
-      .prepare("SELECT * FROM files WHERE assignment_id = ? ORDER BY created_at DESC")
-      .all(data.assignmentId) as FileRow[];
+    const { supabase, requireStaffUser } = await serverDeps();
+    await requireStaffUser();
+    const { data: files, error } = await supabase
+      .from("files")
+      .select("*")
+      .eq("assignment_id", data.assignmentId)
+      .order("created_at", { ascending: false });
+    if (error) throw error;
+    return files as FileRow[];
   });
 
 export const deleteAssignmentFile = createServerFn({ method: "POST" })
   .validator(z.object({ fileId: z.string() }))
   .handler(async ({ data }) => {
-    const { db, requireStaffUser, storage } = await serverDeps();
-    requireStaffUser();
-    const file = db.prepare("SELECT storage_path FROM files WHERE id = ?").get(data.fileId) as
-      | { storage_path: string }
-      | undefined;
+    const { supabase, requireStaffUser, storage } = await serverDeps();
+    await requireStaffUser();
+    const { data: file } = await supabase
+      .from("files")
+      .select("storage_path")
+      .eq("id", data.fileId)
+      .maybeSingle();
     if (!file) throw new Error("File not found");
-    db.prepare("DELETE FROM files WHERE id = ?").run(data.fileId);
+    const { error } = await supabase.from("files").delete().eq("id", data.fileId);
+    if (error) throw error;
     await storage.deleteFiles([file.storage_path]);
     return { ok: true };
   });
@@ -271,10 +298,10 @@ export const deleteAssignmentFile = createServerFn({ method: "POST" })
 export const getStaffFileDownloadUrl = createServerFn({ method: "POST" })
   .validator(z.object({ fileId: z.string() }))
   .handler(async ({ data }) => {
-    const { db, requireStaffUser, storage } = await serverDeps();
-    requireStaffUser();
-    const file = db.prepare("SELECT id FROM files WHERE id = ?").get(data.fileId);
+    const { supabase, requireStaffUser, storage } = await serverDeps();
+    await requireStaffUser();
+    const { data: file } = await supabase.from("files").select("storage_path").eq("id", data.fileId).maybeSingle();
     if (!file) throw new Error("File not found");
-    const token = storage.signDownloadToken(data.fileId);
-    return { url: `/api/files/${data.fileId}?token=${encodeURIComponent(token)}` };
+    const url = await storage.getSignedDownloadUrl(file.storage_path);
+    return { url };
   });

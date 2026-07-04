@@ -28,10 +28,6 @@ dist-ssr
 # Local agent/editor tooling config
 .claude/
 
-# Local SQLite DB + uploaded files
-data/*
-!data/.gitkeep
-
 # Editor directories and files
 .vscode/*
 !.vscode/extensions.json

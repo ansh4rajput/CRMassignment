@@ -3,15 +3,11 @@ import { z } from "zod";
 import type { MessageRow } from "@/lib/assignments.functions";
 
 async function serverDeps() {
-  const [{ db, newId, nowIso }, { requireStaffUser }] = await Promise.all([
-    import("@/lib/db.server"),
+  const [{ supabase }, { requireStaffUser }] = await Promise.all([
+    import("@/lib/supabase.server"),
     import("@/lib/auth-middleware.server"),
   ]);
-  return { db, newId, nowIso, requireStaffUser };
-}
-
-function generateClientToken(): string {
-  return crypto.randomUUID().replace(/-/g, "");
+  return { supabase, requireStaffUser };
 }
 
 export interface ClientRow {
@@ -26,25 +22,27 @@ export interface ClientRow {
 }
 
 export const listClients = createServerFn({ method: "GET" }).handler(async (): Promise<ClientRow[]> => {
-  const { db, requireStaffUser } = await serverDeps();
-  requireStaffUser();
-  return db
-    .prepare(
-      `SELECT c.*, COUNT(a.id) as assignment_count
-       FROM clients c LEFT JOIN assignments a ON a.client_id = c.id
-       GROUP BY c.id ORDER BY c.created_at DESC`,
-    )
-    .all() as ClientRow[];
+  const { supabase, requireStaffUser } = await serverDeps();
+  await requireStaffUser();
+  const { data, error } = await supabase
+    .from("clients")
+    .select("*, assignments(count)")
+    .order("created_at", { ascending: false });
+  if (error) throw error;
+  return (data ?? []).map((c) => ({
+    ...c,
+    assignment_count: (c.assignments as unknown as { count: number }[])?.[0]?.count ?? 0,
+  }));
 });
 
 export const getClient = createServerFn({ method: "GET" })
   .validator(z.object({ id: z.string() }))
   .handler(async ({ data }) => {
-    const { db, requireStaffUser } = await serverDeps();
-    requireStaffUser();
-    const client = db.prepare("SELECT * FROM clients WHERE id = ?").get(data.id) as ClientRow | undefined;
+    const { supabase, requireStaffUser } = await serverDeps();
+    await requireStaffUser();
+    const { data: client } = await supabase.from("clients").select("*").eq("id", data.id).maybeSingle();
     if (!client) throw new Error("Client not found");
-    return client;
+    return client as ClientRow;
   });
 
 export const createClient = createServerFn({ method: "POST" })
@@ -56,34 +54,41 @@ export const createClient = createServerFn({ method: "POST" })
     }),
   )
   .handler(async ({ data }) => {
-    const { db, newId, nowIso, requireStaffUser } = await serverDeps();
-    requireStaffUser();
-    const id = newId();
-    const clientToken = generateClientToken();
-    db.prepare(
-      "INSERT INTO clients (id, name, phone, email, client_token, status, created_at) VALUES (?, ?, ?, ?, ?, 'active', ?)",
-    ).run(id, data.name, data.phone, data.email, clientToken, nowIso());
-    return db.prepare("SELECT * FROM clients WHERE id = ?").get(id) as ClientRow;
+    const { supabase, requireStaffUser } = await serverDeps();
+    await requireStaffUser();
+    const clientToken = crypto.randomUUID().replace(/-/g, "");
+    const { data: client, error } = await supabase
+      .from("clients")
+      .insert({ name: data.name, phone: data.phone, email: data.email, client_token: clientToken })
+      .select("*")
+      .single();
+    if (error) throw error;
+    return client as ClientRow;
   });
 
 // General (assignment-less) chat thread between staff and a client.
 export const getClientMessages = createServerFn({ method: "GET" })
   .validator(z.object({ clientId: z.string() }))
   .handler(async ({ data }) => {
-    const { db, requireStaffUser } = await serverDeps();
-    requireStaffUser();
-    return db
-      .prepare("SELECT * FROM messages WHERE client_id = ? ORDER BY created_at")
-      .all(data.clientId) as MessageRow[];
+    const { supabase, requireStaffUser } = await serverDeps();
+    await requireStaffUser();
+    const { data: messages, error } = await supabase
+      .from("messages")
+      .select("*")
+      .eq("client_id", data.clientId)
+      .order("created_at");
+    if (error) throw error;
+    return messages as MessageRow[];
   });
 
 export const sendClientMessage = createServerFn({ method: "POST" })
   .validator(z.object({ clientId: z.string(), body: z.string().trim().min(1).max(4000) }))
   .handler(async ({ data }) => {
-    const { db, newId, nowIso, requireStaffUser } = await serverDeps();
-    const staffUser = requireStaffUser();
-    db.prepare(
-      "INSERT INTO messages (id, client_id, sender_type, sender_name, body, created_at) VALUES (?, ?, 'staff', ?, ?, ?)",
-    ).run(newId(), data.clientId, staffUser.name, data.body, nowIso());
+    const { supabase, requireStaffUser } = await serverDeps();
+    const staffUser = await requireStaffUser();
+    const { error } = await supabase
+      .from("messages")
+      .insert({ client_id: data.clientId, sender_type: "staff", sender_name: staffUser.name, body: data.body });
+    if (error) throw error;
     return { ok: true };
   });

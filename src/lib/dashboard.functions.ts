@@ -1,11 +1,11 @@
 import { createServerFn } from "@tanstack/react-start";
 
 async function serverDeps() {
-  const [{ db }, { requireStaffUser }] = await Promise.all([
-    import("@/lib/db.server"),
+  const [{ supabase }, { requireStaffUser }] = await Promise.all([
+    import("@/lib/supabase.server"),
     import("@/lib/auth-middleware.server"),
   ]);
-  return { db, requireStaffUser };
+  return { supabase, requireStaffUser };
 }
 
 const ACTIVE_STATUSES = ["in_progress", "draft_ready", "revision"];
@@ -20,24 +20,30 @@ export interface RecentAssignmentRow {
 }
 
 export const getDashboardStats = createServerFn({ method: "GET" }).handler(async () => {
-  const { db, requireStaffUser } = await serverDeps();
-  requireStaffUser();
+  const { supabase, requireStaffUser } = await serverDeps();
+  await requireStaffUser();
 
-  const users = (db.prepare("SELECT COUNT(*) as c FROM clients").get() as { c: number }).c;
-  const active = (
-    db
-      .prepare(`SELECT COUNT(*) as c FROM assignments WHERE status IN (${ACTIVE_STATUSES.map(() => "?").join(",")})`)
-      .get(...ACTIVE_STATUSES) as { c: number }
-  ).c;
-  const completed = (db.prepare("SELECT COUNT(*) as c FROM assignments WHERE status = 'completed'").get() as { c: number }).c;
-  const pending = (db.prepare("SELECT COUNT(*) as c FROM assignments WHERE status = 'pending'").get() as { c: number }).c;
-  const recent = db
-    .prepare(
-      `SELECT a.id, a.title, a.status, a.deadline, a.created_at, c.name as client_name
-       FROM assignments a JOIN clients c ON c.id = a.client_id
-       ORDER BY a.created_at DESC LIMIT 6`,
-    )
-    .all() as RecentAssignmentRow[];
+  const [{ count: users }, { count: active }, { count: completed }, { count: pending }, { data: recentRaw }] =
+    await Promise.all([
+      supabase.from("clients").select("id", { count: "exact", head: true }),
+      supabase.from("assignments").select("id", { count: "exact", head: true }).in("status", ACTIVE_STATUSES),
+      supabase.from("assignments").select("id", { count: "exact", head: true }).eq("status", "completed"),
+      supabase.from("assignments").select("id", { count: "exact", head: true }).eq("status", "pending"),
+      supabase
+        .from("assignments")
+        .select("id, title, status, deadline, created_at, clients(name)")
+        .order("created_at", { ascending: false })
+        .limit(6),
+    ]);
 
-  return { users, active, completed, pending, recent };
+  const recent: RecentAssignmentRow[] = (recentRaw ?? []).map((a) => ({
+    id: a.id,
+    title: a.title,
+    status: a.status,
+    deadline: a.deadline,
+    created_at: a.created_at,
+    client_name: (a.clients as unknown as { name: string } | null)?.name ?? "",
+  }));
+
+  return { users: users ?? 0, active: active ?? 0, completed: completed ?? 0, pending: pending ?? 0, recent };
 });

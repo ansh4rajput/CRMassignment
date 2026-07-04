@@ -19,7 +19,6 @@ import { Route as AuthenticatedFilesRouteImport } from './routes/_authenticated/
 import { Route as AuthenticatedDashboardRouteImport } from './routes/_authenticated/dashboard'
 import { Route as ClientTokenIndexRouteImport } from './routes/client.$token.index'
 import { Route as AuthenticatedUsersIndexRouteImport } from './routes/_authenticated/users.index'
-import { Route as ApiFilesFileIdRouteImport } from './routes/api/files/$fileId'
 import { Route as AuthenticatedUsersIdRouteImport } from './routes/_authenticated/users.$id'
 import { Route as AuthenticatedAssignmentsIdRouteImport } from './routes/_authenticated/assignments.$id'
 import { Route as ClientTokenAssignmentAidRouteImport } from './routes/client.$token.assignment.$aid'
@@ -73,11 +72,6 @@ const AuthenticatedUsersIndexRoute = AuthenticatedUsersIndexRouteImport.update({
   path: '/users/',
   getParentRoute: () => AuthenticatedRouteRoute,
 } as any)
-const ApiFilesFileIdRoute = ApiFilesFileIdRouteImport.update({
-  id: '/api/files/$fileId',
-  path: '/api/files/$fileId',
-  getParentRoute: () => rootRouteImport,
-} as any)
 const AuthenticatedUsersIdRoute = AuthenticatedUsersIdRouteImport.update({
   id: '/users/$id',
   path: '/users/$id',
@@ -106,7 +100,6 @@ export interface FileRoutesByFullPath {
   '/client/$token': typeof ClientTokenRouteWithChildren
   '/assignments/$id': typeof AuthenticatedAssignmentsIdRoute
   '/users/$id': typeof AuthenticatedUsersIdRoute
-  '/api/files/$fileId': typeof ApiFilesFileIdRoute
   '/users/': typeof AuthenticatedUsersIndexRoute
   '/client/$token/': typeof ClientTokenIndexRoute
   '/client/$token/assignment/$aid': typeof ClientTokenAssignmentAidRoute
@@ -120,7 +113,6 @@ export interface FileRoutesByTo {
   '/api/upload': typeof ApiUploadRoute
   '/assignments/$id': typeof AuthenticatedAssignmentsIdRoute
   '/users/$id': typeof AuthenticatedUsersIdRoute
-  '/api/files/$fileId': typeof ApiFilesFileIdRoute
   '/users': typeof AuthenticatedUsersIndexRoute
   '/client/$token': typeof ClientTokenIndexRoute
   '/client/$token/assignment/$aid': typeof ClientTokenAssignmentAidRoute
@@ -137,7 +129,6 @@ export interface FileRoutesById {
   '/client/$token': typeof ClientTokenRouteWithChildren
   '/_authenticated/assignments/$id': typeof AuthenticatedAssignmentsIdRoute
   '/_authenticated/users/$id': typeof AuthenticatedUsersIdRoute
-  '/api/files/$fileId': typeof ApiFilesFileIdRoute
   '/_authenticated/users/': typeof AuthenticatedUsersIndexRoute
   '/client/$token/': typeof ClientTokenIndexRoute
   '/client/$token/assignment/$aid': typeof ClientTokenAssignmentAidRoute
@@ -154,7 +145,6 @@ export interface FileRouteTypes {
     | '/client/$token'
     | '/assignments/$id'
     | '/users/$id'
-    | '/api/files/$fileId'
     | '/users/'
     | '/client/$token/'
     | '/client/$token/assignment/$aid'
@@ -168,7 +158,6 @@ export interface FileRouteTypes {
     | '/api/upload'
     | '/assignments/$id'
     | '/users/$id'
-    | '/api/files/$fileId'
     | '/users'
     | '/client/$token'
     | '/client/$token/assignment/$aid'
@@ -184,7 +173,6 @@ export interface FileRouteTypes {
     | '/client/$token'
     | '/_authenticated/assignments/$id'
     | '/_authenticated/users/$id'
-    | '/api/files/$fileId'
     | '/_authenticated/users/'
     | '/client/$token/'
     | '/client/$token/assignment/$aid'
@@ -196,7 +184,6 @@ export interface RootRouteChildren {
   AuthRoute: typeof AuthRoute
   ApiUploadRoute: typeof ApiUploadRoute
   ClientTokenRoute: typeof ClientTokenRouteWithChildren
-  ApiFilesFileIdRoute: typeof ApiFilesFileIdRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -271,13 +258,6 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedUsersIndexRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
     }
-    '/api/files/$fileId': {
-      id: '/api/files/$fileId'
-      path: '/api/files/$fileId'
-      fullPath: '/api/files/$fileId'
-      preLoaderRoute: typeof ApiFilesFileIdRouteImport
-      parentRoute: typeof rootRouteImport
-    }
     '/_authenticated/users/$id': {
       id: '/_authenticated/users/$id'
       path: '/users/$id'
@@ -343,7 +323,6 @@ const rootRouteChildren: RootRouteChildren = {
   AuthRoute: AuthRoute,
   ApiUploadRoute: ApiUploadRoute,
   ClientTokenRoute: ClientTokenRouteWithChildren,
-  ApiFilesFileIdRoute: ApiFilesFileIdRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)

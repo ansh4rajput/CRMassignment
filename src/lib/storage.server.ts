@@ -1,77 +1,35 @@
-// Server-only local disk storage — replaces Supabase Storage.
-import fs from "node:fs";
-import path from "node:path";
-import crypto from "node:crypto";
-
-const UPLOAD_ROOT = path.join(process.cwd(), "data", "uploads");
+// Server-only file storage — Supabase Storage.
+import { supabase, FILES_BUCKET } from "./supabase.server.ts";
 
 export function buildStoragePath(assignmentId: string, actor: "staff" | "client", fileName: string): string {
   const safe = fileName.replace(/[^a-zA-Z0-9._-]/g, "_");
   return `${assignmentId}/${actor}/${Date.now()}-${safe}`;
 }
 
-function resolveAbsolutePath(storagePath: string): string {
-  const abs = path.join(UPLOAD_ROOT, storagePath);
-  const normalizedRoot = path.normalize(UPLOAD_ROOT + path.sep);
-  if (!path.normalize(abs).startsWith(normalizedRoot)) {
-    throw new Error("Invalid storage path");
-  }
-  return abs;
-}
-
-export async function saveFile(storagePath: string, data: Buffer | Uint8Array): Promise<void> {
-  const abs = resolveAbsolutePath(storagePath);
-  await fs.promises.mkdir(path.dirname(abs), { recursive: true });
-  await fs.promises.writeFile(abs, data);
+export async function saveFile(storagePath: string, data: Buffer | Uint8Array, contentType?: string): Promise<void> {
+  const { error } = await supabase.storage.from(FILES_BUCKET).upload(storagePath, data, {
+    contentType: contentType || "application/octet-stream",
+    upsert: false,
+  });
+  if (error) throw error;
 }
 
 export async function readFile(storagePath: string): Promise<Buffer> {
-  return fs.promises.readFile(resolveAbsolutePath(storagePath));
+  const { data, error } = await supabase.storage.from(FILES_BUCKET).download(storagePath);
+  if (error) throw error;
+  return Buffer.from(await data.arrayBuffer());
 }
 
 export async function deleteFiles(storagePaths: string[]): Promise<void> {
-  await Promise.all(
-    storagePaths.map(async (p) => {
-      try {
-        await fs.promises.unlink(resolveAbsolutePath(p));
-      } catch (err) {
-        if ((err as NodeJS.ErrnoException)?.code !== "ENOENT") throw err;
-      }
-    }),
-  );
+  if (storagePaths.length === 0) return;
+  const { error } = await supabase.storage.from(FILES_BUCKET).remove(storagePaths);
+  if (error) throw error;
 }
 
-// --- Signed download tokens (replaces Supabase's createSignedUrl) ---
-
-function getSecret(): string {
-  const secret = process.env.SESSION_SECRET;
-  if (!secret) throw new Error("SESSION_SECRET is not set");
-  return secret;
-}
-
-export function signDownloadToken(fileId: string, expiresInSec = 600): string {
-  const expiresAt = Date.now() + expiresInSec * 1000;
-  const payload = `${fileId}.${expiresAt}`;
-  const sig = crypto.createHmac("sha256", getSecret()).update(payload).digest("base64url");
-  return Buffer.from(`${payload}.${sig}`).toString("base64url");
-}
-
-export function verifyDownloadToken(token: string): string | null {
-  let decoded: string;
-  try {
-    decoded = Buffer.from(token, "base64url").toString("utf-8");
-  } catch {
-    return null;
-  }
-  const parts = decoded.split(".");
-  if (parts.length !== 3) return null;
-  const [fileId, expiresAtStr, sig] = parts;
-  const payload = `${fileId}.${expiresAtStr}`;
-  const expectedSig = crypto.createHmac("sha256", getSecret()).update(payload).digest("base64url");
-  if (sig.length !== expectedSig.length || !crypto.timingSafeEqual(Buffer.from(sig), Buffer.from(expectedSig))) {
-    return null;
-  }
-  const expiresAt = Number(expiresAtStr);
-  if (!Number.isFinite(expiresAt) || Date.now() > expiresAt) return null;
-  return fileId;
+// Native Supabase signed URL — replaces the custom HMAC token scheme. Downloads
+// go straight to Supabase's storage CDN, no local proxy route needed.
+export async function getSignedDownloadUrl(storagePath: string, expiresInSec = 600): Promise<string> {
+  const { data, error } = await supabase.storage.from(FILES_BUCKET).createSignedUrl(storagePath, expiresInSec);
+  if (error) throw error;
+  return data.signedUrl;
 }
