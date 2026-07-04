@@ -1,7 +1,18 @@
 import { useCallback, useState } from "react";
 import { useDropzone } from "react-dropzone";
 import { Button } from "@/components/ui/button";
-import { Upload, File as FileIcon, Download, Trash2, Loader2, ImageIcon, FileText } from "lucide-react";
+import {
+  Upload,
+  File as FileIcon,
+  Download,
+  Trash2,
+  Loader2,
+  ImageIcon,
+  FileText,
+  ChevronDown,
+  ChevronUp,
+  Pin,
+} from "lucide-react";
 import { toast } from "sonner";
 import { formatBytes, formatDateTime } from "@/lib/format";
 import { cn } from "@/lib/utils";
@@ -26,8 +37,62 @@ type Props = {
   canUpload?: boolean;
 };
 
+function fileIcon(f: FileItem) {
+  const isImage = f.mime_type?.startsWith("image/");
+  const isPdf = f.mime_type === "application/pdf";
+  return isImage ? ImageIcon : isPdf ? FileText : FileIcon;
+}
+
+function FileRow({
+  f,
+  onDownload,
+  onDelete,
+}: {
+  f: FileItem;
+  onDownload: (f: FileItem) => Promise<void>;
+  onDelete?: (f: FileItem) => Promise<void>;
+}) {
+  const Icon = fileIcon(f);
+  return (
+    <div className="flex items-center gap-3 px-4 py-3">
+      <div className="grid size-10 shrink-0 place-items-center rounded-xl bg-accent">
+        <Icon className="size-5" />
+      </div>
+      <div className="min-w-0 flex-1">
+        <div className="truncate text-sm font-medium">{f.file_name}</div>
+        <div className="mt-0.5 truncate text-xs text-muted-foreground">
+          {formatBytes(f.file_size)} · {f.uploader_name} · {formatDateTime(f.created_at)}
+        </div>
+      </div>
+      <div className="flex items-center gap-1">
+        <Button variant="ghost" size="sm" onClick={() => onDownload(f)}>
+          <Download className="size-4" />
+        </Button>
+        {onDelete && (
+          <Button
+            variant="ghost"
+            size="sm"
+            onClick={async () => {
+              if (!confirm(`Delete ${f.file_name}?`)) return;
+              try {
+                await onDelete(f);
+                toast.success("Deleted");
+              } catch (err) {
+                toast.error(err instanceof Error ? err.message : "Failed");
+              }
+            }}
+          >
+            <Trash2 className="size-4 text-destructive" />
+          </Button>
+        )}
+      </div>
+    </div>
+  );
+}
+
 export function FilesPanel({ files, onUpload, onDownload, onDelete, canUpload = true }: Props) {
   const [uploading, setUploading] = useState(false);
+  const [showAll, setShowAll] = useState(false);
 
   const onDrop = useCallback(
     async (accepted: File[]) => {
@@ -84,51 +149,87 @@ export function FilesPanel({ files, onUpload, onDownload, onDelete, canUpload = 
         </div>
       )}
 
-      <div className="card-soft divide-y divide-border overflow-hidden">
-        {files.length === 0 && (
-          <div className="p-8 text-center text-sm text-muted-foreground">No files yet.</div>
-        )}
-        {files.map((f) => {
-          const isImage = f.mime_type?.startsWith("image/");
-          const isPdf = f.mime_type === "application/pdf";
-          const Icon = isImage ? ImageIcon : isPdf ? FileText : FileIcon;
+      {files.length === 0 ? (
+        <div className="card-soft p-8 text-center text-sm text-muted-foreground">No files yet.</div>
+      ) : (
+        (() => {
+          const [latest, ...rest] = files;
+          const LatestIcon = fileIcon(latest);
           return (
-            <div key={f.id} className="flex items-center gap-3 px-4 py-3">
-              <div className="grid size-10 shrink-0 place-items-center rounded-xl bg-accent">
-                <Icon className="size-5" />
-              </div>
-              <div className="min-w-0 flex-1">
-                <div className="truncate text-sm font-medium">{f.file_name}</div>
-                <div className="mt-0.5 truncate text-xs text-muted-foreground">
-                  {formatBytes(f.file_size)} · {f.uploader_name} · {formatDateTime(f.created_at)}
+            <div className="space-y-3">
+              <div className="card-soft overflow-hidden border-2 border-primary/20">
+                <div className="flex items-center gap-1 bg-accent/50 px-4 py-1.5 text-xs font-medium text-muted-foreground">
+                  <Pin className="size-3" />
+                  Latest file
+                </div>
+                <div className="flex items-center gap-3 px-4 py-3.5">
+                  <div className="grid size-12 shrink-0 place-items-center rounded-xl bg-accent">
+                    <LatestIcon className="size-6" />
+                  </div>
+                  <div className="min-w-0 flex-1">
+                    <div className="truncate text-sm font-semibold">{latest.file_name}</div>
+                    <div className="mt-0.5 truncate text-xs text-muted-foreground">
+                      {formatBytes(latest.file_size)} · {latest.uploader_name} ·{" "}
+                      {formatDateTime(latest.created_at)}
+                    </div>
+                  </div>
+                  <div className="flex items-center gap-1">
+                    <Button variant="ghost" size="sm" onClick={() => download(latest)}>
+                      <Download className="size-4" />
+                    </Button>
+                    {onDelete && (
+                      <Button
+                        variant="ghost"
+                        size="sm"
+                        onClick={async () => {
+                          if (!confirm(`Delete ${latest.file_name}?`)) return;
+                          try {
+                            await onDelete(latest);
+                            toast.success("Deleted");
+                          } catch (err) {
+                            toast.error(err instanceof Error ? err.message : "Failed");
+                          }
+                        }}
+                      >
+                        <Trash2 className="size-4 text-destructive" />
+                      </Button>
+                    )}
+                  </div>
                 </div>
               </div>
-              <div className="flex items-center gap-1">
-                <Button variant="ghost" size="sm" onClick={() => download(f)}>
-                  <Download className="size-4" />
-                </Button>
-                {onDelete && (
+
+              {rest.length > 0 && (
+                <>
                   <Button
                     variant="ghost"
                     size="sm"
-                    onClick={async () => {
-                      if (!confirm(`Delete ${f.file_name}?`)) return;
-                      try {
-                        await onDelete(f);
-                        toast.success("Deleted");
-                      } catch (err) {
-                        toast.error(err instanceof Error ? err.message : "Failed");
-                      }
-                    }}
+                    className="w-full justify-center text-xs text-muted-foreground"
+                    onClick={() => setShowAll((v) => !v)}
                   >
-                    <Trash2 className="size-4 text-destructive" />
+                    {showAll ? (
+                      <>
+                        <ChevronUp className="size-3.5" /> Hide older files
+                      </>
+                    ) : (
+                      <>
+                        <ChevronDown className="size-3.5" /> Show {rest.length} more file
+                        {rest.length === 1 ? "" : "s"}
+                      </>
+                    )}
                   </Button>
-                )}
-              </div>
+                  {showAll && (
+                    <div className="card-soft divide-y divide-border overflow-hidden">
+                      {rest.map((f) => (
+                        <FileRow key={f.id} f={f} onDownload={download} onDelete={onDelete} />
+                      ))}
+                    </div>
+                  )}
+                </>
+              )}
             </div>
           );
-        })}
-      </div>
+        })()
+      )}
     </div>
   );
 }

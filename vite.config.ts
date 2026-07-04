@@ -12,7 +12,7 @@ export default defineConfig({
     // nitro/vite builds from this
     server: { entry: "server" },
   },
-  // We use better-sqlite3 + local disk file storage, both of which need a real Node
-  // filesystem/native addons. Override the default cloudflare-module build target.
-  nitro: { preset: "node-server" },
+  // Deploying to Vercel: use Nitro's vercel preset so the build output matches
+  // Vercel's Build Output API instead of a plain Node server bundle.
+  nitro: { preset: "vercel" },
 });
