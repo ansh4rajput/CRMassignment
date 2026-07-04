@@ -1,11 +1,11 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
 import { useQuery } from "@tanstack/react-query";
-import { getClientPortal, getClientPortalMessages, sendClientPortalMessage } from "@/lib/portal.functions";
+import { getClientPortal } from "@/lib/portal.functions";
 import { StatusBadge } from "@/components/status-badge";
-import { ChatPanel, type ChatMessage } from "@/components/chat-panel";
+import { ClientBottomNav } from "@/components/client-bottom-nav";
 import { formatDate, formatPrice } from "@/lib/format";
-import { GraduationCap, ArrowRight, Loader2 } from "lucide-react";
+import { GraduationCap, ArrowRight, Loader2, PieChart, BarChart3, FileText } from "lucide-react";
 
 export const Route = createFileRoute("/client/$token/")({
   ssr: false,
@@ -18,22 +18,16 @@ export const Route = createFileRoute("/client/$token/")({
   component: ClientPortalPage,
 });
 
+const ICONS = [PieChart, BarChart3, FileText];
+const ICON_BG = ["bg-info/15 text-info", "bg-success/15 text-success", "bg-warning/15 text-warning-foreground"];
+
 function ClientPortalPage() {
   const { token } = Route.useParams();
   const fetchPortal = useServerFn(getClientPortal);
-  const getMessages = useServerFn(getClientPortalMessages);
-  const doSendMessage = useServerFn(sendClientPortalMessage);
 
   const { data, isLoading, error } = useQuery({
     queryKey: ["client-portal", token],
     queryFn: () => fetchPortal({ data: { token } }),
-  });
-
-  const { data: messages = [], refetch: refetchMessages } = useQuery({
-    queryKey: ["client-portal-messages", token],
-    queryFn: (): Promise<ChatMessage[]> => getMessages({ data: { token } }) as Promise<ChatMessage[]>,
-    refetchInterval: 8000,
-    enabled: !!data,
   });
 
   if (isLoading) {
@@ -60,7 +54,7 @@ function ClientPortalPage() {
   const firstName = data.client.name.split(" ")[0];
 
   return (
-    <div className="min-h-screen bg-background">
+    <div className="min-h-screen bg-background pb-24">
       <header className="border-b border-border bg-background/80 backdrop-blur">
         <div className="mx-auto flex max-w-3xl items-center justify-between px-4 py-4">
           <div className="flex items-center gap-2.5">
@@ -75,23 +69,11 @@ function ClientPortalPage() {
         </div>
       </header>
 
-      <main className="mx-auto max-w-3xl space-y-8 px-4 py-8 md:py-12">
+      <main className="mx-auto max-w-3xl space-y-6 px-4 py-8">
         <div>
-          <h1 className="text-3xl font-semibold tracking-tight md:text-4xl">Hello, {firstName} <span aria-hidden>👋</span></h1>
-          <p className="mt-2 text-sm text-muted-foreground">Here's everything we're working on together.</p>
+          <h1 className="text-3xl font-semibold tracking-tight">Welcome, {firstName} <span aria-hidden>👋</span></h1>
+          <p className="mt-2 text-sm text-muted-foreground">Choose an assignment to continue.</p>
         </div>
-
-        <section className="space-y-3">
-          <h2 className="text-sm font-medium uppercase tracking-wide text-muted-foreground">Chat with us</h2>
-          <ChatPanel
-            me={{ type: "client", name: data.client.name }}
-            initialMessages={messages}
-            refetch={refetchMessages}
-            send={async (body) => {
-              await doSendMessage({ data: { token, body } });
-            }}
-          />
-        </section>
 
         <section className="space-y-3">
           <h2 className="text-sm font-medium uppercase tracking-wide text-muted-foreground">Your assignments</h2>
@@ -101,29 +83,48 @@ function ClientPortalPage() {
             </div>
           )}
           <div className="grid gap-3">
-            {data.assignments.map((a: { id: string; title: string; status: string; deadline: string | null; price: number | null }) => (
-              <Link
-                key={a.id}
-                to="/client/$token/assignment/$aid"
-                params={{ token, aid: a.id }}
-                className="card-soft group flex items-center justify-between gap-4 p-4 transition-shadow hover:shadow-[var(--shadow-elevated)] md:p-5"
-              >
-                <div className="min-w-0 flex-1">
-                  <div className="truncate text-base font-medium">{a.title}</div>
-                  <div className="mt-1.5 flex flex-wrap items-center gap-3 text-xs text-muted-foreground">
-                    <StatusBadge status={a.status} />
-                    <span>Due {formatDate(a.deadline)}</span>
-                    {a.price != null && <span>{formatPrice(a.price)}</span>}
+            {data.assignments.map((a, i) => {
+              const Icon = ICONS[i % ICONS.length];
+              return (
+                <Link
+                  key={a.id}
+                  to="/client/$token/assignment/$aid"
+                  params={{ token, aid: a.id }}
+                  className="card-soft group block p-4 transition-shadow hover:shadow-[var(--shadow-elevated)] md:p-5"
+                >
+                  <div className="flex items-center justify-between gap-3">
+                    <div className="flex min-w-0 items-center gap-3">
+                      <div className={`grid size-10 shrink-0 place-items-center rounded-xl ${ICON_BG[i % ICON_BG.length]}`}>
+                        <Icon className="size-5" />
+                      </div>
+                      <div className="min-w-0">
+                        <div className="truncate text-base font-medium">{a.title}</div>
+                        <div className="mt-0.5 text-xs text-muted-foreground">{formatDate(a.created_at)}</div>
+                      </div>
+                    </div>
+                    <div className="grid size-9 shrink-0 place-items-center rounded-full bg-accent text-foreground transition-transform group-hover:translate-x-0.5">
+                      <ArrowRight className="size-4" />
+                    </div>
                   </div>
-                </div>
-                <div className="grid size-9 place-items-center rounded-full bg-accent text-foreground transition-transform group-hover:translate-x-0.5">
-                  <ArrowRight className="size-4" />
-                </div>
-              </Link>
-            ))}
+                  <div className="mt-3 flex items-center justify-between border-t border-border pt-3 text-xs">
+                    <div>
+                      <div className="text-muted-foreground">Amount</div>
+                      <div className="mt-0.5 font-medium">{a.price != null ? formatPrice(a.price) : "—"}</div>
+                    </div>
+                    <div>
+                      <div className="text-muted-foreground">Deadline</div>
+                      <div className="mt-0.5 font-medium">{formatDate(a.deadline)}</div>
+                    </div>
+                    <StatusBadge status={a.status} />
+                  </div>
+                </Link>
+              );
+            })}
           </div>
         </section>
       </main>
+
+      <ClientBottomNav token={token} active="home" />
     </div>
   );
 }

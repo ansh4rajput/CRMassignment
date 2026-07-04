@@ -5,11 +5,9 @@ import { getClientAssignment, clientSendMessage, clientGetFileUrl } from "@/lib/
 import { StatusBadge } from "@/components/status-badge";
 import { ChatPanel } from "@/components/chat-panel";
 import { FilesPanel } from "@/components/files-panel";
-import { TimelinePanel } from "@/components/timeline-panel";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { Progress } from "@/components/ui/progress";
-import { ArrowLeft, Loader2 } from "lucide-react";
-import { formatDate, STATUS_PROGRESS } from "@/lib/format";
+import { ArrowLeft, Loader2, Clock, Calendar, User } from "lucide-react";
+import { formatDate, formatDateTime, formatPrice } from "@/lib/format";
 
 export const Route = createFileRoute("/client/$token/assignment/$aid")({
   ssr: false,
@@ -38,39 +36,35 @@ function ClientAssignmentPage() {
   }
 
   const { assignment, client, messages, files, timeline } = data;
-  const progress = assignment.progress || STATUS_PROGRESS[assignment.status] || 0;
+  const lastEvent = timeline[timeline.length - 1];
 
   return (
     <div className="min-h-screen bg-background pb-12">
       <header className="border-b border-border bg-background/80 backdrop-blur">
-        <div className="mx-auto flex max-w-3xl items-center gap-3 px-4 py-3">
-          <Link to="/client/$token" params={{ token }} className="inline-flex items-center gap-1.5 text-sm text-muted-foreground hover:text-foreground">
-            <ArrowLeft className="size-4" /> Home
+        <div className="mx-auto flex items-center gap-3 max-w-3xl px-4 py-3">
+          <Link
+            to="/client/$token"
+            params={{ token }}
+            className="grid size-8 shrink-0 place-items-center rounded-full text-muted-foreground hover:bg-accent hover:text-foreground"
+          >
+            <ArrowLeft className="size-4" />
           </Link>
+          <div className="min-w-0">
+            <div className="truncate text-base font-semibold">{assignment.title}</div>
+            <div className="text-xs text-muted-foreground">
+              Due {formatDate(assignment.deadline)}
+              {assignment.price != null && <> · {formatPrice(assignment.price)}</>}
+            </div>
+          </div>
         </div>
       </header>
 
-      <main className="mx-auto max-w-3xl space-y-6 px-4 py-6">
-        <div className="card-soft p-5 md:p-6">
-          <h1 className="text-xl font-semibold tracking-tight md:text-2xl">{assignment.title}</h1>
-          <div className="mt-3 flex flex-wrap items-center gap-3 text-sm">
-            <StatusBadge status={assignment.status} />
-            <span className="text-muted-foreground">Due {formatDate(assignment.deadline)}</span>
-          </div>
-          <div className="mt-4">
-            <div className="mb-1.5 flex items-center justify-between text-xs text-muted-foreground">
-              <span>Progress</span>
-              <span>{progress}%</span>
-            </div>
-            <Progress value={progress} className="h-2 rounded-full" />
-          </div>
-        </div>
-
+      <main className="mx-auto max-w-3xl px-4 py-5">
         <Tabs defaultValue="chat">
           <TabsList className="w-full justify-start rounded-full bg-muted p-1">
             <TabsTrigger value="chat" className="flex-1 rounded-full">Chat</TabsTrigger>
             <TabsTrigger value="files" className="flex-1 rounded-full">Files</TabsTrigger>
-            <TabsTrigger value="timeline" className="flex-1 rounded-full">Timeline</TabsTrigger>
+            <TabsTrigger value="status" className="flex-1 rounded-full">Status</TabsTrigger>
           </TabsList>
 
           <TabsContent value="chat" className="mt-5">
@@ -102,8 +96,49 @@ function ClientAssignmentPage() {
             />
           </TabsContent>
 
-          <TabsContent value="timeline" className="mt-5">
-            <TimelinePanel events={timeline} />
+          <TabsContent value="status" className="mt-5 space-y-4">
+            <div className="card-soft p-5">
+              <div className="flex items-center justify-between">
+                <span className="text-sm font-medium">Current status</span>
+                <StatusBadge status={assignment.status} />
+              </div>
+              <div className="mt-4 space-y-3 divide-y divide-border">
+                <div className="flex items-center gap-3 pt-0 text-sm">
+                  <Calendar className="size-4 shrink-0 text-muted-foreground" />
+                  <div>
+                    <div className="text-xs text-muted-foreground">Deadline</div>
+                    <div className="font-medium">{formatDate(assignment.deadline)}</div>
+                  </div>
+                </div>
+                <div className="flex items-center gap-3 pt-3 text-sm">
+                  <Clock className="size-4 shrink-0 text-muted-foreground" />
+                  <div>
+                    <div className="text-xs text-muted-foreground">Last updated</div>
+                    <div className="font-medium">{formatDateTime(lastEvent?.created_at ?? assignment.updated_at)}</div>
+                  </div>
+                </div>
+                {assignment.assigned_staff && (
+                  <div className="flex items-center gap-3 pt-3 text-sm">
+                    <User className="size-4 shrink-0 text-muted-foreground" />
+                    <div>
+                      <div className="text-xs text-muted-foreground">Assigned to</div>
+                      <div className="font-medium">{assignment.assigned_staff}</div>
+                    </div>
+                  </div>
+                )}
+              </div>
+            </div>
+
+            {timeline.length > 0 && (
+              <div className="card-soft divide-y divide-border">
+                {[...timeline].reverse().map((e) => (
+                  <div key={e.id} className="px-4 py-3">
+                    <div className="text-sm">{e.description}</div>
+                    <div className="mt-0.5 text-xs text-muted-foreground">{formatDateTime(e.created_at)}</div>
+                  </div>
+                ))}
+              </div>
+            )}
           </TabsContent>
         </Tabs>
       </main>
