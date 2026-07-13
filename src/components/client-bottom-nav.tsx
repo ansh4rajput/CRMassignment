@@ -1,11 +1,10 @@
 import { Link } from "@tanstack/react-router";
-import { Home, MessageCircle, User } from "lucide-react";
+import { Home, User } from "lucide-react";
 import { cn } from "@/lib/utils";
 
-export function ClientBottomNav({ token, active }: { token: string; active: "home" | "chats" | "profile" }) {
+export function ClientBottomNav({ token, active }: { token: string; active: "home" | "profile" }) {
   const items = [
     { key: "home" as const, label: "Home", icon: Home, to: "/client/$token" as const },
-    { key: "chats" as const, label: "Chats", icon: MessageCircle, to: "/client/$token/chats" as const },
     { key: "profile" as const, label: "Profile", icon: User, to: "/client/$token/profile" as const },
   ];
 

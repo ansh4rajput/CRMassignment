@@ -20,7 +20,6 @@ import { Route as AuthenticatedDashboardRouteImport } from './routes/_authentica
 import { Route as ClientTokenIndexRouteImport } from './routes/client.$token.index'
 import { Route as AuthenticatedUsersIndexRouteImport } from './routes/_authenticated/users.index'
 import { Route as ClientTokenProfileRouteImport } from './routes/client.$token.profile'
-import { Route as ClientTokenChatsRouteImport } from './routes/client.$token.chats'
 import { Route as AuthenticatedUsersIdRouteImport } from './routes/_authenticated/users.$id'
 import { Route as AuthenticatedAssignmentsIdRouteImport } from './routes/_authenticated/assignments.$id'
 import { Route as ClientTokenAssignmentAidRouteImport } from './routes/client.$token.assignment.$aid'
@@ -79,11 +78,6 @@ const ClientTokenProfileRoute = ClientTokenProfileRouteImport.update({
   path: '/profile',
   getParentRoute: () => ClientTokenRoute,
 } as any)
-const ClientTokenChatsRoute = ClientTokenChatsRouteImport.update({
-  id: '/chats',
-  path: '/chats',
-  getParentRoute: () => ClientTokenRoute,
-} as any)
 const AuthenticatedUsersIdRoute = AuthenticatedUsersIdRouteImport.update({
   id: '/users/$id',
   path: '/users/$id',
@@ -112,7 +106,6 @@ export interface FileRoutesByFullPath {
   '/client/$token': typeof ClientTokenRouteWithChildren
   '/assignments/$id': typeof AuthenticatedAssignmentsIdRoute
   '/users/$id': typeof AuthenticatedUsersIdRoute
-  '/client/$token/chats': typeof ClientTokenChatsRoute
   '/client/$token/profile': typeof ClientTokenProfileRoute
   '/users/': typeof AuthenticatedUsersIndexRoute
   '/client/$token/': typeof ClientTokenIndexRoute
@@ -127,7 +120,6 @@ export interface FileRoutesByTo {
   '/api/upload': typeof ApiUploadRoute
   '/assignments/$id': typeof AuthenticatedAssignmentsIdRoute
   '/users/$id': typeof AuthenticatedUsersIdRoute
-  '/client/$token/chats': typeof ClientTokenChatsRoute
   '/client/$token/profile': typeof ClientTokenProfileRoute
   '/users': typeof AuthenticatedUsersIndexRoute
   '/client/$token': typeof ClientTokenIndexRoute
@@ -145,7 +137,6 @@ export interface FileRoutesById {
   '/client/$token': typeof ClientTokenRouteWithChildren
   '/_authenticated/assignments/$id': typeof AuthenticatedAssignmentsIdRoute
   '/_authenticated/users/$id': typeof AuthenticatedUsersIdRoute
-  '/client/$token/chats': typeof ClientTokenChatsRoute
   '/client/$token/profile': typeof ClientTokenProfileRoute
   '/_authenticated/users/': typeof AuthenticatedUsersIndexRoute
   '/client/$token/': typeof ClientTokenIndexRoute
@@ -163,7 +154,6 @@ export interface FileRouteTypes {
     | '/client/$token'
     | '/assignments/$id'
     | '/users/$id'
-    | '/client/$token/chats'
     | '/client/$token/profile'
     | '/users/'
     | '/client/$token/'
@@ -178,7 +168,6 @@ export interface FileRouteTypes {
     | '/api/upload'
     | '/assignments/$id'
     | '/users/$id'
-    | '/client/$token/chats'
     | '/client/$token/profile'
     | '/users'
     | '/client/$token'
@@ -195,7 +184,6 @@ export interface FileRouteTypes {
     | '/client/$token'
     | '/_authenticated/assignments/$id'
     | '/_authenticated/users/$id'
-    | '/client/$token/chats'
     | '/client/$token/profile'
     | '/_authenticated/users/'
     | '/client/$token/'
@@ -289,13 +277,6 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ClientTokenProfileRouteImport
       parentRoute: typeof ClientTokenRoute
     }
-    '/client/$token/chats': {
-      id: '/client/$token/chats'
-      path: '/chats'
-      fullPath: '/client/$token/chats'
-      preLoaderRoute: typeof ClientTokenChatsRouteImport
-      parentRoute: typeof ClientTokenRoute
-    }
     '/_authenticated/users/$id': {
       id: '/_authenticated/users/$id'
       path: '/users/$id'
@@ -342,14 +323,12 @@ const AuthenticatedRouteRouteWithChildren =
   AuthenticatedRouteRoute._addFileChildren(AuthenticatedRouteRouteChildren)
 
 interface ClientTokenRouteChildren {
-  ClientTokenChatsRoute: typeof ClientTokenChatsRoute
   ClientTokenProfileRoute: typeof ClientTokenProfileRoute
   ClientTokenIndexRoute: typeof ClientTokenIndexRoute
   ClientTokenAssignmentAidRoute: typeof ClientTokenAssignmentAidRoute
 }
 
 const ClientTokenRouteChildren: ClientTokenRouteChildren = {
-  ClientTokenChatsRoute: ClientTokenChatsRoute,
   ClientTokenProfileRoute: ClientTokenProfileRoute,
   ClientTokenIndexRoute: ClientTokenIndexRoute,
   ClientTokenAssignmentAidRoute: ClientTokenAssignmentAidRoute,

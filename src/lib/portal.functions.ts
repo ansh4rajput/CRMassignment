@@ -90,31 +90,6 @@ export const clientSendMessage = createServerFn({ method: "POST" })
     return { ok: true };
   });
 
-// General (assignment-less) chat thread between the client and staff.
-export const getClientPortalMessages = createServerFn({ method: "GET" })
-  .validator(z.object({ token: z.string().min(6) }))
-  .handler(async ({ data }) => {
-    const { supabase, client } = await requireClient(data.token);
-    const { data: messages, error } = await supabase
-      .from("messages")
-      .select("*")
-      .eq("client_id", client.id)
-      .order("created_at");
-    if (error) throw error;
-    return messages as MessageRow[];
-  });
-
-export const sendClientPortalMessage = createServerFn({ method: "POST" })
-  .validator(z.object({ token: z.string().min(6), body: z.string().trim().min(1).max(4000) }))
-  .handler(async ({ data }) => {
-    const { supabase, client } = await requireClient(data.token);
-    const { error } = await supabase
-      .from("messages")
-      .insert({ client_id: client.id, sender_type: "client", sender_name: client.name, body: data.body });
-    if (error) throw error;
-    return { ok: true };
-  });
-
 export const clientGetFileUrl = createServerFn({ method: "POST" })
   .validator(z.object({ token: z.string(), fileId: z.string() }))
   .handler(async ({ data }) => {
