@@ -53,6 +53,15 @@ export interface FileRow {
   created_at: string;
 }
 
+export interface PaymentRow {
+  id: string;
+  assignment_id: string;
+  amount: number;
+  note: string | null;
+  recorded_by: string;
+  created_at: string;
+}
+
 async function serverDeps() {
   const [{ supabase }, { requireStaffUser }, storage] = await Promise.all([
     import("@/lib/supabase.server"),
@@ -85,7 +94,11 @@ export const getAssignmentDetail = createServerFn({ method: "GET" })
   .handler(async ({ data }) => {
     const { supabase, requireStaffUser } = await serverDeps();
     await requireStaffUser();
-    const { data: assignment } = await supabase.from("assignments").select("*").eq("id", data.id).maybeSingle();
+    const { data: assignment } = await supabase
+      .from("assignments")
+      .select("*")
+      .eq("id", data.id)
+      .maybeSingle();
     if (!assignment) throw new Error("Assignment not found");
     const { data: client } = await supabase
       .from("clients")
@@ -206,7 +219,10 @@ export const deleteAssignment = createServerFn({ method: "POST" })
   .handler(async ({ data }) => {
     const { supabase, requireStaffUser, storage } = await serverDeps();
     await requireStaffUser();
-    const { data: files } = await supabase.from("files").select("storage_path").eq("assignment_id", data.id);
+    const { data: files } = await supabase
+      .from("files")
+      .select("storage_path")
+      .eq("assignment_id", data.id);
     const { error } = await supabase.from("assignments").delete().eq("id", data.id);
     if (error) throw error;
     await storage.deleteFiles((files ?? []).map((f) => f.storage_path));
@@ -300,8 +316,66 @@ export const getStaffFileDownloadUrl = createServerFn({ method: "POST" })
   .handler(async ({ data }) => {
     const { supabase, requireStaffUser, storage } = await serverDeps();
     await requireStaffUser();
-    const { data: file } = await supabase.from("files").select("storage_path").eq("id", data.fileId).maybeSingle();
+    const { data: file } = await supabase
+      .from("files")
+      .select("storage_path")
+      .eq("id", data.fileId)
+      .maybeSingle();
     if (!file) throw new Error("File not found");
     const url = await storage.getSignedDownloadUrl(file.storage_path);
     return { url };
+  });
+
+export const getAssignmentPayments = createServerFn({ method: "GET" })
+  .validator(z.object({ assignmentId: z.string() }))
+  .handler(async ({ data }) => {
+    const { supabase, requireStaffUser } = await serverDeps();
+    await requireStaffUser();
+    const { data: payments, error } = await supabase
+      .from("payments")
+      .select("*")
+      .eq("assignment_id", data.assignmentId)
+      .order("created_at", { ascending: false });
+    if (error) throw error;
+    return payments as PaymentRow[];
+  });
+
+export const recordPayment = createServerFn({ method: "POST" })
+  .validator(
+    z.object({
+      assignmentId: z.string(),
+      amount: z.number().positive(),
+      note: z.string().trim().nullable(),
+    }),
+  )
+  .handler(async ({ data }) => {
+    const { supabase, requireStaffUser } = await serverDeps();
+    const staffUser = await requireStaffUser();
+    const { error } = await supabase.from("payments").insert({
+      assignment_id: data.assignmentId,
+      amount: data.amount,
+      note: data.note,
+      recorded_by: staffUser.name,
+    });
+    if (error) throw error;
+
+    await supabase.from("timeline_events").insert({
+      assignment_id: data.assignmentId,
+      event_type: "payment_recorded",
+      description: `${staffUser.name} recorded a payment of $${data.amount.toFixed(2)}`,
+      actor_type: "staff",
+      actor_name: staffUser.name,
+      visibility: "shared",
+    });
+    return { ok: true };
+  });
+
+export const deletePayment = createServerFn({ method: "POST" })
+  .validator(z.object({ id: z.string() }))
+  .handler(async ({ data }) => {
+    const { supabase, requireStaffUser } = await serverDeps();
+    await requireStaffUser();
+    const { error } = await supabase.from("payments").delete().eq("id", data.id);
+    if (error) throw error;
+    return { ok: true };
   });

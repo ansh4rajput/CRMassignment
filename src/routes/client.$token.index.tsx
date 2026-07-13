@@ -19,7 +19,11 @@ export const Route = createFileRoute("/client/$token/")({
 });
 
 const ICONS = [PieChart, BarChart3, FileText];
-const ICON_BG = ["bg-info/15 text-info", "bg-success/15 text-success", "bg-warning/15 text-warning-foreground"];
+const ICON_BG = [
+  "bg-info/15 text-info",
+  "bg-success/15 text-success",
+  "bg-warning/15 text-warning-foreground",
+];
 
 function ClientPortalPage() {
   const { token } = Route.useParams();
@@ -71,12 +75,16 @@ function ClientPortalPage() {
 
       <main className="mx-auto max-w-3xl space-y-6 px-4 py-8">
         <div>
-          <h1 className="text-3xl font-semibold tracking-tight">Welcome, {firstName} <span aria-hidden>👋</span></h1>
+          <h1 className="text-3xl font-semibold tracking-tight">
+            Welcome, {firstName} <span aria-hidden>👋</span>
+          </h1>
           <p className="mt-2 text-sm text-muted-foreground">Choose an assignment to continue.</p>
         </div>
 
         <section className="space-y-3">
-          <h2 className="text-sm font-medium uppercase tracking-wide text-muted-foreground">Your assignments</h2>
+          <h2 className="text-sm font-medium uppercase tracking-wide text-muted-foreground">
+            Your assignments
+          </h2>
           {data.assignments.length === 0 && (
             <div className="card-soft p-8 text-center text-sm text-muted-foreground">
               No assignments yet. We'll add them here as we start.
@@ -94,12 +102,16 @@ function ClientPortalPage() {
                 >
                   <div className="flex items-center justify-between gap-3">
                     <div className="flex min-w-0 items-center gap-3">
-                      <div className={`grid size-10 shrink-0 place-items-center rounded-xl ${ICON_BG[i % ICON_BG.length]}`}>
+                      <div
+                        className={`grid size-10 shrink-0 place-items-center rounded-xl ${ICON_BG[i % ICON_BG.length]}`}
+                      >
                         <Icon className="size-5" />
                       </div>
                       <div className="min-w-0">
                         <div className="truncate text-base font-medium">{a.title}</div>
-                        <div className="mt-0.5 text-xs text-muted-foreground">{formatDate(a.created_at)}</div>
+                        <div className="mt-0.5 text-xs text-muted-foreground">
+                          {formatDate(a.created_at)}
+                        </div>
                       </div>
                     </div>
                     <div className="grid size-9 shrink-0 place-items-center rounded-full bg-accent text-foreground transition-transform group-hover:translate-x-0.5">
@@ -109,7 +121,9 @@ function ClientPortalPage() {
                   <div className="mt-3 flex items-center justify-between border-t border-border pt-3 text-xs">
                     <div>
                       <div className="text-muted-foreground">Amount</div>
-                      <div className="mt-0.5 font-medium">{a.price != null ? formatPrice(a.price) : "—"}</div>
+                      <div className="mt-0.5 font-medium">
+                        {a.price != null ? formatPrice(a.price) : "—"}
+                      </div>
                     </div>
                     <div>
                       <div className="text-muted-foreground">Deadline</div>
@@ -117,6 +131,16 @@ function ClientPortalPage() {
                     </div>
                     <StatusBadge status={a.status} />
                   </div>
+                  {a.remainingDue != null && (
+                    <div className="mt-2 flex items-center justify-between border-t border-border pt-2 text-xs">
+                      <span className="text-muted-foreground">Payment due</span>
+                      <span
+                        className={`font-medium ${a.remainingDue > 0 ? "text-warning-foreground" : "text-success"}`}
+                      >
+                        {a.remainingDue > 0 ? formatPrice(a.remainingDue) : "Paid in full"}
+                      </span>
+                    </div>
+                  )}
                 </Link>
               );
             })}

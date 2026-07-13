@@ -13,7 +13,12 @@ import { toast } from "sonner";
 
 export const Route = createFileRoute("/client/$token/assignment/$aid")({
   ssr: false,
-  head: () => ({ meta: [{ title: "Assignment — Assignment CRM" }, { name: "robots", content: "noindex, nofollow" }] }),
+  head: () => ({
+    meta: [
+      { title: "Assignment — Assignment CRM" },
+      { name: "robots", content: "noindex, nofollow" },
+    ],
+  }),
   component: ClientAssignmentPage,
 });
 
@@ -95,9 +100,15 @@ function ClientAssignmentPage() {
         />
         <Tabs value={tab} onValueChange={setTab}>
           <TabsList className="w-full justify-start rounded-full bg-muted p-1">
-            <TabsTrigger value="chat" className="flex-1 rounded-full">Chat</TabsTrigger>
-            <TabsTrigger value="files" className="flex-1 rounded-full">Files</TabsTrigger>
-            <TabsTrigger value="status" className="flex-1 rounded-full">Status</TabsTrigger>
+            <TabsTrigger value="chat" className="flex-1 rounded-full">
+              Chat
+            </TabsTrigger>
+            <TabsTrigger value="files" className="flex-1 rounded-full">
+              Files
+            </TabsTrigger>
+            <TabsTrigger value="status" className="flex-1 rounded-full">
+              Status
+            </TabsTrigger>
           </TabsList>
 
           <TabsContent value="chat" className="mt-5 space-y-4">
@@ -105,14 +116,19 @@ function ClientAssignmentPage() {
               me={{ type: "client", name: client.name }}
               initialMessages={messages as never}
               refetch={refetch}
-              send={async (body) => { await sendMsg({ data: { token, assignmentId: aid, body } }); }}
+              send={async (body) => {
+                await sendMsg({ data: { token, assignmentId: aid, body } });
+              }}
             />
 
             <div className="grid grid-cols-2 gap-3">
               <div className="card-soft p-4">
                 <div className="flex items-center justify-between">
                   <span className="text-sm font-medium">Files</span>
-                  <button onClick={() => setTab("files")} className="text-xs text-muted-foreground hover:text-foreground">
+                  <button
+                    onClick={() => setTab("files")}
+                    className="text-xs text-muted-foreground hover:text-foreground"
+                  >
                     See all
                   </button>
                 </div>
@@ -121,7 +137,11 @@ function ClientAssignmentPage() {
                   disabled={uploading}
                   className="mt-3 flex w-full items-center justify-center gap-2 rounded-xl border-2 border-dashed border-border py-3 text-xs font-medium text-muted-foreground hover:border-primary/40 hover:text-foreground disabled:opacity-60"
                 >
-                  {uploading ? <Loader2 className="size-3.5 animate-spin" /> : <Upload className="size-3.5" />}
+                  {uploading ? (
+                    <Loader2 className="size-3.5 animate-spin" />
+                  ) : (
+                    <Upload className="size-3.5" />
+                  )}
                   Upload File
                 </button>
                 <div className="mt-3 space-y-2">
@@ -142,7 +162,10 @@ function ClientAssignmentPage() {
               <div className="card-soft p-4">
                 <div className="flex items-center justify-between">
                   <span className="text-sm font-medium">Status</span>
-                  <button onClick={() => setTab("status")} className="text-xs text-muted-foreground hover:text-foreground">
+                  <button
+                    onClick={() => setTab("status")}
+                    className="text-xs text-muted-foreground hover:text-foreground"
+                  >
                     View all
                   </button>
                 </div>
@@ -165,7 +188,9 @@ function ClientAssignmentPage() {
                   <div className="flex items-center gap-2">
                     <Clock className="size-3.5 shrink-0 text-muted-foreground" />
                     <span className="text-muted-foreground">Updated:</span>
-                    <span className="font-medium">{formatDateTime(lastEvent?.created_at ?? assignment.updated_at)}</span>
+                    <span className="font-medium">
+                      {formatDateTime(lastEvent?.created_at ?? assignment.updated_at)}
+                    </span>
                   </div>
                 </div>
               </div>
@@ -202,7 +227,9 @@ function ClientAssignmentPage() {
                   <Clock className="size-4 shrink-0 text-muted-foreground" />
                   <div>
                     <div className="text-xs text-muted-foreground">Last updated</div>
-                    <div className="font-medium">{formatDateTime(lastEvent?.created_at ?? assignment.updated_at)}</div>
+                    <div className="font-medium">
+                      {formatDateTime(lastEvent?.created_at ?? assignment.updated_at)}
+                    </div>
                   </div>
                 </div>
                 {assignment.assigned_staff && (
@@ -215,6 +242,18 @@ function ClientAssignmentPage() {
                   </div>
                 )}
               </div>
+              {assignment.remainingDue != null && (
+                <div className="mt-4 flex items-center justify-between border-t border-border pt-3 text-sm">
+                  <span className="text-muted-foreground">Payment due</span>
+                  <span
+                    className={`font-medium ${assignment.remainingDue > 0 ? "text-warning-foreground" : "text-success"}`}
+                  >
+                    {assignment.remainingDue > 0
+                      ? formatPrice(assignment.remainingDue)
+                      : "Paid in full"}
+                  </span>
+                </div>
+              )}
             </div>
 
             {timeline.length > 0 && (
@@ -222,7 +261,9 @@ function ClientAssignmentPage() {
                 {[...timeline].reverse().map((e) => (
                   <div key={e.id} className="px-4 py-3">
                     <div className="text-sm">{e.description}</div>
-                    <div className="mt-0.5 text-xs text-muted-foreground">{formatDateTime(e.created_at)}</div>
+                    <div className="mt-0.5 text-xs text-muted-foreground">
+                      {formatDateTime(e.created_at)}
+                    </div>
                   </div>
                 ))}
               </div>
