@@ -7,6 +7,7 @@ import type {
   FileRow,
   TimelineEventRow,
 } from "@/lib/assignments.functions";
+import { withPaymentTotals } from "@/lib/assignments.functions";
 
 async function serverDeps() {
   const [{ supabase }, storage] = await Promise.all([
@@ -37,37 +38,6 @@ async function requireAssignment(token: string, assignmentId: string) {
     .maybeSingle();
   if (!assignment) throw new Error("Assignment not found");
   return { supabase, client, assignment: assignment as AssignmentRow };
-}
-
-async function withPaymentTotals<T extends AssignmentRow>(
-  supabase: Awaited<ReturnType<typeof serverDeps>>["supabase"],
-  assignments: T[],
-) {
-  const assignmentIds = assignments.map((a) => a.id);
-  const { data: payments } =
-    assignmentIds.length > 0
-      ? await supabase
-          .from("payments")
-          .select("assignment_id, amount")
-          .in("assignment_id", assignmentIds)
-      : { data: [] as { assignment_id: string; amount: number }[] };
-
-  const paidByAssignment = new Map<string, number>();
-  for (const p of payments ?? []) {
-    paidByAssignment.set(
-      p.assignment_id,
-      (paidByAssignment.get(p.assignment_id) ?? 0) + Number(p.amount),
-    );
-  }
-
-  return assignments.map((a) => {
-    const paidAmount = paidByAssignment.get(a.id) ?? 0;
-    return {
-      ...a,
-      paidAmount,
-      remainingDue: a.price != null ? Math.max(a.price - paidAmount, 0) : null,
-    };
-  });
 }
 
 export const getClientPortal = createServerFn({ method: "GET" })
@@ -125,14 +95,12 @@ export const clientSendMessage = createServerFn({ method: "POST" })
   )
   .handler(async ({ data }) => {
     const { supabase, client, assignment } = await requireAssignment(data.token, data.assignmentId);
-    const { error } = await supabase
-      .from("messages")
-      .insert({
-        assignment_id: assignment.id,
-        sender_type: "client",
-        sender_name: client.name,
-        body: data.body,
-      });
+    const { error } = await supabase.from("messages").insert({
+      assignment_id: assignment.id,
+      sender_type: "client",
+      sender_name: client.name,
+      body: data.body,
+    });
     if (error) throw error;
     await supabase.from("timeline_events").insert({
       assignment_id: assignment.id,

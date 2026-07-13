@@ -1,6 +1,7 @@
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import type { ClientRow } from "@/lib/clients.functions";
+import type { supabase as SupabaseAdminClient } from "@/lib/supabase.server";
 
 export interface AssignmentRow {
   id: string;
@@ -69,6 +70,37 @@ async function serverDeps() {
     import("@/lib/storage.server"),
   ]);
   return { supabase, requireStaffUser, storage };
+}
+
+export async function withPaymentTotals<T extends AssignmentRow>(
+  supabase: typeof SupabaseAdminClient,
+  assignments: T[],
+) {
+  const assignmentIds = assignments.map((a) => a.id);
+  const { data: payments } =
+    assignmentIds.length > 0
+      ? await supabase
+          .from("payments")
+          .select("assignment_id, amount")
+          .in("assignment_id", assignmentIds)
+      : { data: [] as { assignment_id: string; amount: number }[] };
+
+  const paidByAssignment = new Map<string, number>();
+  for (const p of payments ?? []) {
+    paidByAssignment.set(
+      p.assignment_id,
+      (paidByAssignment.get(p.assignment_id) ?? 0) + Number(p.amount),
+    );
+  }
+
+  return assignments.map((a) => {
+    const paidAmount = paidByAssignment.get(a.id) ?? 0;
+    return {
+      ...a,
+      paidAmount,
+      remainingDue: a.price != null ? Math.max(a.price - paidAmount, 0) : null,
+    };
+  });
 }
 
 const STATUS_PROGRESS: Record<string, number> = {
