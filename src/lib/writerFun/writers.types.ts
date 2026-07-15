@@ -1,0 +1,82 @@
+import type { FileRow, MessageRow } from "@/lib/assignments.functions";
+
+export const WRITER_STATUSES = ["active", "disabled"] as const;
+export type WriterStatus = (typeof WRITER_STATUSES)[number];
+
+export interface WriterRow {
+  id: string;
+  writer_code: string;
+  name: string;
+  email: string;
+  status: WriterStatus;
+  created_at: string;
+  updated_at: string;
+  assignment_count: number;
+}
+
+export interface WriterDetail extends WriterRow {
+  assignments: WriterAssignmentSummary[];
+}
+
+export interface WriterAssignmentSummary {
+  id: string;
+  title: string;
+  status: string;
+  priority: string;
+  deadline: string | null;
+  created_at: string;
+  client_name?: string | null;
+}
+
+export interface WriterOption {
+  id: string;
+  writer_code: string;
+  name: string;
+  email: string;
+}
+
+export interface WriterFileAccessItem extends FileRow {
+  assigned_to_writer: boolean;
+}
+
+export interface AssignmentWriterAccess {
+  assignment_id: string;
+  assigned_writer_id: string | null;
+  assigned_writer_name: string | null;
+  priority: string;
+  writers: WriterOption[];
+  files: WriterFileAccessItem[];
+}
+
+export interface WriterChatAttachment {
+  id: string;
+  file_name: string;
+  file_size: number;
+  mime_type: string | null;
+}
+
+export interface WriterChatMessage extends MessageRow {
+  attachment: WriterChatAttachment | null;
+}
+
+export interface WriterPortalHome {
+  writer: Pick<WriterRow, "id" | "writer_code" | "name" | "email" | "status">;
+  locked: boolean;
+  assignments: WriterAssignmentSummary[];
+}
+
+export interface WriterPortalAssignment {
+  writer: Pick<WriterRow, "id" | "writer_code" | "name" | "email" | "status">;
+  assignment: {
+    id: string;
+    title: string;
+    description: string | null;
+    deadline: string | null;
+    status: string;
+    priority: string;
+    updated_at: string;
+    client_name: string | null;
+  };
+  messages: WriterChatMessage[];
+  files: FileRow[];
+}
