@@ -13,6 +13,7 @@ export interface AssignmentRow {
   status: string;
   priority: string;
   assigned_staff: string | null;
+  assigned_writer_id: string | null;
   internal_notes: string | null;
   progress: number;
   created_at: string;
@@ -28,6 +29,12 @@ export interface MessageRow {
   body: string | null;
   file_id: string | null;
   created_at: string;
+  attachment?: {
+    id: string;
+    file_name: string;
+    file_size: number;
+    mime_type: string | null;
+  } | null;
 }
 
 export interface TimelineEventRow {
@@ -272,7 +279,26 @@ export const getMessages = createServerFn({ method: "GET" })
       .eq("assignment_id", data.assignmentId)
       .order("created_at");
     if (error) throw error;
-    return messages as MessageRow[];
+
+    const fileIds = (messages ?? [])
+      .map((message) => message.file_id)
+      .filter((fileId): fileId is string => Boolean(fileId));
+    const { data: files } = fileIds.length
+      ? await supabase.from("files").select("id, file_name, file_size, mime_type").in("id", fileIds)
+      : {
+          data: [] as {
+            id: string;
+            file_name: string;
+            file_size: number;
+            mime_type: string | null;
+          }[],
+        };
+    const fileMap = new Map((files ?? []).map((file) => [file.id, file]));
+
+    return (messages ?? []).map((message) => ({
+      ...message,
+      attachment: message.file_id ? (fileMap.get(message.file_id) ?? null) : null,
+    })) as MessageRow[];
   });
 
 export const sendStaffMessage = createServerFn({ method: "POST" })
