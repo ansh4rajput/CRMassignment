@@ -33,6 +33,7 @@ import { StatusBadge, PriorityBadge } from "@/components/status-badge";
 import { ChatPanel, type ChatMessage } from "@/components/chat-panel";
 import { FilesPanel, type FileItem } from "@/components/files-panel";
 import { TimelinePanel } from "@/components/timeline-panel";
+import { WriterAccessPanel } from "@/components/writers/writer-access-panel";
 import { ArrowLeft, Trash2, Loader2, Lock } from "lucide-react";
 import { toast } from "sonner";
 import {
@@ -246,6 +247,7 @@ function AssignmentDetailPage() {
               {a.description || <span className="text-muted-foreground">No description.</span>}
             </div>
           </div>
+          <WriterAccessPanel assignmentId={id} />
         </TabsContent>
 
         <TabsContent value="chat" className="mt-5">
