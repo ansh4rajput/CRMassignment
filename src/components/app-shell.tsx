@@ -1,5 +1,13 @@
 import { Link, useRouterState } from "@tanstack/react-router";
-import { LayoutDashboard, Users, FolderOpen, Settings as SettingsIcon, LogOut, GraduationCap } from "lucide-react";
+import {
+  LayoutDashboard,
+  Users,
+  PenTool,
+  FolderOpen,
+  Settings as SettingsIcon,
+  LogOut,
+  GraduationCap,
+} from "lucide-react";
 import { useServerFn } from "@tanstack/react-start";
 import { logout } from "@/lib/staff-auth.functions";
 import { cn } from "@/lib/utils";
@@ -9,11 +17,18 @@ import type { ReactNode } from "react";
 const NAV = [
   { to: "/dashboard", label: "Dashboard", icon: LayoutDashboard },
   { to: "/users", label: "Users", icon: Users },
+  { to: "/writers", label: "Writers", icon: PenTool },
   { to: "/files", label: "Files", icon: FolderOpen },
   { to: "/settings", label: "Settings", icon: SettingsIcon },
 ] as const;
 
-export function AppShell({ children, userEmail }: { children: ReactNode; userEmail?: string | null }) {
+export function AppShell({
+  children,
+  userEmail,
+}: {
+  children: ReactNode;
+  userEmail?: string | null;
+}) {
   const pathname = useRouterState({ select: (s) => s.location.pathname });
   const doLogout = useServerFn(logout);
 
@@ -87,7 +102,7 @@ export function AppShell({ children, userEmail }: { children: ReactNode; userEma
       </main>
 
       {/* Mobile bottom nav */}
-      <nav className="fixed inset-x-0 bottom-0 z-30 grid grid-cols-4 border-t border-border bg-background/95 backdrop-blur md:hidden">
+      <nav className="fixed inset-x-0 bottom-0 z-30 grid grid-cols-5 border-t border-border bg-background/95 backdrop-blur md:hidden">
         {NAV.map((item) => {
           const active = pathname === item.to || pathname.startsWith(item.to + "/");
           const Icon = item.icon;
