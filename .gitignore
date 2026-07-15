@@ -25,6 +25,7 @@ dist-ssr
 .env
 .env.*
 !.env.example
+.gitattributes
 
 # Local agent/editor tooling config
 .claude/
