@@ -12,16 +12,21 @@ import { Route as rootRouteImport } from './routes/__root'
 import { Route as AuthRouteImport } from './routes/auth'
 import { Route as AuthenticatedRouteRouteImport } from './routes/_authenticated/route'
 import { Route as IndexRouteImport } from './routes/index'
+import { Route as WriterTokenRouteImport } from './routes/writer.$token'
 import { Route as ClientTokenRouteImport } from './routes/client.$token'
 import { Route as ApiUploadRouteImport } from './routes/api/upload'
 import { Route as AuthenticatedSettingsRouteImport } from './routes/_authenticated/settings'
 import { Route as AuthenticatedFilesRouteImport } from './routes/_authenticated/files'
 import { Route as AuthenticatedDashboardRouteImport } from './routes/_authenticated/dashboard'
+import { Route as WriterTokenIndexRouteImport } from './routes/writer.$token.index'
 import { Route as ClientTokenIndexRouteImport } from './routes/client.$token.index'
+import { Route as AuthenticatedWritersIndexRouteImport } from './routes/_authenticated/writers.index'
 import { Route as AuthenticatedUsersIndexRouteImport } from './routes/_authenticated/users.index'
 import { Route as ClientTokenProfileRouteImport } from './routes/client.$token.profile'
+import { Route as AuthenticatedWritersIdRouteImport } from './routes/_authenticated/writers.$id'
 import { Route as AuthenticatedUsersIdRouteImport } from './routes/_authenticated/users.$id'
 import { Route as AuthenticatedAssignmentsIdRouteImport } from './routes/_authenticated/assignments.$id'
+import { Route as WriterTokenAssignmentAidRouteImport } from './routes/writer.$token.assignment.$aid'
 import { Route as ClientTokenAssignmentAidRouteImport } from './routes/client.$token.assignment.$aid'
 
 const AuthRoute = AuthRouteImport.update({
@@ -36,6 +41,11 @@ const AuthenticatedRouteRoute = AuthenticatedRouteRouteImport.update({
 const IndexRoute = IndexRouteImport.update({
   id: '/',
   path: '/',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const WriterTokenRoute = WriterTokenRouteImport.update({
+  id: '/writer/$token',
+  path: '/writer/$token',
   getParentRoute: () => rootRouteImport,
 } as any)
 const ClientTokenRoute = ClientTokenRouteImport.update({
@@ -63,11 +73,22 @@ const AuthenticatedDashboardRoute = AuthenticatedDashboardRouteImport.update({
   path: '/dashboard',
   getParentRoute: () => AuthenticatedRouteRoute,
 } as any)
+const WriterTokenIndexRoute = WriterTokenIndexRouteImport.update({
+  id: '/',
+  path: '/',
+  getParentRoute: () => WriterTokenRoute,
+} as any)
 const ClientTokenIndexRoute = ClientTokenIndexRouteImport.update({
   id: '/',
   path: '/',
   getParentRoute: () => ClientTokenRoute,
 } as any)
+const AuthenticatedWritersIndexRoute =
+  AuthenticatedWritersIndexRouteImport.update({
+    id: '/writers/',
+    path: '/writers/',
+    getParentRoute: () => AuthenticatedRouteRoute,
+  } as any)
 const AuthenticatedUsersIndexRoute = AuthenticatedUsersIndexRouteImport.update({
   id: '/users/',
   path: '/users/',
@@ -77,6 +98,11 @@ const ClientTokenProfileRoute = ClientTokenProfileRouteImport.update({
   id: '/profile',
   path: '/profile',
   getParentRoute: () => ClientTokenRoute,
+} as any)
+const AuthenticatedWritersIdRoute = AuthenticatedWritersIdRouteImport.update({
+  id: '/writers/$id',
+  path: '/writers/$id',
+  getParentRoute: () => AuthenticatedRouteRoute,
 } as any)
 const AuthenticatedUsersIdRoute = AuthenticatedUsersIdRouteImport.update({
   id: '/users/$id',
@@ -88,6 +114,12 @@ const AuthenticatedAssignmentsIdRoute =
     id: '/assignments/$id',
     path: '/assignments/$id',
     getParentRoute: () => AuthenticatedRouteRoute,
+  } as any)
+const WriterTokenAssignmentAidRoute =
+  WriterTokenAssignmentAidRouteImport.update({
+    id: '/assignment/$aid',
+    path: '/assignment/$aid',
+    getParentRoute: () => WriterTokenRoute,
   } as any)
 const ClientTokenAssignmentAidRoute =
   ClientTokenAssignmentAidRouteImport.update({
@@ -104,12 +136,17 @@ export interface FileRoutesByFullPath {
   '/settings': typeof AuthenticatedSettingsRoute
   '/api/upload': typeof ApiUploadRoute
   '/client/$token': typeof ClientTokenRouteWithChildren
+  '/writer/$token': typeof WriterTokenRouteWithChildren
   '/assignments/$id': typeof AuthenticatedAssignmentsIdRoute
   '/users/$id': typeof AuthenticatedUsersIdRoute
+  '/writers/$id': typeof AuthenticatedWritersIdRoute
   '/client/$token/profile': typeof ClientTokenProfileRoute
   '/users/': typeof AuthenticatedUsersIndexRoute
+  '/writers/': typeof AuthenticatedWritersIndexRoute
   '/client/$token/': typeof ClientTokenIndexRoute
+  '/writer/$token/': typeof WriterTokenIndexRoute
   '/client/$token/assignment/$aid': typeof ClientTokenAssignmentAidRoute
+  '/writer/$token/assignment/$aid': typeof WriterTokenAssignmentAidRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
@@ -120,10 +157,14 @@ export interface FileRoutesByTo {
   '/api/upload': typeof ApiUploadRoute
   '/assignments/$id': typeof AuthenticatedAssignmentsIdRoute
   '/users/$id': typeof AuthenticatedUsersIdRoute
+  '/writers/$id': typeof AuthenticatedWritersIdRoute
   '/client/$token/profile': typeof ClientTokenProfileRoute
   '/users': typeof AuthenticatedUsersIndexRoute
+  '/writers': typeof AuthenticatedWritersIndexRoute
   '/client/$token': typeof ClientTokenIndexRoute
+  '/writer/$token': typeof WriterTokenIndexRoute
   '/client/$token/assignment/$aid': typeof ClientTokenAssignmentAidRoute
+  '/writer/$token/assignment/$aid': typeof WriterTokenAssignmentAidRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
@@ -135,12 +176,17 @@ export interface FileRoutesById {
   '/_authenticated/settings': typeof AuthenticatedSettingsRoute
   '/api/upload': typeof ApiUploadRoute
   '/client/$token': typeof ClientTokenRouteWithChildren
+  '/writer/$token': typeof WriterTokenRouteWithChildren
   '/_authenticated/assignments/$id': typeof AuthenticatedAssignmentsIdRoute
   '/_authenticated/users/$id': typeof AuthenticatedUsersIdRoute
+  '/_authenticated/writers/$id': typeof AuthenticatedWritersIdRoute
   '/client/$token/profile': typeof ClientTokenProfileRoute
   '/_authenticated/users/': typeof AuthenticatedUsersIndexRoute
+  '/_authenticated/writers/': typeof AuthenticatedWritersIndexRoute
   '/client/$token/': typeof ClientTokenIndexRoute
+  '/writer/$token/': typeof WriterTokenIndexRoute
   '/client/$token/assignment/$aid': typeof ClientTokenAssignmentAidRoute
+  '/writer/$token/assignment/$aid': typeof WriterTokenAssignmentAidRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
@@ -152,12 +198,17 @@ export interface FileRouteTypes {
     | '/settings'
     | '/api/upload'
     | '/client/$token'
+    | '/writer/$token'
     | '/assignments/$id'
     | '/users/$id'
+    | '/writers/$id'
     | '/client/$token/profile'
     | '/users/'
+    | '/writers/'
     | '/client/$token/'
+    | '/writer/$token/'
     | '/client/$token/assignment/$aid'
+    | '/writer/$token/assignment/$aid'
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
@@ -168,10 +219,14 @@ export interface FileRouteTypes {
     | '/api/upload'
     | '/assignments/$id'
     | '/users/$id'
+    | '/writers/$id'
     | '/client/$token/profile'
     | '/users'
+    | '/writers'
     | '/client/$token'
+    | '/writer/$token'
     | '/client/$token/assignment/$aid'
+    | '/writer/$token/assignment/$aid'
   id:
     | '__root__'
     | '/'
@@ -182,12 +237,17 @@ export interface FileRouteTypes {
     | '/_authenticated/settings'
     | '/api/upload'
     | '/client/$token'
+    | '/writer/$token'
     | '/_authenticated/assignments/$id'
     | '/_authenticated/users/$id'
+    | '/_authenticated/writers/$id'
     | '/client/$token/profile'
     | '/_authenticated/users/'
+    | '/_authenticated/writers/'
     | '/client/$token/'
+    | '/writer/$token/'
     | '/client/$token/assignment/$aid'
+    | '/writer/$token/assignment/$aid'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
@@ -196,6 +256,7 @@ export interface RootRouteChildren {
   AuthRoute: typeof AuthRoute
   ApiUploadRoute: typeof ApiUploadRoute
   ClientTokenRoute: typeof ClientTokenRouteWithChildren
+  WriterTokenRoute: typeof WriterTokenRouteWithChildren
 }
 
 declare module '@tanstack/react-router' {
@@ -219,6 +280,13 @@ declare module '@tanstack/react-router' {
       path: '/'
       fullPath: '/'
       preLoaderRoute: typeof IndexRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/writer/$token': {
+      id: '/writer/$token'
+      path: '/writer/$token'
+      fullPath: '/writer/$token'
+      preLoaderRoute: typeof WriterTokenRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/client/$token': {
@@ -256,12 +324,26 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedDashboardRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
     }
+    '/writer/$token/': {
+      id: '/writer/$token/'
+      path: '/'
+      fullPath: '/writer/$token/'
+      preLoaderRoute: typeof WriterTokenIndexRouteImport
+      parentRoute: typeof WriterTokenRoute
+    }
     '/client/$token/': {
       id: '/client/$token/'
       path: '/'
       fullPath: '/client/$token/'
       preLoaderRoute: typeof ClientTokenIndexRouteImport
       parentRoute: typeof ClientTokenRoute
+    }
+    '/_authenticated/writers/': {
+      id: '/_authenticated/writers/'
+      path: '/writers'
+      fullPath: '/writers/'
+      preLoaderRoute: typeof AuthenticatedWritersIndexRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
     }
     '/_authenticated/users/': {
       id: '/_authenticated/users/'
@@ -277,6 +359,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ClientTokenProfileRouteImport
       parentRoute: typeof ClientTokenRoute
     }
+    '/_authenticated/writers/$id': {
+      id: '/_authenticated/writers/$id'
+      path: '/writers/$id'
+      fullPath: '/writers/$id'
+      preLoaderRoute: typeof AuthenticatedWritersIdRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
     '/_authenticated/users/$id': {
       id: '/_authenticated/users/$id'
       path: '/users/$id'
@@ -290,6 +379,13 @@ declare module '@tanstack/react-router' {
       fullPath: '/assignments/$id'
       preLoaderRoute: typeof AuthenticatedAssignmentsIdRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
+    }
+    '/writer/$token/assignment/$aid': {
+      id: '/writer/$token/assignment/$aid'
+      path: '/assignment/$aid'
+      fullPath: '/writer/$token/assignment/$aid'
+      preLoaderRoute: typeof WriterTokenAssignmentAidRouteImport
+      parentRoute: typeof WriterTokenRoute
     }
     '/client/$token/assignment/$aid': {
       id: '/client/$token/assignment/$aid'
@@ -307,7 +403,9 @@ interface AuthenticatedRouteRouteChildren {
   AuthenticatedSettingsRoute: typeof AuthenticatedSettingsRoute
   AuthenticatedAssignmentsIdRoute: typeof AuthenticatedAssignmentsIdRoute
   AuthenticatedUsersIdRoute: typeof AuthenticatedUsersIdRoute
+  AuthenticatedWritersIdRoute: typeof AuthenticatedWritersIdRoute
   AuthenticatedUsersIndexRoute: typeof AuthenticatedUsersIndexRoute
+  AuthenticatedWritersIndexRoute: typeof AuthenticatedWritersIndexRoute
 }
 
 const AuthenticatedRouteRouteChildren: AuthenticatedRouteRouteChildren = {
@@ -316,7 +414,9 @@ const AuthenticatedRouteRouteChildren: AuthenticatedRouteRouteChildren = {
   AuthenticatedSettingsRoute: AuthenticatedSettingsRoute,
   AuthenticatedAssignmentsIdRoute: AuthenticatedAssignmentsIdRoute,
   AuthenticatedUsersIdRoute: AuthenticatedUsersIdRoute,
+  AuthenticatedWritersIdRoute: AuthenticatedWritersIdRoute,
   AuthenticatedUsersIndexRoute: AuthenticatedUsersIndexRoute,
+  AuthenticatedWritersIndexRoute: AuthenticatedWritersIndexRoute,
 }
 
 const AuthenticatedRouteRouteWithChildren =
@@ -338,12 +438,27 @@ const ClientTokenRouteWithChildren = ClientTokenRoute._addFileChildren(
   ClientTokenRouteChildren,
 )
 
+interface WriterTokenRouteChildren {
+  WriterTokenIndexRoute: typeof WriterTokenIndexRoute
+  WriterTokenAssignmentAidRoute: typeof WriterTokenAssignmentAidRoute
+}
+
+const WriterTokenRouteChildren: WriterTokenRouteChildren = {
+  WriterTokenIndexRoute: WriterTokenIndexRoute,
+  WriterTokenAssignmentAidRoute: WriterTokenAssignmentAidRoute,
+}
+
+const WriterTokenRouteWithChildren = WriterTokenRoute._addFileChildren(
+  WriterTokenRouteChildren,
+)
+
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
   AuthenticatedRouteRoute: AuthenticatedRouteRouteWithChildren,
   AuthRoute: AuthRoute,
   ApiUploadRoute: ApiUploadRoute,
   ClientTokenRoute: ClientTokenRouteWithChildren,
+  WriterTokenRoute: WriterTokenRouteWithChildren,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)
