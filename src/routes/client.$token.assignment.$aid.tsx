@@ -4,7 +4,7 @@ import { useServerFn } from "@tanstack/react-start";
 import { useQuery } from "@tanstack/react-query";
 import { getClientAssignment, clientSendMessage, clientGetFileUrl } from "@/lib/portal.functions";
 import { StatusBadge } from "@/components/status-badge";
-import { ChatPanel } from "@/components/chat-panel";
+import { ChatPanel, type ChatAttachment } from "@/components/chat-panel";
 import { FilesPanel } from "@/components/files-panel";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { ArrowLeft, Loader2, Clock, Calendar, User, Upload, FileIcon } from "lucide-react";
@@ -48,15 +48,31 @@ function ClientAssignmentPage() {
   const { assignment, client, messages, files, timeline } = data;
   const lastEvent = timeline[timeline.length - 1];
 
+  async function uploadClientFile(file: File): Promise<ChatAttachment> {
+    const formData = new FormData();
+    formData.append("file", file);
+    formData.append("assignmentId", aid);
+    formData.append("clientToken", token);
+    const res = await fetch("/api/upload", { method: "POST", body: formData });
+    if (!res.ok) throw new Error(await res.text().catch(() => "Upload failed"));
+    const uploaded = (await res.json()) as {
+      id: string;
+      fileName: string;
+      fileSize: number;
+      mimeType: string | null;
+    };
+    return {
+      id: uploaded.id,
+      file_name: uploaded.fileName,
+      file_size: uploaded.fileSize,
+      mime_type: uploaded.mimeType,
+    };
+  }
+
   async function uploadFile(file: File) {
     setUploading(true);
     try {
-      const formData = new FormData();
-      formData.append("file", file);
-      formData.append("assignmentId", aid);
-      formData.append("clientToken", token);
-      const res = await fetch("/api/upload", { method: "POST", body: formData });
-      if (!res.ok) throw new Error(await res.text().catch(() => "Upload failed"));
+      await uploadClientFile(file);
       await refetch();
       toast.success("Uploaded");
     } catch (err) {
@@ -116,9 +132,12 @@ function ClientAssignmentPage() {
               me={{ type: "client", name: client.name }}
               initialMessages={messages as never}
               refetch={refetch}
-              send={async (body) => {
-                await sendMsg({ data: { token, assignmentId: aid, body } });
+              send={async (body, fileId) => {
+                await sendMsg({
+                  data: { token, assignmentId: aid, body, fileId: fileId ?? null },
+                });
               }}
+              uploadAttachment={uploadClientFile}
             />
 
             <div className="grid grid-cols-2 gap-3">

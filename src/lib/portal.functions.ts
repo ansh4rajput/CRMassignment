@@ -76,36 +76,73 @@ export const getClientAssignment = createServerFn({ method: "GET" })
         .order("created_at"),
     ]);
     const [assignmentWithPayments] = await withPaymentTotals(supabase, [assignment]);
+    const visibleFiles = (files ?? []) as FileRow[];
+    const fileMap = new Map(visibleFiles.map((file) => [file.id, file]));
     return {
       client,
       assignment: assignmentWithPayments,
-      messages: messages as MessageRow[],
-      files: files as FileRow[],
+      messages: (messages ?? []).map((message) => ({
+        ...message,
+        attachment: message.file_id
+          ? (() => {
+              const file = fileMap.get(message.file_id);
+              return file
+                ? {
+                    id: file.id,
+                    file_name: file.file_name,
+                    file_size: file.file_size,
+                    mime_type: file.mime_type,
+                  }
+                : null;
+            })()
+          : null,
+      })) as MessageRow[],
+      files: visibleFiles,
       timeline: timeline as TimelineEventRow[],
     };
   });
 
 export const clientSendMessage = createServerFn({ method: "POST" })
   .validator(
-    z.object({
-      token: z.string(),
-      assignmentId: z.string(),
-      body: z.string().trim().min(1).max(4000),
-    }),
+    z
+      .object({
+        token: z.string(),
+        assignmentId: z.string(),
+        body: z.string().trim().max(4000).default(""),
+        fileId: z.string().uuid().nullable().optional(),
+      })
+      .refine((value) => value.body.length > 0 || Boolean(value.fileId), {
+        message: "Write a message or attach a document",
+      }),
   )
   .handler(async ({ data }) => {
     const { supabase, client, assignment } = await requireAssignment(data.token, data.assignmentId);
+
+    if (data.fileId) {
+      const { data: file } = await supabase
+        .from("files")
+        .select("id")
+        .eq("id", data.fileId)
+        .eq("assignment_id", assignment.id)
+        .eq("uploader_type", "client")
+        .maybeSingle();
+      if (!file) throw new Error("Attached file not found");
+    }
+
     const { error } = await supabase.from("messages").insert({
       assignment_id: assignment.id,
       sender_type: "client",
       sender_name: client.name,
-      body: data.body,
+      body: data.body || null,
+      file_id: data.fileId ?? null,
     });
     if (error) throw error;
     await supabase.from("timeline_events").insert({
       assignment_id: assignment.id,
       event_type: "message",
-      description: `${client.name} sent a message`,
+      description: data.fileId
+        ? `${client.name} sent a message with a document`
+        : `${client.name} sent a message`,
       actor_type: "client",
       actor_name: client.name,
       visibility: "shared",

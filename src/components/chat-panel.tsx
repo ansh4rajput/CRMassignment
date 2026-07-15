@@ -1,10 +1,17 @@
 import { useEffect, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
-import { Send, Loader2 } from "lucide-react";
+import { FileText, Loader2, Paperclip, Send, X } from "lucide-react";
 import { toast } from "sonner";
 import { cn } from "@/lib/utils";
-import { formatDateTime, groupByDay } from "@/lib/format";
+import { formatBytes, formatDateTime, groupByDay } from "@/lib/format";
+
+export type ChatAttachment = {
+  id: string;
+  file_name: string;
+  file_size: number;
+  mime_type: string | null;
+};
 
 export type ChatMessage = {
   id: string;
@@ -12,6 +19,8 @@ export type ChatMessage = {
   sender_type: "staff" | "client";
   sender_name: string;
   body: string | null;
+  file_id?: string | null;
+  attachment?: ChatAttachment | null;
   created_at: string;
 };
 
@@ -20,18 +29,24 @@ export function ChatPanel({
   send,
   initialMessages,
   refetch,
+  uploadAttachment,
 }: {
   me: { type: "staff" | "client"; name: string };
-  send: (body: string) => Promise<void>;
+  send: (body: string, fileId?: string) => Promise<void>;
   initialMessages: ChatMessage[];
   refetch?: () => void;
+  uploadAttachment?: (file: File) => Promise<ChatAttachment>;
 }) {
   const [messages, setMessages] = useState<ChatMessage[]>(initialMessages);
   const [text, setText] = useState("");
+  const [selectedFile, setSelectedFile] = useState<File | null>(null);
   const [sending, setSending] = useState(false);
   const scrollRef = useRef<HTMLDivElement>(null);
+  const fileInputRef = useRef<HTMLInputElement>(null);
 
-  useEffect(() => { setMessages(initialMessages); }, [initialMessages]);
+  useEffect(() => {
+    setMessages(initialMessages);
+  }, [initialMessages]);
 
   useEffect(() => {
     scrollRef.current?.scrollTo({ top: scrollRef.current.scrollHeight, behavior: "smooth" });
@@ -39,14 +54,25 @@ export function ChatPanel({
 
   async function onSend() {
     const body = text.trim();
-    if (!body) return;
+    if (!body && !selectedFile) return;
+
     setSending(true);
     try {
-      await send(body);
+      let attachment: ChatAttachment | null = null;
+      if (selectedFile) {
+        if (!uploadAttachment) throw new Error("Document upload is unavailable");
+        attachment = await uploadAttachment(selectedFile);
+      }
+
+      await send(
+        body || (attachment ? `Shared a document: ${attachment.file_name}` : ""),
+        attachment?.id,
+      );
       setText("");
+      setSelectedFile(null);
       refetch?.();
-    } catch (err) {
-      toast.error(err instanceof Error ? err.message : "Failed to send");
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : "Failed to send");
     } finally {
       setSending(false);
     }
@@ -56,7 +82,10 @@ export function ChatPanel({
 
   return (
     <div className="card-soft flex h-[70vh] flex-col overflow-hidden md:h-[600px]">
-      <div ref={scrollRef} className="flex-1 space-y-4 overflow-y-auto bg-muted/20 px-4 py-4 md:px-6">
+      <div
+        ref={scrollRef}
+        className="flex-1 space-y-4 overflow-y-auto bg-muted/20 px-4 py-4 md:px-6"
+      >
         {messages.length === 0 && (
           <div className="grid h-full place-items-center text-sm text-muted-foreground">
             No messages yet — say hi 👋
@@ -69,13 +98,16 @@ export function ChatPanel({
                 {group.label}
               </span>
             </div>
-            {group.items.map((m) => {
-              const mine = m.sender_type === me.type;
+            {group.items.map((message) => {
+              const mine = message.sender_type === me.type;
               return (
-                <div key={m.id} className={cn("flex", mine ? "justify-end" : "justify-start")}>
+                <div
+                  key={message.id}
+                  className={cn("flex", mine ? "justify-end" : "justify-start")}
+                >
                   <div
                     className={cn(
-                      "max-w-[78%] rounded-2xl px-3.5 py-2 text-sm leading-relaxed shadow-[var(--shadow-soft)]",
+                      "max-w-[82%] rounded-2xl px-3.5 py-2 text-sm leading-relaxed shadow-[var(--shadow-soft)]",
                       mine
                         ? "rounded-br-md bg-primary text-primary-foreground"
                         : "rounded-bl-md bg-background text-foreground",
@@ -83,12 +115,39 @@ export function ChatPanel({
                   >
                     {!mine && (
                       <div className="mb-0.5 text-[11px] font-medium text-muted-foreground">
-                        {m.sender_name}
+                        {message.sender_name}
                       </div>
                     )}
-                    <div className="whitespace-pre-wrap break-words">{m.body}</div>
-                    <div className={cn("mt-1 text-right text-[10px]", mine ? "text-primary-foreground/70" : "text-muted-foreground")}>
-                      {formatDateTime(m.created_at)}
+                    {message.body && (
+                      <div className="whitespace-pre-wrap break-words">{message.body}</div>
+                    )}
+                    {message.attachment && (
+                      <div
+                        className={cn(
+                          "mt-2 flex items-center gap-3 rounded-xl border p-3",
+                          mine
+                            ? "border-primary-foreground/20 bg-primary-foreground/10"
+                            : "border-border bg-muted/40",
+                        )}
+                      >
+                        <FileText className="size-5 shrink-0" />
+                        <div className="min-w-0 flex-1">
+                          <div className="truncate text-xs font-medium">
+                            {message.attachment.file_name}
+                          </div>
+                          <div className="text-[10px] opacity-70">
+                            {formatBytes(message.attachment.file_size)}
+                          </div>
+                        </div>
+                      </div>
+                    )}
+                    <div
+                      className={cn(
+                        "mt-1 text-right text-[10px]",
+                        mine ? "text-primary-foreground/70" : "text-muted-foreground",
+                      )}
+                    >
+                      {formatDateTime(message.created_at)}
                     </div>
                   </div>
                 </div>
@@ -97,14 +156,53 @@ export function ChatPanel({
           </div>
         ))}
       </div>
+
       <div className="border-t border-border bg-background p-3">
+        <input
+          ref={fileInputRef}
+          type="file"
+          className="hidden"
+          onChange={(event) => {
+            const file = event.target.files?.[0] ?? null;
+            event.target.value = "";
+            setSelectedFile(file);
+          }}
+        />
+
+        {selectedFile && (
+          <div className="mb-2 flex items-center gap-2 rounded-xl border border-border bg-muted/40 px-3 py-2 text-xs">
+            <FileText className="size-4 shrink-0" />
+            <span className="min-w-0 flex-1 truncate">{selectedFile.name}</span>
+            <button
+              type="button"
+              onClick={() => setSelectedFile(null)}
+              className="text-muted-foreground hover:text-foreground"
+            >
+              <X className="size-4" />
+            </button>
+          </div>
+        )}
+
         <div className="flex items-end gap-2">
+          {uploadAttachment && (
+            <Button
+              type="button"
+              variant="ghost"
+              size="icon"
+              className="size-11 shrink-0 rounded-full"
+              disabled={sending}
+              onClick={() => fileInputRef.current?.click()}
+            >
+              <Paperclip className="size-4" />
+              <span className="sr-only">Attach document</span>
+            </Button>
+          )}
           <Textarea
             value={text}
-            onChange={(e) => setText(e.target.value)}
-            onKeyDown={(e) => {
-              if (e.key === "Enter" && !e.shiftKey) {
-                e.preventDefault();
+            onChange={(event) => setText(event.target.value)}
+            onKeyDown={(event) => {
+              if (event.key === "Enter" && !event.shiftKey) {
+                event.preventDefault();
                 onSend();
               }
             }}
@@ -112,7 +210,12 @@ export function ChatPanel({
             rows={1}
             className="max-h-32 min-h-[44px] resize-none rounded-2xl"
           />
-          <Button onClick={onSend} disabled={sending || !text.trim()} size="icon" className="size-11 shrink-0 rounded-full">
+          <Button
+            onClick={onSend}
+            disabled={sending || (!text.trim() && !selectedFile)}
+            size="icon"
+            className="size-11 shrink-0 rounded-full"
+          >
             {sending ? <Loader2 className="size-4 animate-spin" /> : <Send className="size-4" />}
           </Button>
         </div>
