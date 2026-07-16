@@ -22,6 +22,7 @@ import { Route as WriterTokenIndexRouteImport } from './routes/writer.$token.ind
 import { Route as ClientTokenIndexRouteImport } from './routes/client.$token.index'
 import { Route as AuthenticatedWritersIndexRouteImport } from './routes/_authenticated/writers.index'
 import { Route as AuthenticatedUsersIndexRouteImport } from './routes/_authenticated/users.index'
+import { Route as WriterTokenAssignmentsRouteImport } from './routes/writer.$token.assignments'
 import { Route as ClientTokenProfileRouteImport } from './routes/client.$token.profile'
 import { Route as AuthenticatedWritersIdRouteImport } from './routes/_authenticated/writers.$id'
 import { Route as AuthenticatedUsersIdRouteImport } from './routes/_authenticated/users.$id'
@@ -94,6 +95,11 @@ const AuthenticatedUsersIndexRoute = AuthenticatedUsersIndexRouteImport.update({
   path: '/users/',
   getParentRoute: () => AuthenticatedRouteRoute,
 } as any)
+const WriterTokenAssignmentsRoute = WriterTokenAssignmentsRouteImport.update({
+  id: '/assignments',
+  path: '/assignments',
+  getParentRoute: () => WriterTokenRoute,
+} as any)
 const ClientTokenProfileRoute = ClientTokenProfileRouteImport.update({
   id: '/profile',
   path: '/profile',
@@ -141,6 +147,7 @@ export interface FileRoutesByFullPath {
   '/users/$id': typeof AuthenticatedUsersIdRoute
   '/writers/$id': typeof AuthenticatedWritersIdRoute
   '/client/$token/profile': typeof ClientTokenProfileRoute
+  '/writer/$token/assignments': typeof WriterTokenAssignmentsRoute
   '/users/': typeof AuthenticatedUsersIndexRoute
   '/writers/': typeof AuthenticatedWritersIndexRoute
   '/client/$token/': typeof ClientTokenIndexRoute
@@ -159,6 +166,7 @@ export interface FileRoutesByTo {
   '/users/$id': typeof AuthenticatedUsersIdRoute
   '/writers/$id': typeof AuthenticatedWritersIdRoute
   '/client/$token/profile': typeof ClientTokenProfileRoute
+  '/writer/$token/assignments': typeof WriterTokenAssignmentsRoute
   '/users': typeof AuthenticatedUsersIndexRoute
   '/writers': typeof AuthenticatedWritersIndexRoute
   '/client/$token': typeof ClientTokenIndexRoute
@@ -181,6 +189,7 @@ export interface FileRoutesById {
   '/_authenticated/users/$id': typeof AuthenticatedUsersIdRoute
   '/_authenticated/writers/$id': typeof AuthenticatedWritersIdRoute
   '/client/$token/profile': typeof ClientTokenProfileRoute
+  '/writer/$token/assignments': typeof WriterTokenAssignmentsRoute
   '/_authenticated/users/': typeof AuthenticatedUsersIndexRoute
   '/_authenticated/writers/': typeof AuthenticatedWritersIndexRoute
   '/client/$token/': typeof ClientTokenIndexRoute
@@ -203,6 +212,7 @@ export interface FileRouteTypes {
     | '/users/$id'
     | '/writers/$id'
     | '/client/$token/profile'
+    | '/writer/$token/assignments'
     | '/users/'
     | '/writers/'
     | '/client/$token/'
@@ -221,6 +231,7 @@ export interface FileRouteTypes {
     | '/users/$id'
     | '/writers/$id'
     | '/client/$token/profile'
+    | '/writer/$token/assignments'
     | '/users'
     | '/writers'
     | '/client/$token'
@@ -242,6 +253,7 @@ export interface FileRouteTypes {
     | '/_authenticated/users/$id'
     | '/_authenticated/writers/$id'
     | '/client/$token/profile'
+    | '/writer/$token/assignments'
     | '/_authenticated/users/'
     | '/_authenticated/writers/'
     | '/client/$token/'
@@ -352,6 +364,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedUsersIndexRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
     }
+    '/writer/$token/assignments': {
+      id: '/writer/$token/assignments'
+      path: '/assignments'
+      fullPath: '/writer/$token/assignments'
+      preLoaderRoute: typeof WriterTokenAssignmentsRouteImport
+      parentRoute: typeof WriterTokenRoute
+    }
     '/client/$token/profile': {
       id: '/client/$token/profile'
       path: '/profile'
@@ -439,11 +458,13 @@ const ClientTokenRouteWithChildren = ClientTokenRoute._addFileChildren(
 )
 
 interface WriterTokenRouteChildren {
+  WriterTokenAssignmentsRoute: typeof WriterTokenAssignmentsRoute
   WriterTokenIndexRoute: typeof WriterTokenIndexRoute
   WriterTokenAssignmentAidRoute: typeof WriterTokenAssignmentAidRoute
 }
 
 const WriterTokenRouteChildren: WriterTokenRouteChildren = {
+  WriterTokenAssignmentsRoute: WriterTokenAssignmentsRoute,
   WriterTokenIndexRoute: WriterTokenIndexRoute,
   WriterTokenAssignmentAidRoute: WriterTokenAssignmentAidRoute,
 }
