@@ -80,3 +80,30 @@ export interface WriterPortalAssignment {
   messages: WriterChatMessage[];
   files: FileRow[];
 }
+
+export interface WriterDashboardStats {
+  total: number;
+  pending: number;
+  inProgress: number;
+  completed: number;
+}
+
+export interface WriterDashboardAssignment {
+  id: string;
+  title: string;
+  status: string;
+  priority: string;
+  deadline: string | null;
+  created_at: string;
+  client_name: string | null;
+}
+
+export interface WriterDashboardData {
+  writer: Pick<
+    WriterRow,
+    "id" | "writer_code" | "name" | "email" | "status"
+  >;
+  locked: boolean;
+  stats: WriterDashboardStats;
+  recentAssignments: WriterDashboardAssignment[];
+}
