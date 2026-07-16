@@ -48,15 +48,30 @@ export const getWriterPortalHome = createServerFn({ method: "GET" })
       ? !(await writerAuth.hasValidWriterPortalSession(writer.id))
       : false;
 
-    const assignments = locked
-      ? []
-      : ((
-          await supabase
-            .from("assignments")
-            .select("id, title, status, priority, deadline, created_at, client_id")
-            .eq("assigned_writer_id", writer.id)
-            .order("created_at", { ascending: false })
-        ).data ?? []);
+    const assignmentResult = locked
+      ? {
+        data: [],
+        error: null,
+      }
+      : await supabase
+        .from("assignments")
+        .select(
+          "id, title, status, priority, deadline, created_at, client_id",
+        )
+        .eq(
+          "assigned_writer_id",
+          writer.id,
+        )
+        .order("created_at", {
+          ascending: false,
+        });
+
+    if (assignmentResult.error) {
+      throw assignmentResult.error;
+    }
+
+    const assignments =
+      assignmentResult.data ?? [];
 
     const clientIds = [...new Set(assignments.map((assignment) => assignment.client_id))];
     const { data: clients } = clientIds.length
@@ -127,9 +142,14 @@ export const getWriterPortalAssignment = createServerFn({ method: "GET" })
       .eq("id", data.assignmentId)
       .eq("assigned_writer_id", writer.id)
       .maybeSingle();
-    if (assignmentError) throw assignmentError;
-    // if (!assignment) throw new Error("Assignment not found or no longer assigned to you");
 
+    if (!assignment) {
+      throw new Error(
+        "Assignment not found or no longer assigned to you",
+      );
+    }
+
+    if (assignmentError) throw assignmentError;
     const [
       { data: client },
       { data: messages, error: messageError },
@@ -150,8 +170,8 @@ export const getWriterPortalAssignment = createServerFn({ method: "GET" })
     const fileIds = (access ?? []).map((item) => item.file_id);
     const { data: files, error: fileError } = fileIds.length
       ? await supabase.from("files").select("*").in("id", fileIds).order("created_at", {
-          ascending: false,
-        })
+        ascending: false,
+      })
       : { data: [], error: null };
     if (fileError) throw fileError;
 
@@ -181,11 +201,11 @@ export const getWriterPortalAssignment = createServerFn({ method: "GET" })
           ...message,
           attachment: attachment
             ? {
-                id: attachment.id,
-                file_name: attachment.file_name,
-                file_size: attachment.file_size,
-                mime_type: attachment.mime_type,
-              }
+              id: attachment.id,
+              file_name: attachment.file_name,
+              file_size: attachment.file_size,
+              mime_type: attachment.mime_type,
+            }
             : null,
         };
       }),
