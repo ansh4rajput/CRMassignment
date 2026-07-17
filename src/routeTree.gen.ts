@@ -14,6 +14,7 @@ import { Route as AuthenticatedRouteRouteImport } from './routes/_authenticated/
 import { Route as IndexRouteImport } from './routes/index'
 import { Route as WriterTokenRouteImport } from './routes/writer.$token'
 import { Route as ClientTokenRouteImport } from './routes/client.$token'
+import { Route as ApiWriterUploadRouteImport } from './routes/api/writer-upload'
 import { Route as ApiUploadRouteImport } from './routes/api/upload'
 import { Route as AuthenticatedSettingsRouteImport } from './routes/_authenticated/settings'
 import { Route as AuthenticatedFilesRouteImport } from './routes/_authenticated/files'
@@ -52,6 +53,11 @@ const WriterTokenRoute = WriterTokenRouteImport.update({
 const ClientTokenRoute = ClientTokenRouteImport.update({
   id: '/client/$token',
   path: '/client/$token',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiWriterUploadRoute = ApiWriterUploadRouteImport.update({
+  id: '/api/writer-upload',
+  path: '/api/writer-upload',
   getParentRoute: () => rootRouteImport,
 } as any)
 const ApiUploadRoute = ApiUploadRouteImport.update({
@@ -141,6 +147,7 @@ export interface FileRoutesByFullPath {
   '/files': typeof AuthenticatedFilesRoute
   '/settings': typeof AuthenticatedSettingsRoute
   '/api/upload': typeof ApiUploadRoute
+  '/api/writer-upload': typeof ApiWriterUploadRoute
   '/client/$token': typeof ClientTokenRouteWithChildren
   '/writer/$token': typeof WriterTokenRouteWithChildren
   '/assignments/$id': typeof AuthenticatedAssignmentsIdRoute
@@ -162,6 +169,7 @@ export interface FileRoutesByTo {
   '/files': typeof AuthenticatedFilesRoute
   '/settings': typeof AuthenticatedSettingsRoute
   '/api/upload': typeof ApiUploadRoute
+  '/api/writer-upload': typeof ApiWriterUploadRoute
   '/assignments/$id': typeof AuthenticatedAssignmentsIdRoute
   '/users/$id': typeof AuthenticatedUsersIdRoute
   '/writers/$id': typeof AuthenticatedWritersIdRoute
@@ -183,6 +191,7 @@ export interface FileRoutesById {
   '/_authenticated/files': typeof AuthenticatedFilesRoute
   '/_authenticated/settings': typeof AuthenticatedSettingsRoute
   '/api/upload': typeof ApiUploadRoute
+  '/api/writer-upload': typeof ApiWriterUploadRoute
   '/client/$token': typeof ClientTokenRouteWithChildren
   '/writer/$token': typeof WriterTokenRouteWithChildren
   '/_authenticated/assignments/$id': typeof AuthenticatedAssignmentsIdRoute
@@ -206,6 +215,7 @@ export interface FileRouteTypes {
     | '/files'
     | '/settings'
     | '/api/upload'
+    | '/api/writer-upload'
     | '/client/$token'
     | '/writer/$token'
     | '/assignments/$id'
@@ -227,6 +237,7 @@ export interface FileRouteTypes {
     | '/files'
     | '/settings'
     | '/api/upload'
+    | '/api/writer-upload'
     | '/assignments/$id'
     | '/users/$id'
     | '/writers/$id'
@@ -247,6 +258,7 @@ export interface FileRouteTypes {
     | '/_authenticated/files'
     | '/_authenticated/settings'
     | '/api/upload'
+    | '/api/writer-upload'
     | '/client/$token'
     | '/writer/$token'
     | '/_authenticated/assignments/$id'
@@ -267,6 +279,7 @@ export interface RootRouteChildren {
   AuthenticatedRouteRoute: typeof AuthenticatedRouteRouteWithChildren
   AuthRoute: typeof AuthRoute
   ApiUploadRoute: typeof ApiUploadRoute
+  ApiWriterUploadRoute: typeof ApiWriterUploadRoute
   ClientTokenRoute: typeof ClientTokenRouteWithChildren
   WriterTokenRoute: typeof WriterTokenRouteWithChildren
 }
@@ -306,6 +319,13 @@ declare module '@tanstack/react-router' {
       path: '/client/$token'
       fullPath: '/client/$token'
       preLoaderRoute: typeof ClientTokenRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/writer-upload': {
+      id: '/api/writer-upload'
+      path: '/api/writer-upload'
+      fullPath: '/api/writer-upload'
+      preLoaderRoute: typeof ApiWriterUploadRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/api/upload': {
@@ -478,6 +498,7 @@ const rootRouteChildren: RootRouteChildren = {
   AuthenticatedRouteRoute: AuthenticatedRouteRouteWithChildren,
   AuthRoute: AuthRoute,
   ApiUploadRoute: ApiUploadRoute,
+  ApiWriterUploadRoute: ApiWriterUploadRoute,
   ClientTokenRoute: ClientTokenRouteWithChildren,
   WriterTokenRoute: WriterTokenRouteWithChildren,
 }
