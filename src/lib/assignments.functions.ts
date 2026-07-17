@@ -28,6 +28,7 @@ export interface MessageRow {
   sender_name: string;
   body: string | null;
   file_id: string | null;
+  visible_to_writer: boolean;
   created_at: string;
   attachment?: {
     id: string;
@@ -87,9 +88,9 @@ export async function withPaymentTotals<T extends AssignmentRow>(
   const { data: payments } =
     assignmentIds.length > 0
       ? await supabase
-          .from("payments")
-          .select("assignment_id, amount")
-          .in("assignment_id", assignmentIds)
+        .from("payments")
+        .select("assignment_id, amount")
+        .in("assignment_id", assignmentIds)
       : { data: [] as { assignment_id: string; amount: number }[] };
 
   const paidByAssignment = new Map<string, number>();
@@ -286,19 +287,80 @@ export const getMessages = createServerFn({ method: "GET" })
     const { data: files } = fileIds.length
       ? await supabase.from("files").select("id, file_name, file_size, mime_type").in("id", fileIds)
       : {
-          data: [] as {
-            id: string;
-            file_name: string;
-            file_size: number;
-            mime_type: string | null;
-          }[],
-        };
+        data: [] as {
+          id: string;
+          file_name: string;
+          file_size: number;
+          mime_type: string | null;
+        }[],
+      };
     const fileMap = new Map((files ?? []).map((file) => [file.id, file]));
 
     return (messages ?? []).map((message) => ({
       ...message,
       attachment: message.file_id ? (fileMap.get(message.file_id) ?? null) : null,
     })) as MessageRow[];
+  });
+
+export const updateMessageWriterVisibility = createServerFn({
+  method: "POST",
+})
+  .validator(
+    z.object({
+      assignmentId: z.string().uuid(),
+      messageId: z.string().uuid(),
+      visibleToWriter: z.boolean(),
+    }),
+  )
+  .handler(async ({ data }) => {
+    const { supabase, requireStaffUser } = await serverDeps();
+
+    // Only authenticated staff may change message visibility.
+    const staffUser = await requireStaffUser();
+
+    const { data: updatedMessage, error } = await supabase
+      .from("messages")
+      .update({
+        visible_to_writer: data.visibleToWriter,
+      })
+      .eq("id", data.messageId)
+      .eq("assignment_id", data.assignmentId)
+      .select("id")
+      .maybeSingle();
+
+    if (error) throw error;
+
+    if (!updatedMessage) {
+      throw new Error("Message not found");
+    }
+
+    // Optional internal audit record.
+    const { error: timelineError } = await supabase
+      .from("timeline_events")
+      .insert({
+        assignment_id: data.assignmentId,
+        event_type: data.visibleToWriter
+          ? "message_shown_to_writer"
+          : "message_hidden_from_writer",
+        description: data.visibleToWriter
+          ? `${staffUser.name} made a chat message visible to the writer`
+          : `${staffUser.name} hid a chat message from the writer`,
+        actor_type: "staff",
+        actor_name: staffUser.name,
+        visibility: "internal",
+      });
+
+    if (timelineError) {
+      console.error(
+        "Could not record message visibility timeline event:",
+        timelineError,
+      );
+    }
+
+    return {
+      ok: true,
+      visibleToWriter: data.visibleToWriter,
+    };
   });
 
 export const sendStaffMessage = createServerFn({ method: "POST" })

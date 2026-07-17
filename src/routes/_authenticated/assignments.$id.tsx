@@ -11,6 +11,7 @@ import {
   sendStaffMessage,
   deleteAssignment as deleteAssignmentFn,
   updateAssignmentNotes,
+  updateMessageWriterVisibility,
   deleteAssignmentFile,
   getStaffFileDownloadUrl,
   getAssignmentPayments,
@@ -100,6 +101,8 @@ function AssignmentDetailPage() {
     queryFn: () => getPayments({ data: { assignmentId: id } }),
   });
 
+  const doUpdateMessageWriterVisibility = useServerFn(updateMessageWriterVisibility);
+
   async function updateStatus(newStatus: string) {
     if (!a) return;
     try {
@@ -114,6 +117,22 @@ function AssignmentDetailPage() {
 
   async function sendMessage(body: string) {
     await doSendMessage({ data: { assignmentId: id, body } });
+  }
+
+  async function setMessageWriterVisibility(messageId: string, visibleToWriter: boolean) {
+    await doUpdateMessageWriterVisibility({
+      data: {
+        assignmentId: id,
+        messageId,
+        visibleToWriter,
+      },
+    });
+
+    await refetchMessages();
+
+    qc.invalidateQueries({
+      queryKey: ["assignment-timeline", id],
+    });
   }
 
   async function deleteAssignment() {
@@ -256,6 +275,7 @@ function AssignmentDetailPage() {
             send={sendMessage}
             initialMessages={messages}
             refetch={refetchMessages}
+            onSetWriterVisibility={setMessageWriterVisibility}
           />
         </TabsContent>
 

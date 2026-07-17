@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
-import { FileText, Loader2, Paperclip, Send, X } from "lucide-react";
+import { Eye, EyeOff, FileText, Loader2, Paperclip, Send, X } from "lucide-react";
 import { toast } from "sonner";
 import { cn } from "@/lib/utils";
 import { formatBytes, formatDateTime, groupByDay } from "@/lib/format";
@@ -20,6 +20,7 @@ export type ChatMessage = {
   sender_name: string;
   body: string | null;
   file_id?: string | null;
+  visible_to_writer?: boolean;
   attachment?: ChatAttachment | null;
   created_at: string;
 };
@@ -30,12 +31,14 @@ export function ChatPanel({
   initialMessages,
   refetch,
   uploadAttachment,
+  onSetWriterVisibility,
 }: {
   me: { type: "staff" | "client"; name: string };
   send: (body: string, fileId?: string) => Promise<void>;
   initialMessages: ChatMessage[];
   refetch?: () => void;
   uploadAttachment?: (file: File) => Promise<ChatAttachment>;
+  onSetWriterVisibility?: (messageId: string, visibleToWriter: boolean) => Promise<void>;
 }) {
   const [messages, setMessages] = useState<ChatMessage[]>(initialMessages);
   const [text, setText] = useState("");
@@ -43,6 +46,7 @@ export function ChatPanel({
   const [sending, setSending] = useState(false);
   const scrollRef = useRef<HTMLDivElement>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
+  const [visibilityUpdatingId, setVisibilityUpdatingId] = useState<string | null>(null);
 
   useEffect(() => {
     setMessages(initialMessages);
@@ -80,6 +84,29 @@ export function ChatPanel({
 
   const groups = groupByDay(messages);
 
+  async function changeWriterVisibility(message: ChatMessage) {
+    if (!onSetWriterVisibility) return;
+
+    const currentlyVisible = message.visible_to_writer !== false;
+    const nextVisibility = !currentlyVisible;
+
+    setVisibilityUpdatingId(message.id);
+
+    try {
+      await onSetWriterVisibility(message.id, nextVisibility);
+
+      toast.success(
+        nextVisibility ? "Message is now visible to the writer" : "Message hidden from the writer",
+      );
+
+      refetch?.();
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : "Could not update message visibility");
+    } finally {
+      setVisibilityUpdatingId(null);
+    }
+  }
+
   return (
     <div className="card-soft flex h-[70vh] flex-col overflow-hidden md:h-[600px]">
       <div
@@ -100,6 +127,8 @@ export function ChatPanel({
             </div>
             {group.items.map((message) => {
               const mine = message.sender_type === me.type;
+              const visibleToWriter = message.visible_to_writer !== false;
+              const changingVisibility = visibilityUpdatingId === message.id;
               return (
                 <div
                   key={message.id}
@@ -111,6 +140,9 @@ export function ChatPanel({
                       mine
                         ? "rounded-br-md bg-primary text-primary-foreground"
                         : "rounded-bl-md bg-background text-foreground",
+                      onSetWriterVisibility &&
+                        !visibleToWriter &&
+                        "opacity-60 ring-1 ring-inset ring-dashed ring-amber-500/60",
                     )}
                   >
                     {!mine && (
