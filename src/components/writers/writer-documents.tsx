@@ -15,7 +15,7 @@ export function WriterDocuments({
   onDownload,
 }: {
   files: FileRow[];
-  onPreview: (fileId: string) => Promise<void>;
+  onPreview: (file: FileRow) => Promise<void>;
   onDownload: (fileId: string, fileName: string) => Promise<void>;
 }) {
   if (files.length === 0) {
@@ -42,7 +42,7 @@ export function WriterDocuments({
               </div>
             </div>
             <div className="flex gap-1">
-              <Button variant="ghost" size="sm" onClick={() => onPreview(file.id)}>
+              <Button variant="ghost" size="sm" onClick={() => onPreview(file)}>
                 <Eye className="size-4" />
                 <span className="sr-only">Preview</span>
               </Button>

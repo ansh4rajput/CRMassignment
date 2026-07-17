@@ -12,6 +12,7 @@ import { WriterDocuments } from "@/components/writers/writer-documents";
 import { PriorityBadge, StatusBadge } from "@/components/status-badge";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { formatDate } from "@/lib/format";
+import type { FileRow } from "@/lib/assignments.functions";
 
 export const Route = createFileRoute("/writer/$token/assignment/$aid")({
   ssr: false,
@@ -35,14 +36,104 @@ function WriterAssignmentPage() {
     refetchInterval: 8000,
   });
 
-  async function openFile(fileId: string) {
-    try {
-      const result = await getFileUrl({ data: { token, assignmentId: aid, fileId } });
-      window.open(result.url, "_blank", "noopener,noreferrer");
-    } catch (fileError) {
-      toast.error(fileError instanceof Error ? fileError.message : "Unable to open file");
-    }
+  // async function openFile(fileId: string) {
+  //   try {
+  //     const result = await getFileUrl({ data: { token, assignmentId: aid, fileId } });
+  //     window.open(result.url, "_blank", "noopener,noreferrer");
+  //   } catch (fileError) {
+  //     toast.error(fileError instanceof Error ? fileError.message : "Unable to open file");
+  //   }
+  // }
+
+  function getFileExtension(fileName: string): string {
+  return fileName.split(".").pop()?.toLowerCase() ?? "";
+}
+
+function supportsBrowserPreview(file: FileRow): boolean {
+  const mimeType = file.mime_type ?? "";
+  const extension = getFileExtension(file.file_name);
+
+  return (
+    mimeType === "application/pdf" ||
+    mimeType.startsWith("image/") ||
+    mimeType.startsWith("text/") ||
+    ["pdf", "png", "jpg", "jpeg", "gif", "webp", "txt", "csv"].includes(
+      extension,
+    )
+  );
+}
+
+function supportsOfficePreview(file: FileRow): boolean {
+  const extension = getFileExtension(file.file_name);
+
+  return ["doc", "docx", "xls", "xlsx", "ppt", "pptx"].includes(
+    extension,
+  );
+}
+
+async function previewFile(file: FileRow) {
+  const browserPreview = supportsBrowserPreview(file);
+  const officePreview = supportsOfficePreview(file);
+
+  if (!browserPreview && !officePreview) {
+    toast.error(
+      "Preview is not available for this file type. Please use the download button.",
+    );
+    return;
   }
+
+  // Open immediately so the browser does not block it as a popup.
+  const previewWindow = window.open("about:blank", "_blank");
+
+  if (!previewWindow) {
+    toast.error("Please allow pop-ups to preview this document.");
+    return;
+  }
+
+  // Prevent the newly opened page from accessing the Writer Portal window.
+  previewWindow.opener = null;
+
+  try {
+    previewWindow.document.title = "Loading preview...";
+
+    const result = await getFileUrl({
+      data: {
+        token,
+        assignmentId: aid,
+        fileId: file.id,
+      },
+    });
+
+    const previewUrl = browserPreview
+      ? result.url
+      : `https://view.officeapps.live.com/op/embed.aspx?src=${encodeURIComponent(
+          result.url,
+        )}`;
+
+    previewWindow.location.replace(previewUrl);
+  } catch (fileError) {
+    previewWindow.close();
+
+    toast.error(
+      fileError instanceof Error
+        ? fileError.message
+        : "Unable to preview file",
+    );
+  }
+}
+
+async function previewChatFile(fileId: string) {
+  const file = data?.files.find((item) => item.id === fileId);
+
+  if (!file) {
+    toast.error(
+      "This attachment has not been approved for Writer access.",
+    );
+    return;
+  }
+
+  await previewFile(file);
+}
 
   async function downloadFile(fileId: string, fileName: string) {
     try {
@@ -140,11 +231,11 @@ function WriterAssignmentPage() {
           </TabsList>
 
           <TabsContent value="chat" className="mt-5">
-            <WriterReadonlyChat messages={data.messages} onPreview={openFile} />
+            <WriterReadonlyChat messages={data.messages} onPreview={previewChatFile} />
           </TabsContent>
 
           <TabsContent value="documents" className="mt-5">
-            <WriterDocuments files={data.files} onPreview={openFile} onDownload={downloadFile} />
+            <WriterDocuments files={data.files} onPreview={previewFile} onDownload={downloadFile} />
           </TabsContent>
         </Tabs>
       </main>
