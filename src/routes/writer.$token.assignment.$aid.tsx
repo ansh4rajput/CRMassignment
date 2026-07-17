@@ -1,4 +1,6 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
+import { useState } from "react";
+import { WriterSubmissions } from "@/components/writers/writer-submissions";
 import { useQuery } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { ArrowLeft, Calendar, Loader2 } from "lucide-react";
@@ -29,12 +31,48 @@ function WriterAssignmentPage() {
   const { token, aid } = Route.useParams();
   const getAssignment = useServerFn(getWriterPortalAssignment);
   const getFileUrl = useServerFn(getWriterFileUrl);
+  const [uploading, setUploading] = useState(false);
 
-  const { data, isLoading, error } = useQuery({
+  const { data, isLoading, error, refetch } = useQuery({
     queryKey: ["writer-assignment", token, aid],
     queryFn: () => getAssignment({ data: { token, assignmentId: aid } }),
     refetchInterval: 8000,
   });
+
+  async function uploadSubmission(file: File) {
+    setUploading(true);
+
+    try {
+      const formData = new FormData();
+
+      formData.append("file", file);
+      formData.append("assignmentId", aid);
+      formData.append("writerToken", token);
+
+      const response = await fetch("/api/writer-upload", {
+        method: "POST",
+        body: formData,
+      });
+
+      if (!response.ok) {
+        const message = await response.text().catch(() => "Upload failed");
+
+        throw new Error(message || "Upload failed");
+      }
+
+      toast.success("Assignment submitted successfully");
+
+      await refetch();
+    } catch (uploadError) {
+      toast.error(
+        uploadError instanceof Error ? uploadError.message : "Unable to upload assignment",
+      );
+
+      throw uploadError;
+    } finally {
+      setUploading(false);
+    }
+  }
 
   // async function openFile(fileId: string) {
   //   try {
@@ -46,94 +84,80 @@ function WriterAssignmentPage() {
   // }
 
   function getFileExtension(fileName: string): string {
-  return fileName.split(".").pop()?.toLowerCase() ?? "";
-}
-
-function supportsBrowserPreview(file: FileRow): boolean {
-  const mimeType = file.mime_type ?? "";
-  const extension = getFileExtension(file.file_name);
-
-  return (
-    mimeType === "application/pdf" ||
-    mimeType.startsWith("image/") ||
-    mimeType.startsWith("text/") ||
-    ["pdf", "png", "jpg", "jpeg", "gif", "webp", "txt", "csv"].includes(
-      extension,
-    )
-  );
-}
-
-function supportsOfficePreview(file: FileRow): boolean {
-  const extension = getFileExtension(file.file_name);
-
-  return ["doc", "docx", "xls", "xlsx", "ppt", "pptx"].includes(
-    extension,
-  );
-}
-
-async function previewFile(file: FileRow) {
-  const browserPreview = supportsBrowserPreview(file);
-  const officePreview = supportsOfficePreview(file);
-
-  if (!browserPreview && !officePreview) {
-    toast.error(
-      "Preview is not available for this file type. Please use the download button.",
-    );
-    return;
+    return fileName.split(".").pop()?.toLowerCase() ?? "";
   }
 
-  // Open immediately so the browser does not block it as a popup.
-  const previewWindow = window.open("about:blank", "_blank");
+  function supportsBrowserPreview(file: FileRow): boolean {
+    const mimeType = file.mime_type ?? "";
+    const extension = getFileExtension(file.file_name);
 
-  if (!previewWindow) {
-    toast.error("Please allow pop-ups to preview this document.");
-    return;
-  }
-
-  // Prevent the newly opened page from accessing the Writer Portal window.
-  previewWindow.opener = null;
-
-  try {
-    previewWindow.document.title = "Loading preview...";
-
-    const result = await getFileUrl({
-      data: {
-        token,
-        assignmentId: aid,
-        fileId: file.id,
-      },
-    });
-
-    const previewUrl = browserPreview
-      ? result.url
-      : `https://view.officeapps.live.com/op/embed.aspx?src=${encodeURIComponent(
-          result.url,
-        )}`;
-
-    previewWindow.location.replace(previewUrl);
-  } catch (fileError) {
-    previewWindow.close();
-
-    toast.error(
-      fileError instanceof Error
-        ? fileError.message
-        : "Unable to preview file",
+    return (
+      mimeType === "application/pdf" ||
+      mimeType.startsWith("image/") ||
+      mimeType.startsWith("text/") ||
+      ["pdf", "png", "jpg", "jpeg", "gif", "webp", "txt", "csv"].includes(extension)
     );
   }
-}
 
-async function previewChatFile(fileId: string) {
-  const file = data?.files.find((item) => item.id === fileId);
+  function supportsOfficePreview(file: FileRow): boolean {
+    const extension = getFileExtension(file.file_name);
 
-  if (!file) {
-    toast.error(
-      "This attachment has not been approved for Writer access.",
-    );
-    return;
+    return ["doc", "docx", "xls", "xlsx", "ppt", "pptx"].includes(extension);
   }
 
-  await previewFile(file);
-}
+  async function previewFile(file: FileRow) {
+    const browserPreview = supportsBrowserPreview(file);
+    const officePreview = supportsOfficePreview(file);
+
+    if (!browserPreview && !officePreview) {
+      toast.error("Preview is not available for this file type. Please use the download button.");
+      return;
+    }
+
+    // Open immediately so the browser does not block it as a popup.
+    const previewWindow = window.open("about:blank", "_blank");
+
+    if (!previewWindow) {
+      toast.error("Please allow pop-ups to preview this document.");
+      return;
+    }
+
+    // Prevent the newly opened page from accessing the Writer Portal window.
+    previewWindow.opener = null;
+
+    try {
+      previewWindow.document.title = "Loading preview...";
+
+      const result = await getFileUrl({
+        data: {
+          token,
+          assignmentId: aid,
+          fileId: file.id,
+        },
+      });
+
+      const previewUrl = browserPreview
+        ? result.url
+        : `https://view.officeapps.live.com/op/embed.aspx?src=${encodeURIComponent(result.url)}`;
+
+      previewWindow.location.replace(previewUrl);
+    } catch (fileError) {
+      previewWindow.close();
+
+      toast.error(fileError instanceof Error ? fileError.message : "Unable to preview file");
+    }
+  }
+
+  async function previewChatFile(fileId: string) {
+    const file = data?.files.find((item) => item.id === fileId);
+
+    if (!file) {
+      toast.error("This attachment has not been approved for Writer access.");
+      return;
+    }
+
+    await previewFile(file);
+  }
 
   async function downloadFile(fileId: string, fileName: string) {
     try {
@@ -221,12 +245,15 @@ async function previewChatFile(fileId: string) {
         )}
 
         <Tabs defaultValue="chat">
-          <TabsList className="w-full rounded-full bg-muted p-1">
-            <TabsTrigger value="chat" className="flex-1 rounded-full">
+          <TabsList className="grid w-full grid-cols-3 rounded-full bg-muted p-1">
+            <TabsTrigger value="chat" className="rounded-full">
               Read-only chat
             </TabsTrigger>
-            <TabsTrigger value="documents" className="flex-1 rounded-full">
+            <TabsTrigger value="documents" className="rounded-full">
               Documents
+            </TabsTrigger>
+            <TabsTrigger value="submissions" className="rounded-full">
+              Submit Work
             </TabsTrigger>
           </TabsList>
 
@@ -236,6 +263,16 @@ async function previewChatFile(fileId: string) {
 
           <TabsContent value="documents" className="mt-5">
             <WriterDocuments files={data.files} onPreview={previewFile} onDownload={downloadFile} />
+          </TabsContent>
+
+          <TabsContent value="submissions" className="mt-5">
+            <WriterSubmissions
+              submissions={data.submissions ?? []}
+              uploading={uploading}
+              onUpload={uploadSubmission}
+              onPreview={previewFile}
+              onDownload={downloadFile}
+            />
           </TabsContent>
         </Tabs>
       </main>

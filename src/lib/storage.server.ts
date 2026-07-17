@@ -1,7 +1,7 @@
 // Server-only file storage — Supabase Storage.
 import { supabase, FILES_BUCKET } from "./supabase.server.ts";
 
-export function buildStoragePath(assignmentId: string, actor: "staff" | "client", fileName: string): string {
+export function buildStoragePath(assignmentId: string, actor: "staff" | "client" | "writer", fileName: string): string {
   const safe = fileName.replace(/[^a-zA-Z0-9._-]/g, "_");
   return `${assignmentId}/${actor}/${Date.now()}-${safe}`;
 }
