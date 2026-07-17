@@ -52,8 +52,9 @@ export interface TimelineEventRow {
 export interface FileRow {
   id: string;
   assignment_id: string;
-  uploader_type: "staff" | "client";
+  uploader_type: "staff" | "client" | "writer";
   uploader_name: string;
+  uploaded_by_writer_id: string | null;
   file_name: string;
   storage_path: string;
   file_size: number;
