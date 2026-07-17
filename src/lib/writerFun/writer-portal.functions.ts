@@ -156,7 +156,7 @@ export const getWriterPortalAssignment = createServerFn({ method: "GET" })
       { data: access, error: accessError },
     ] = await Promise.all([
       supabase.from("clients").select("name").eq("id", assignment.client_id).maybeSingle(),
-      supabase.from("messages").select("id, assignment_id, client_id, sender_type, sender_name, body, file_id, created_at",).eq("assignment_id", assignment.id).order("created_at"),
+      supabase.from("messages").select("id, assignment_id, client_id, sender_type, sender_name, body, file_id, created_at",).eq("assignment_id", assignment.id) .eq("visible_to_writer", true).order("created_at"),
       supabase
         .from("writer_file_access")
         .select("file_id")

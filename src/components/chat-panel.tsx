@@ -173,13 +173,49 @@ export function ChatPanel({
                         </div>
                       </div>
                     )}
-                    <div
-                      className={cn(
-                        "mt-1 text-right text-[10px]",
-                        mine ? "text-primary-foreground/70" : "text-muted-foreground",
+                    <div className="mt-1.5 flex flex-wrap items-center justify-end gap-2">
+                      {onSetWriterVisibility && (
+                        <button
+                          type="button"
+                          disabled={changingVisibility}
+                          onClick={() => changeWriterVisibility(message)}
+                          title={
+                            visibleToWriter
+                              ? "Hide this message from the writer"
+                              : "Show this message to the writer"
+                          }
+                          className={cn(
+                            "inline-flex items-center gap-1 rounded-full px-2 py-1 text-[10px] font-medium transition",
+                            "hover:bg-black/10 disabled:cursor-not-allowed disabled:opacity-50",
+                            mine
+                              ? "text-primary-foreground/80"
+                              : visibleToWriter
+                                ? "text-muted-foreground"
+                                : "text-amber-700",
+                          )}
+                        >
+                          {changingVisibility ? (
+                            <Loader2 className="size-3 animate-spin" />
+                          ) : visibleToWriter ? (
+                            <Eye className="size-3" />
+                          ) : (
+                            <EyeOff className="size-3" />
+                          )}
+
+                          <span>
+                            {visibleToWriter ? "Visible to writer" : "Hidden from writer"}
+                          </span>
+                        </button>
                       )}
-                    >
-                      {formatDateTime(message.created_at)}
+
+                      <span
+                        className={cn(
+                          "text-[10px]",
+                          mine ? "text-primary-foreground/70" : "text-muted-foreground",
+                        )}
+                      >
+                        {formatDateTime(message.created_at)}
+                      </span>
                     </div>
                   </div>
                 </div>
