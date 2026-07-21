@@ -16,7 +16,7 @@ export type ChatAttachment = {
 export type ChatMessage = {
   id: string;
   assignment_id: string;
-  sender_type: "staff" | "client";
+  sender_type: "staff" | "client" | "writer";
   sender_name: string;
   body: string | null;
   file_id?: string | null;
@@ -32,13 +32,15 @@ export function ChatPanel({
   refetch,
   uploadAttachment,
   onSetWriterVisibility,
+  onOpenAttachment,
 }: {
-  me: { type: "staff" | "client"; name: string };
+  me: { type: "staff" | "client" | "writer"; name: string };
   send: (body: string, fileId?: string) => Promise<void>;
   initialMessages: ChatMessage[];
   refetch?: () => void;
   uploadAttachment?: (file: File) => Promise<ChatAttachment>;
   onSetWriterVisibility?: (messageId: string, visibleToWriter: boolean) => Promise<void>;
+  onOpenAttachment?: (attachment: ChatAttachment) => Promise<void> | void;
 }) {
   const [messages, setMessages] = useState<ChatMessage[]>(initialMessages);
   const [text, setText] = useState("");
@@ -154,9 +156,13 @@ export function ChatPanel({
                       <div className="whitespace-pre-wrap break-words">{message.body}</div>
                     )}
                     {message.attachment && (
-                      <div
+                      <button
+                        type="button"
+                        disabled={!onOpenAttachment}
+                        onClick={() => onOpenAttachment?.(message.attachment!)}
                         className={cn(
-                          "mt-2 flex items-center gap-3 rounded-xl border p-3",
+                          "mt-2 flex w-full items-center gap-3 rounded-xl border p-3 text-left",
+                          onOpenAttachment && "cursor-pointer hover:bg-black/5",
                           mine
                             ? "border-primary-foreground/20 bg-primary-foreground/10"
                             : "border-border bg-muted/40",
@@ -171,7 +177,7 @@ export function ChatPanel({
                             {formatBytes(message.attachment.file_size)}
                           </div>
                         </div>
-                      </div>
+                      </button>
                     )}
                     <div className="mt-1.5 flex flex-wrap items-center justify-end gap-2">
                       {onSetWriterVisibility && (

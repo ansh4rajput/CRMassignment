@@ -18,7 +18,7 @@ export function WriterDashboardCards({
       icon: FolderKanban,
     },
     {
-      label: "Pending",
+      label: "Open",
       value: stats.pending,
       icon: Clock3,
     },
