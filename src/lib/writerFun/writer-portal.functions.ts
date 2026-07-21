@@ -552,3 +552,149 @@ export const getWriterFileUrl = createServerFn({
       name: file.file_name,
     };
   });
+
+export const getWriterPrivateConversation = createServerFn({ method: "GET" })
+  .validator(z.object({ token: z.string().min(20), assignmentId: z.string().uuid() }))
+  .handler(async ({ data }) => {
+    const writer = await requireWriterPortalAccess(data.token);
+    const { supabase } = await serverDeps();
+    const { data: assignment, error: assignmentError } = await supabase
+      .from("assignments")
+      .select("id")
+      .eq("id", data.assignmentId)
+      .eq("assigned_writer_id", writer.id)
+      .maybeSingle();
+    if (assignmentError) throw assignmentError;
+    if (!assignment) throw new Error("Assignment not found or no longer assigned to you");
+
+    const { data: messages, error } = await supabase
+      .from("assignment_writer_messages")
+      .select("id, assignment_id, writer_id, sender_type, sender_name, body, file_id, created_at")
+      .eq("assignment_id", data.assignmentId)
+      .eq("writer_id", writer.id)
+      .order("created_at");
+    if (error) throw error;
+
+    const fileIds = (messages ?? [])
+      .map((message) => message.file_id)
+      .filter((id): id is string => Boolean(id));
+    const { data: files, error: fileError } = fileIds.length
+      ? await supabase.from("files").select("id, file_name, file_size, mime_type").in("id", fileIds)
+      : { data: [], error: null };
+    if (fileError) throw fileError;
+    const fileMap = new Map((files ?? []).map((file) => [file.id, file]));
+
+    return (messages ?? []).map((message) => ({
+      ...message,
+      attachment: message.file_id ? (fileMap.get(message.file_id) ?? null) : null,
+    }));
+  });
+
+export const sendWriterPrivateMessage = createServerFn({ method: "POST" })
+  .validator(
+    z
+      .object({
+        token: z.string().min(20),
+        assignmentId: z.string().uuid(),
+        body: z.string().trim().max(4000),
+        fileId: z.string().uuid().nullable().optional(),
+      })
+      .refine((value) => Boolean(value.body || value.fileId), {
+        message: "Write a message or attach a file",
+      }),
+  )
+  .handler(async ({ data }) => {
+    const writer = await requireWriterPortalAccess(data.token);
+    const { supabase } = await serverDeps();
+    const { data: assignment, error: assignmentError } = await supabase
+      .from("assignments")
+      .select("id")
+      .eq("id", data.assignmentId)
+      .eq("assigned_writer_id", writer.id)
+      .maybeSingle();
+    if (assignmentError) throw assignmentError;
+    if (!assignment) throw new Error("Assignment not found or no longer assigned to you");
+
+    if (data.fileId) {
+      const { data: file, error: fileError } = await supabase
+        .from("files")
+        .select("id")
+        .eq("id", data.fileId)
+        .eq("assignment_id", data.assignmentId)
+        .eq("uploader_type", "writer")
+        .eq("uploaded_by_writer_id", writer.id)
+        .maybeSingle();
+      if (fileError) throw fileError;
+      if (!file) throw new Error("Private chat attachment not found");
+    }
+
+    const { error } = await supabase.from("assignment_writer_messages").insert({
+      assignment_id: data.assignmentId,
+      writer_id: writer.id,
+      sender_type: "writer",
+      sender_id: writer.id,
+      sender_name: writer.name,
+      body: data.body || null,
+      file_id: data.fileId ?? null,
+    });
+    if (error) throw error;
+    await supabase.from("timeline_events").insert({
+      assignment_id: data.assignmentId,
+      event_type: "writer_message",
+      description: `${writer.name} sent a private message to staff`,
+      actor_type: "writer",
+      actor_name: writer.name,
+      visibility: "internal",
+    });
+    return { ok: true };
+  });
+
+export const updateWriterAssignmentStatus = createServerFn({ method: "POST" })
+  .validator(
+    z.object({
+      token: z.string().min(20),
+      assignmentId: z.string().uuid(),
+      status: z.enum(["in_progress", "draft_ready"]),
+    }),
+  )
+  .handler(async ({ data }) => {
+    const writer = await requireWriterPortalAccess(data.token);
+    const { supabase } = await serverDeps();
+    const { data: assignment, error: assignmentError } = await supabase
+      .from("assignments")
+      .select("id, status")
+      .eq("id", data.assignmentId)
+      .eq("assigned_writer_id", writer.id)
+      .maybeSingle();
+    if (assignmentError) throw assignmentError;
+    if (!assignment) throw new Error("Assignment not found or no longer assigned to you");
+
+    const allowed =
+      data.status === "in_progress"
+        ? assignment.status === "pending" || assignment.status === "revision"
+        : assignment.status === "in_progress";
+    if (!allowed) throw new Error("This status change is not allowed for the current assignment");
+
+    const progress = data.status === "in_progress" ? 40 : 70;
+    const { data: updated, error } = await supabase
+      .from("assignments")
+      .update({ status: data.status, progress })
+      .eq("id", data.assignmentId)
+      .eq("assigned_writer_id", writer.id)
+      .eq("status", assignment.status)
+      .select("id")
+      .maybeSingle();
+    if (error) throw error;
+    if (!updated) throw new Error("Assignment status changed. Refresh and try again");
+
+    const label = data.status === "in_progress" ? "In Progress" : "In Checking";
+    await supabase.from("timeline_events").insert({
+      assignment_id: data.assignmentId,
+      event_type: "status_changed",
+      description: `${writer.name} changed status to ${label}`,
+      actor_type: "writer",
+      actor_name: writer.name,
+      visibility: "shared",
+    });
+    return { ok: true, status: data.status };
+  });

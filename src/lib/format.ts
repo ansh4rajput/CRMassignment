@@ -59,9 +59,9 @@ export const ASSIGNMENT_STATUSES = ["pending", "in_progress", "draft_ready", "re
 export type AssignmentStatus = typeof ASSIGNMENT_STATUSES[number];
 
 export const STATUS_LABEL: Record<string, string> = {
-  pending: "Pending",
+  pending: "Open",
   in_progress: "In Progress",
-  draft_ready: "Draft Ready",
+  draft_ready: "In Checking",
   revision: "Revision",
   completed: "Completed",
   cancelled: "Cancelled",

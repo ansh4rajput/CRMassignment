@@ -1,9 +1,9 @@
 import { Link, useRouterState } from "@tanstack/react-router";
 import {
   LayoutDashboard,
+  ClipboardList,
   Users,
   PenTool,
-  FolderOpen,
   Settings as SettingsIcon,
   LogOut,
   GraduationCap,
@@ -18,7 +18,7 @@ const NAV = [
   { to: "/dashboard", label: "Dashboard", icon: LayoutDashboard },
   { to: "/users", label: "Users", icon: Users },
   { to: "/writers", label: "Writers", icon: PenTool },
-  { to: "/files", label: "Files", icon: FolderOpen },
+  { to: "/assignments", label: "Assignments", icon: ClipboardList },
   { to: "/settings", label: "Settings", icon: SettingsIcon },
 ] as const;
 

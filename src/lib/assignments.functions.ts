@@ -122,9 +122,9 @@ const STATUS_PROGRESS: Record<string, number> = {
 };
 
 const STATUS_LABEL: Record<string, string> = {
-  pending: "Pending",
+  pending: "Open",
   in_progress: "In Progress",
-  draft_ready: "Draft Ready",
+  draft_ready: "In Checking",
   revision: "Revision",
   completed: "Completed",
   cancelled: "Cancelled",
