@@ -1,4 +1,5 @@
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
+import { parseDashboardSearch } from "@/features/admin-dashboard/admin-dashboard.filters";
 import { useState } from "react";
 import { login } from "@/lib/staff-auth.functions";
 import { useServerFn } from "@tanstack/react-start";
@@ -32,7 +33,7 @@ function AuthPage() {
     try {
       await doLogin({ data: { email, password } });
       toast.success("Welcome back");
-      navigate({ to: "/dashboard" });
+      navigate({ to: "/dashboard", search: parseDashboardSearch({}) });
     } catch (err) {
       toast.error(err instanceof Error ? err.message : "Something went wrong");
     } finally {
@@ -54,13 +55,34 @@ function AuthPage() {
         <form onSubmit={onSubmit} className="card-elevated space-y-4 p-6">
           <div className="space-y-2">
             <Label htmlFor="email">Email</Label>
-            <Input id="email" type="email" required autoComplete="email" value={email} onChange={(e) => setEmail(e.target.value)} className="h-11 rounded-xl" />
+            <Input
+              id="email"
+              type="email"
+              required
+              autoComplete="email"
+              value={email}
+              onChange={(e) => setEmail(e.target.value)}
+              className="h-11 rounded-xl"
+            />
           </div>
           <div className="space-y-2">
             <Label htmlFor="password">Password</Label>
-            <Input id="password" type="password" required minLength={6} autoComplete="current-password" value={password} onChange={(e) => setPassword(e.target.value)} className="h-11 rounded-xl" />
+            <Input
+              id="password"
+              type="password"
+              required
+              minLength={6}
+              autoComplete="current-password"
+              value={password}
+              onChange={(e) => setPassword(e.target.value)}
+              className="h-11 rounded-xl"
+            />
           </div>
-          <Button type="submit" disabled={loading} className="h-11 w-full rounded-xl text-sm font-medium">
+          <Button
+            type="submit"
+            disabled={loading}
+            className="h-11 w-full rounded-xl text-sm font-medium"
+          >
             {loading && <Loader2 className="mr-2 size-4 animate-spin" />}
             Sign in
           </Button>
