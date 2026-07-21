@@ -45,6 +45,11 @@ import {
   STATUS_LABEL,
 } from "@/lib/format";
 import { uploadStaffFile } from "@/lib/staff";
+import {
+  getStaffWriterConversation,
+  sendStaffWriterMessage,
+  type WriterConversationMessage,
+} from "@/lib/writer-chat.functions";
 
 export const Route = createFileRoute("/_authenticated/assignments/$id")({
   head: () => ({ meta: [{ title: "Assignment — Assignment CRM" }] }),
@@ -68,6 +73,8 @@ function AssignmentDetailPage() {
   const doUpdateNotes = useServerFn(updateAssignmentNotes);
   const doDeleteFile = useServerFn(deleteAssignmentFile);
   const doGetDownloadUrl = useServerFn(getStaffFileDownloadUrl);
+  const getWriterConversation = useServerFn(getStaffWriterConversation);
+  const doSendWriterMessage = useServerFn(sendStaffWriterMessage);
 
   const { data: a, refetch: refetchA } = useQuery({
     queryKey: ["assignment", id],
@@ -78,6 +85,13 @@ function AssignmentDetailPage() {
     queryKey: ["assignment-messages", id],
     queryFn: (): Promise<ChatMessage[]> =>
       getMessagesFn({ data: { assignmentId: id } }) as Promise<ChatMessage[]>,
+    refetchInterval: 4000,
+  });
+
+  const { data: writerMessages = [], refetch: refetchWriterMessages } = useQuery({
+    queryKey: ["assignment-writer-messages", id],
+    queryFn: (): Promise<WriterConversationMessage[]> =>
+      getWriterConversation({ data: { assignmentId: id } }) as Promise<WriterConversationMessage[]>,
     refetchInterval: 4000,
   });
 
@@ -117,6 +131,32 @@ function AssignmentDetailPage() {
 
   async function sendMessage(body: string) {
     await doSendMessage({ data: { assignmentId: id, body } });
+  }
+
+  async function sendWriterMessage(body: string, fileId?: string) {
+    await doSendWriterMessage({ data: { assignmentId: id, body, fileId: fileId ?? null } });
+    qc.invalidateQueries({ queryKey: ["assignment-timeline", id] });
+  }
+
+  async function uploadWriterChatAttachment(file: File) {
+    const uploaded = (await uploadStaffFile(id, file, "internal")) as {
+      id: string;
+      fileName: string;
+      fileSize: number;
+      mimeType: string | null;
+    };
+    await refetchFiles();
+    return {
+      id: uploaded.id,
+      file_name: uploaded.fileName,
+      file_size: uploaded.fileSize,
+      mime_type: uploaded.mimeType,
+    };
+  }
+
+  async function openWriterChatAttachment(fileId: string) {
+    const { url } = await doGetDownloadUrl({ data: { fileId } });
+    window.open(url, "_blank", "noopener,noreferrer");
   }
 
   async function setMessageWriterVisibility(messageId: string, visibleToWriter: boolean) {
@@ -240,7 +280,10 @@ function AssignmentDetailPage() {
             Overview
           </TabsTrigger>
           <TabsTrigger value="chat" className="rounded-full">
-            Chat
+            Client Chat
+          </TabsTrigger>
+          <TabsTrigger value="writer-chat" className="rounded-full">
+            Writer Chat
           </TabsTrigger>
           <TabsTrigger value="files" className="rounded-full">
             Files
@@ -277,6 +320,28 @@ function AssignmentDetailPage() {
             refetch={refetchMessages}
             onSetWriterVisibility={setMessageWriterVisibility}
           />
+        </TabsContent>
+
+        <TabsContent value="writer-chat" className="mt-5">
+          {a.assigned_writer_id ? (
+            <ChatPanel
+              me={{ type: "staff", name: staffName }}
+              send={sendWriterMessage}
+              initialMessages={writerMessages}
+              refetch={refetchWriterMessages}
+              uploadAttachment={uploadWriterChatAttachment}
+              onOpenAttachment={(attachment) => openWriterChatAttachment(attachment.id)}
+            />
+          ) : (
+            <div className="card-soft grid min-h-56 place-items-center p-8 text-center">
+              <div>
+                <h2 className="font-semibold">No writer assigned</h2>
+                <p className="mt-1 text-sm text-muted-foreground">
+                  Assign a writer from Overview before starting a private conversation.
+                </p>
+              </div>
+            </div>
+          )}
         </TabsContent>
 
         <TabsContent value="files" className="mt-5">

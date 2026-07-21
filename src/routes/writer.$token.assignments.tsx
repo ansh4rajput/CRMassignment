@@ -397,7 +397,7 @@ function WriterAssignmentsPage() {
                 </option>
 
                 <option value="pending">
-                  Pending
+                  Open
                 </option>
 
                 <option value="active">
@@ -405,7 +405,7 @@ function WriterAssignmentsPage() {
                 </option>
 
                 <option value="draft_ready">
-                  Draft Ready
+                  In Checking
                 </option>
 
                 <option value="revision">

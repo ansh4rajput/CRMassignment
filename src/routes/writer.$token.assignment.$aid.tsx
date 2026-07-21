@@ -7,12 +7,17 @@ import { ArrowLeft, Calendar, Loader2 } from "lucide-react";
 import { toast } from "sonner";
 import {
   getWriterFileUrl,
+  getWriterPrivateConversation,
   getWriterPortalAssignment,
+  sendWriterPrivateMessage,
+  updateWriterAssignmentStatus,
 } from "@/lib/writerFun/writer-portal.functions";
 import { WriterReadonlyChat } from "@/components/writers/writer-readonly-chat";
+import { ChatPanel, type ChatAttachment, type ChatMessage } from "@/components/chat-panel";
 import { WriterDocuments } from "@/components/writers/writer-documents";
 import { PriorityBadge, StatusBadge } from "@/components/status-badge";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { Button } from "@/components/ui/button";
 import { formatDate } from "@/lib/format";
 import type { FileRow } from "@/lib/assignments.functions";
 
@@ -31,13 +36,66 @@ function WriterAssignmentPage() {
   const { token, aid } = Route.useParams();
   const getAssignment = useServerFn(getWriterPortalAssignment);
   const getFileUrl = useServerFn(getWriterFileUrl);
+  const getPrivateConversation = useServerFn(getWriterPrivateConversation);
+  const sendPrivateMessage = useServerFn(sendWriterPrivateMessage);
+  const changeAssignmentStatus = useServerFn(updateWriterAssignmentStatus);
   const [uploading, setUploading] = useState(false);
+  const [statusUpdating, setStatusUpdating] = useState(false);
 
   const { data, isLoading, error, refetch } = useQuery({
     queryKey: ["writer-assignment", token, aid],
     queryFn: () => getAssignment({ data: { token, assignmentId: aid } }),
     refetchInterval: 8000,
   });
+
+  const { data: privateMessages = [], refetch: refetchPrivateMessages } = useQuery({
+    queryKey: ["writer-private-chat", token, aid],
+    queryFn: (): Promise<ChatMessage[]> =>
+      getPrivateConversation({ data: { token, assignmentId: aid } }) as Promise<ChatMessage[]>,
+    refetchInterval: 4000,
+  });
+
+  async function sendWriterMessage(body: string, fileId?: string) {
+    await sendPrivateMessage({
+      data: { token, assignmentId: aid, body, fileId: fileId ?? null },
+    });
+  }
+
+  async function uploadChatAttachment(file: File): Promise<ChatAttachment> {
+    const formData = new FormData();
+    formData.append("file", file);
+    formData.append("assignmentId", aid);
+    formData.append("writerToken", token);
+    const response = await fetch("/api/writer-chat-upload", { method: "POST", body: formData });
+    if (!response.ok) throw new Error(await response.text().catch(() => "Upload failed"));
+    return response.json() as Promise<ChatAttachment>;
+  }
+
+  async function openChatAttachment(attachment: ChatAttachment) {
+    try {
+      const result = await getFileUrl({
+        data: { token, assignmentId: aid, fileId: attachment.id },
+      });
+      window.open(result.url, "_blank", "noopener,noreferrer");
+    } catch (fileError) {
+      toast.error(fileError instanceof Error ? fileError.message : "Unable to open attachment");
+    }
+  }
+
+  async function updateWriterStatus(status: "in_progress" | "draft_ready") {
+    setStatusUpdating(true);
+    try {
+      await changeAssignmentStatus({ data: { token, assignmentId: aid, status } });
+      toast.success(
+        status === "in_progress" ? "Assignment is now in progress" : "Submitted for checking",
+      );
+      await refetch();
+    } catch (statusError) {
+      toast.error(statusError instanceof Error ? statusError.message : "Unable to update status");
+    } finally {
+      setStatusUpdating(false);
+    }
+  }
 
   async function uploadSubmission(file: File) {
     setUploading(true);
@@ -226,6 +284,28 @@ function WriterAssignmentPage() {
             <div className="flex flex-wrap items-center gap-2">
               <StatusBadge status={data.assignment.status} />
               <PriorityBadge priority={data.assignment.priority} />
+              {(data.assignment.status === "pending" || data.assignment.status === "revision") && (
+                <Button
+                  size="sm"
+                  className="rounded-full"
+                  disabled={statusUpdating}
+                  onClick={() => updateWriterStatus("in_progress")}
+                >
+                  {statusUpdating && <Loader2 className="size-3.5 animate-spin" />}
+                  Start work
+                </Button>
+              )}
+              {data.assignment.status === "in_progress" && (
+                <Button
+                  size="sm"
+                  className="rounded-full"
+                  disabled={statusUpdating}
+                  onClick={() => updateWriterStatus("draft_ready")}
+                >
+                  {statusUpdating && <Loader2 className="size-3.5 animate-spin" />}
+                  Submit for checking
+                </Button>
+              )}
             </div>
           </div>
           <div className="mt-3 flex items-center gap-2 text-xs text-muted-foreground">
@@ -245,9 +325,12 @@ function WriterAssignmentPage() {
         )}
 
         <Tabs defaultValue="chat">
-          <TabsList className="grid w-full grid-cols-3 rounded-full bg-muted p-1">
+          <TabsList className="grid h-auto w-full grid-cols-2 rounded-2xl bg-muted p-1 sm:grid-cols-4">
             <TabsTrigger value="chat" className="rounded-full">
-              Read-only chat
+              Client Requirements
+            </TabsTrigger>
+            <TabsTrigger value="admin-chat" className="rounded-full">
+              Admin Chat
             </TabsTrigger>
             <TabsTrigger value="documents" className="rounded-full">
               Documents
@@ -261,13 +344,26 @@ function WriterAssignmentPage() {
             <WriterReadonlyChat messages={data.messages} onPreview={previewChatFile} />
           </TabsContent>
 
+          <TabsContent value="admin-chat" className="mt-5">
+            <ChatPanel
+              me={{ type: "writer", name: data.writer.name }}
+              send={sendWriterMessage}
+              initialMessages={privateMessages}
+              refetch={refetchPrivateMessages}
+              uploadAttachment={uploadChatAttachment}
+              onOpenAttachment={openChatAttachment}
+            />
+          </TabsContent>
+
           <TabsContent value="documents" className="mt-5">
             <WriterDocuments files={data.files} onPreview={previewFile} onDownload={downloadFile} />
           </TabsContent>
 
           <TabsContent value="submissions" className="mt-5">
             <WriterSubmissions
-              submissions={data.submissions ?? []}
+              submissions={(data.submissions ?? []).filter(
+                (file) => !privateMessages.some((message) => message.file_id === file.id),
+              )}
               uploading={uploading}
               onUpload={uploadSubmission}
               onPreview={previewFile}
