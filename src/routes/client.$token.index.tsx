@@ -5,7 +5,7 @@ import { getClientPortal } from "@/lib/portal.functions";
 import { StatusBadge } from "@/components/status-badge";
 import { ClientBottomNav } from "@/components/client-bottom-nav";
 import { formatDate, formatPrice } from "@/lib/format";
-import { GraduationCap, ArrowRight, Loader2, PieChart, BarChart3, FileText } from "lucide-react";
+import { ArrowRight, Loader2, PieChart, BarChart3, FileText } from "lucide-react";
 
 export const Route = createFileRoute("/client/$token/")({
   ssr: false,
@@ -63,7 +63,7 @@ function ClientPortalPage() {
         <div className="mx-auto flex max-w-3xl items-center justify-between px-4 py-4">
           <div className="flex items-center gap-2.5">
             <div className="grid size-9 place-items-center rounded-xl bg-primary text-primary-foreground">
-              <GraduationCap className="size-5" />
+              <img src="/images/logo.jpeg" className="size-9" />
             </div>
             <div>
               <div className="text-sm font-semibold">Assignment CRM</div>

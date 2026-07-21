@@ -43,7 +43,7 @@ export function AppShell({
       <aside className="fixed inset-y-0 left-0 z-30 hidden w-64 flex-col border-r border-border bg-sidebar md:flex">
         <div className="flex h-16 items-center gap-2.5 px-6">
           <div className="grid size-9 place-items-center rounded-xl bg-primary text-primary-foreground">
-            <GraduationCap className="size-5" />
+            <img src="/images/logo.jpeg" className="size-9" />
           </div>
           <div className="leading-tight">
             <div className="text-sm font-semibold">Assignment CRM</div>

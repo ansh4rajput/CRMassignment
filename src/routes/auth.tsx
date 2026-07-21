@@ -6,7 +6,7 @@ import { useServerFn } from "@tanstack/react-start";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { GraduationCap, Loader2 } from "lucide-react";
+import { Loader2 } from "lucide-react";
 import { toast } from "sonner";
 
 export const Route = createFileRoute("/auth")({
@@ -46,7 +46,7 @@ function AuthPage() {
       <div className="w-full max-w-sm">
         <div className="mb-8 flex flex-col items-center">
           <div className="grid size-14 place-items-center rounded-2xl bg-primary text-primary-foreground shadow-[var(--shadow-elevated)]">
-            <GraduationCap className="size-7" />
+            <img src="/images/logo.jpeg" className="size-13" />
           </div>
           <h1 className="mt-5 text-2xl font-semibold tracking-tight">Assignment CRM</h1>
           <p className="mt-1 text-sm text-muted-foreground">Staff sign in</p>

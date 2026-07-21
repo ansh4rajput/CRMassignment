@@ -75,15 +75,25 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
       { charSet: "utf-8" },
       { name: "viewport", content: "width=device-width, initial-scale=1" },
       { title: "Assignment CRM — Assignment Client Portal & CRM" },
-      { name: "description", content: "A private, mobile-first client portal and internal CRM for academic assignment services." },
+      {
+        name: "description",
+        content:
+          "A private, mobile-first client portal and internal CRM for academic assignment services.",
+      },
       { name: "author", content: "Assignment CRM" },
       { property: "og:title", content: "Assignment CRM — Assignment Client Portal & CRM" },
-      { property: "og:description", content: "Manage assignments, chat with clients, and share files — all in one clean workspace." },
+      {
+        property: "og:description",
+        content:
+          "Manage assignments, chat with clients, and share files — all in one clean workspace.",
+      },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary_large_image" },
     ],
     links: [
       { rel: "stylesheet", href: appCss },
+      { rel: "icon", type: "image/jpeg", href: "/images/logo.jpeg" },
+      { rel: "apple-touch-icon", href: "images/logo.jpeg" },
     ],
   }),
   shellComponent: RootShell,
