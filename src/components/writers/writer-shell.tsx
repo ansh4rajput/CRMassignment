@@ -2,7 +2,6 @@ import type { ReactNode } from "react";
 import { Link, useRouterState } from "@tanstack/react-router";
 import {
   FolderKanban,
-  GraduationCap,
   LayoutDashboard,
   LockKeyhole,
 } from "lucide-react";
