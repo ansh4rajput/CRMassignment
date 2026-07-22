@@ -1,0 +1,104 @@
+import { Eye, FileText } from "lucide-react";
+import type { WriterChatMessage } from "@/lib/writerFun/writers.types";
+import { Button } from "@/components/ui/button";
+import { cn } from "@/lib/utils";
+import { formatBytes, formatDateTime, groupByDay } from "@/lib/format";
+
+export function WriterReadonlyChat({
+  messages,
+  onPreview,
+}: {
+  messages: WriterChatMessage[];
+  onPreview: (fileId: string) => Promise<void>;
+}) {
+  const groups = groupByDay(messages);
+
+  return (
+    <div className="card-soft h-[65vh] overflow-y-auto bg-muted/20 px-4 py-4 md:px-6">
+      {messages.length === 0 && (
+        <div className="grid h-full place-items-center text-sm text-muted-foreground">
+          No chat messages yet.
+        </div>
+      )}
+
+      <div className="space-y-4">
+        {groups.map((group) => (
+          <div key={group.label} className="space-y-3">
+            <div className="flex justify-center">
+              <span className="rounded-full bg-background px-3 py-1 text-[11px] font-medium text-muted-foreground shadow-[var(--shadow-soft)]">
+                {group.label}
+              </span>
+            </div>
+
+            {group.items.map((message) => {
+              const fromStaff = message.sender_type === "staff";
+              return (
+                <div
+                  key={message.id}
+                  className={cn("flex", fromStaff ? "justify-end" : "justify-start")}
+                >
+                  <div
+                    className={cn(
+                      "max-w-[86%] rounded-2xl px-3.5 py-2 text-sm shadow-[var(--shadow-soft)]",
+                      fromStaff
+                        ? "rounded-br-md bg-primary text-primary-foreground"
+                        : "rounded-bl-md bg-background text-foreground",
+                    )}
+                  >
+                    <div
+                      className={cn(
+                        "mb-1 text-[11px] font-medium",
+                        fromStaff ? "text-primary-foreground/70" : "text-muted-foreground",
+                      )}
+                    >
+                      {message.sender_name}
+                    </div>
+                    {message.body && (
+                      <div className="whitespace-pre-wrap break-words">{message.body}</div>
+                    )}
+                    {message.attachment && (
+                      <div
+                        className={cn(
+                          "mt-2 flex items-center gap-3 rounded-xl border p-3",
+                          fromStaff
+                            ? "border-primary-foreground/20 bg-primary-foreground/10"
+                            : "border-border bg-muted/40",
+                        )}
+                      >
+                        <FileText className="size-5 shrink-0" />
+                        <div className="min-w-0 flex-1">
+                          <div className="truncate text-xs font-medium">
+                            {message.attachment.file_name}
+                          </div>
+                          <div className="text-[10px] opacity-70">
+                            {formatBytes(message.attachment.file_size)}
+                          </div>
+                        </div>
+                        <Button
+                          variant="ghost"
+                          size="sm"
+                          onClick={() => onPreview(message.attachment!.id)}
+                        >
+                          <Eye className="size-4" />
+                          <span className="sr-only">Preview</span>
+                        </Button>
+                      </div>
+                    )}
+                    <div
+                      className={cn(
+                        "mt-1 text-right text-[10px]",
+                        fromStaff ? "text-primary-foreground/70" : "text-muted-foreground",
+                      )}
+                    >
+                      {formatDateTime(message.created_at)}
+                    </div>
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        ))}
+      </div>
+    </div>
+  );
+}

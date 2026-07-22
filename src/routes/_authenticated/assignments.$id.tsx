@@ -1,0 +1,519 @@
+import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { useState } from "react";
+import { useServerFn } from "@tanstack/react-start";
+import {
+  getAssignmentDetail,
+  getMessages,
+  getAssignmentFiles,
+  getTimeline,
+  updateAssignmentStatus,
+  sendStaffMessage,
+  deleteAssignment as deleteAssignmentFn,
+  updateAssignmentNotes,
+  updateMessageWriterVisibility,
+  deleteAssignmentFile,
+  getStaffFileDownloadUrl,
+  getAssignmentPayments,
+  recordPayment,
+  deletePayment,
+  type PaymentRow,
+} from "@/lib/assignments.functions";
+import { Button } from "@/components/ui/button";
+import { Textarea } from "@/components/ui/textarea";
+import { Input } from "@/components/ui/input";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { StatusBadge, PriorityBadge } from "@/components/status-badge";
+import { ChatPanel, type ChatMessage } from "@/components/chat-panel";
+import { FilesPanel, type FileItem } from "@/components/files-panel";
+import { TimelinePanel } from "@/components/timeline-panel";
+import { WriterAccessPanel } from "@/components/writers/writer-access-panel";
+import { ArrowLeft, Trash2, Loader2, Lock } from "lucide-react";
+import { toast } from "sonner";
+import {
+  formatDate,
+  formatDateTime,
+  formatPrice,
+  ASSIGNMENT_STATUSES,
+  STATUS_LABEL,
+} from "@/lib/format";
+import { uploadStaffFile } from "@/lib/staff";
+import {
+  getStaffWriterConversation,
+  sendStaffWriterMessage,
+  type WriterConversationMessage,
+} from "@/lib/writer-chat.functions";
+
+export const Route = createFileRoute("/_authenticated/assignments/$id")({
+  head: () => ({ meta: [{ title: "Assignment — Assignment CRM" }] }),
+  component: AssignmentDetailPage,
+});
+
+function AssignmentDetailPage() {
+  const { id } = Route.useParams();
+  const qc = useQueryClient();
+  const navigate = useNavigate();
+  const { user } = Route.useRouteContext();
+  const staffName = user?.name ?? "Staff";
+
+  const getDetail = useServerFn(getAssignmentDetail);
+  const getMessagesFn = useServerFn(getMessages);
+  const getFiles = useServerFn(getAssignmentFiles);
+  const getTimelineFn = useServerFn(getTimeline);
+  const doUpdateStatus = useServerFn(updateAssignmentStatus);
+  const doSendMessage = useServerFn(sendStaffMessage);
+  const doDeleteAssignment = useServerFn(deleteAssignmentFn);
+  const doUpdateNotes = useServerFn(updateAssignmentNotes);
+  const doDeleteFile = useServerFn(deleteAssignmentFile);
+  const doGetDownloadUrl = useServerFn(getStaffFileDownloadUrl);
+  const getWriterConversation = useServerFn(getStaffWriterConversation);
+  const doSendWriterMessage = useServerFn(sendStaffWriterMessage);
+
+  const { data: a, refetch: refetchA } = useQuery({
+    queryKey: ["assignment", id],
+    queryFn: () => getDetail({ data: { id } }),
+  });
+
+  const { data: messages = [], refetch: refetchMessages } = useQuery({
+    queryKey: ["assignment-messages", id],
+    queryFn: (): Promise<ChatMessage[]> =>
+      getMessagesFn({ data: { assignmentId: id } }) as Promise<ChatMessage[]>,
+    refetchInterval: 4000,
+  });
+
+  const { data: writerMessages = [], refetch: refetchWriterMessages } = useQuery({
+    queryKey: ["assignment-writer-messages", id],
+    queryFn: (): Promise<WriterConversationMessage[]> =>
+      getWriterConversation({ data: { assignmentId: id } }) as Promise<WriterConversationMessage[]>,
+    refetchInterval: 4000,
+  });
+
+  const { data: files = [], refetch: refetchFiles } = useQuery({
+    queryKey: ["assignment-files", id],
+    queryFn: (): Promise<FileItem[]> =>
+      getFiles({ data: { assignmentId: id } }) as Promise<FileItem[]>,
+  });
+
+  const { data: timeline = [] } = useQuery({
+    queryKey: ["assignment-timeline", id],
+    queryFn: () => getTimelineFn({ data: { assignmentId: id } }),
+  });
+
+  const getPayments = useServerFn(getAssignmentPayments);
+  const doRecordPayment = useServerFn(recordPayment);
+  const doDeletePayment = useServerFn(deletePayment);
+
+  const { data: payments = [], refetch: refetchPayments } = useQuery({
+    queryKey: ["assignment-payments", id],
+    queryFn: () => getPayments({ data: { assignmentId: id } }),
+  });
+
+  const doUpdateMessageWriterVisibility = useServerFn(updateMessageWriterVisibility);
+
+  async function updateStatus(newStatus: string) {
+    if (!a) return;
+    try {
+      await doUpdateStatus({ data: { id, status: newStatus } });
+      toast.success("Status updated");
+      qc.invalidateQueries({ queryKey: ["assignment", id] });
+      qc.invalidateQueries({ queryKey: ["assignment-timeline", id] });
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : "Failed");
+    }
+  }
+
+  async function sendMessage(body: string) {
+    await doSendMessage({ data: { assignmentId: id, body } });
+  }
+
+  async function sendWriterMessage(body: string, fileId?: string) {
+    await doSendWriterMessage({ data: { assignmentId: id, body, fileId: fileId ?? null } });
+    qc.invalidateQueries({ queryKey: ["assignment-timeline", id] });
+  }
+
+  async function uploadWriterChatAttachment(file: File) {
+    const uploaded = (await uploadStaffFile(id, file, "internal")) as {
+      id: string;
+      fileName: string;
+      fileSize: number;
+      mimeType: string | null;
+    };
+    await refetchFiles();
+    return {
+      id: uploaded.id,
+      file_name: uploaded.fileName,
+      file_size: uploaded.fileSize,
+      mime_type: uploaded.mimeType,
+    };
+  }
+
+  async function openWriterChatAttachment(fileId: string) {
+    const { url } = await doGetDownloadUrl({ data: { fileId } });
+    window.open(url, "_blank", "noopener,noreferrer");
+  }
+
+  async function setMessageWriterVisibility(messageId: string, visibleToWriter: boolean) {
+    await doUpdateMessageWriterVisibility({
+      data: {
+        assignmentId: id,
+        messageId,
+        visibleToWriter,
+      },
+    });
+
+    await refetchMessages();
+
+    qc.invalidateQueries({
+      queryKey: ["assignment-timeline", id],
+    });
+  }
+
+  async function deleteAssignment() {
+    if (!confirm("Delete this assignment permanently?")) return;
+    try {
+      await doDeleteAssignment({ data: { id } });
+      toast.success("Deleted");
+      navigate({ to: "/users" });
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : "Failed");
+    }
+  }
+
+  async function saveNotes(notes: string) {
+    try {
+      await doUpdateNotes({ data: { id, internalNotes: notes } });
+      toast.success("Notes saved");
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : "Failed");
+    }
+    refetchA();
+  }
+
+  async function deleteFile(f: FileItem) {
+    await doDeleteFile({ data: { fileId: f.id } });
+    refetchFiles();
+  }
+
+  async function addPayment(amount: number, note: string) {
+    await doRecordPayment({ data: { assignmentId: id, amount, note: note.trim() || null } });
+    toast.success("Payment recorded");
+    refetchPayments();
+    qc.invalidateQueries({ queryKey: ["assignment-timeline", id] });
+  }
+
+  async function removePayment(paymentId: string) {
+    if (!confirm("Delete this payment record?")) return;
+    await doDeletePayment({ data: { id: paymentId } });
+    refetchPayments();
+  }
+
+  if (!a)
+    return (
+      <div className="grid h-40 place-items-center">
+        <Loader2 className="size-5 animate-spin text-muted-foreground" />
+      </div>
+    );
+
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  const client = a.clients as any;
+
+  return (
+    <div className="space-y-6">
+      <Link
+        to="/users/$id"
+        params={{ id: client?.id ?? "" }}
+        className="inline-flex items-center gap-1.5 text-sm text-muted-foreground hover:text-foreground"
+      >
+        <ArrowLeft className="size-4" /> Back to {client?.name}
+      </Link>
+
+      <div className="card-soft p-5 md:p-6">
+        <div className="flex flex-wrap items-start justify-between gap-4">
+          <div className="min-w-0">
+            <h1 className="text-2xl font-semibold tracking-tight md:text-3xl">{a.title}</h1>
+            <div className="mt-3 flex flex-wrap items-center gap-3 text-sm">
+              <StatusBadge status={a.status} />
+              <PriorityBadge priority={a.priority} />
+              <span className="text-muted-foreground">Due {formatDate(a.deadline)}</span>
+              <span className="text-muted-foreground">{formatPrice(a.price)}</span>
+            </div>
+            <div className="mt-2 text-sm text-muted-foreground">
+              Client: <span className="text-foreground">{client?.name}</span>
+              {a.assigned_staff && (
+                <>
+                  {" "}
+                  · Staff: <span className="text-foreground">{a.assigned_staff}</span>
+                </>
+              )}
+            </div>
+          </div>
+          <div className="flex items-center gap-2">
+            <Select value={a.status} onValueChange={updateStatus}>
+              <SelectTrigger className="h-10 w-[160px] rounded-full">
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                {ASSIGNMENT_STATUSES.map((s) => (
+                  <SelectItem key={s} value={s}>
+                    {STATUS_LABEL[s]}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+            <Button variant="ghost" size="icon" onClick={deleteAssignment}>
+              <Trash2 className="size-4 text-destructive" />
+            </Button>
+          </div>
+        </div>
+      </div>
+
+      <Tabs defaultValue="overview">
+        <TabsList className="w-full justify-start overflow-x-auto rounded-full bg-muted p-1 md:w-auto">
+          <TabsTrigger value="overview" className="rounded-full">
+            Overview
+          </TabsTrigger>
+          <TabsTrigger value="chat" className="rounded-full">
+            Client Chat
+          </TabsTrigger>
+          <TabsTrigger value="writer-chat" className="rounded-full">
+            Writer Chat
+          </TabsTrigger>
+          <TabsTrigger value="files" className="rounded-full">
+            Files
+          </TabsTrigger>
+          <TabsTrigger value="payments" className="rounded-full">
+            Payments
+          </TabsTrigger>
+          <TabsTrigger value="timeline" className="rounded-full">
+            Timeline
+          </TabsTrigger>
+          <TabsTrigger value="notes" className="rounded-full">
+            <Lock className="mr-1 size-3" />
+            Notes
+          </TabsTrigger>
+        </TabsList>
+
+        <TabsContent value="overview" className="mt-5 space-y-3">
+          <div className="card-soft p-5">
+            <div className="mb-1 text-xs font-medium uppercase tracking-wide text-muted-foreground">
+              Description
+            </div>
+            <div className="whitespace-pre-wrap text-sm">
+              {a.description || <span className="text-muted-foreground">No description.</span>}
+            </div>
+          </div>
+          <WriterAccessPanel assignmentId={id} />
+        </TabsContent>
+
+        <TabsContent value="chat" className="mt-5">
+          <ChatPanel
+            me={{ type: "staff", name: staffName }}
+            send={sendMessage}
+            initialMessages={messages}
+            refetch={refetchMessages}
+            onSetWriterVisibility={setMessageWriterVisibility}
+          />
+        </TabsContent>
+
+        <TabsContent value="writer-chat" className="mt-5">
+          {a.assigned_writer_id ? (
+            <ChatPanel
+              me={{ type: "staff", name: staffName }}
+              send={sendWriterMessage}
+              initialMessages={writerMessages}
+              refetch={refetchWriterMessages}
+              uploadAttachment={uploadWriterChatAttachment}
+              onOpenAttachment={(attachment) => openWriterChatAttachment(attachment.id)}
+            />
+          ) : (
+            <div className="card-soft grid min-h-56 place-items-center p-8 text-center">
+              <div>
+                <h2 className="font-semibold">No writer assigned</h2>
+                <p className="mt-1 text-sm text-muted-foreground">
+                  Assign a writer from Overview before starting a private conversation.
+                </p>
+              </div>
+            </div>
+          )}
+        </TabsContent>
+
+        <TabsContent value="files" className="mt-5">
+          <FilesPanel
+            files={files}
+            canUpload
+            onUpload={async (file) => {
+              await uploadStaffFile(id, file);
+              refetchFiles();
+            }}
+            onDownload={async (f) => (await doGetDownloadUrl({ data: { fileId: f.id } })).url}
+            onDelete={deleteFile}
+          />
+        </TabsContent>
+
+        <TabsContent value="payments" className="mt-5">
+          <PaymentsPanel
+            price={a.price}
+            payments={payments}
+            onAdd={addPayment}
+            onDelete={removePayment}
+          />
+        </TabsContent>
+
+        <TabsContent value="timeline" className="mt-5">
+          <TimelinePanel events={timeline} />
+        </TabsContent>
+
+        <TabsContent value="notes" className="mt-5">
+          <InternalNotes initial={a.internal_notes ?? ""} onSave={saveNotes} />
+        </TabsContent>
+      </Tabs>
+    </div>
+  );
+}
+
+function InternalNotes({
+  initial,
+  onSave,
+}: {
+  initial: string;
+  onSave: (v: string) => Promise<void>;
+}) {
+  const [v, setV] = useState(initial);
+  const [saving, setSaving] = useState(false);
+  return (
+    <div className="card-soft space-y-3 p-5">
+      <div className="flex items-center gap-2 text-sm text-muted-foreground">
+        <Lock className="size-4" /> Only staff can see these notes.
+      </div>
+      <Textarea
+        rows={8}
+        value={v}
+        onChange={(e) => setV(e.target.value)}
+        className="rounded-xl"
+        placeholder="Write anything the client shouldn't see..."
+      />
+      <Button
+        onClick={async () => {
+          setSaving(true);
+          await onSave(v);
+          setSaving(false);
+        }}
+        disabled={saving}
+        className="rounded-full"
+      >
+        {saving && <Loader2 className="mr-2 size-4 animate-spin" />} Save notes
+      </Button>
+    </div>
+  );
+}
+
+function PaymentsPanel({
+  price,
+  payments,
+  onAdd,
+  onDelete,
+}: {
+  price: number | null;
+  payments: PaymentRow[];
+  onAdd: (amount: number, note: string) => Promise<void>;
+  onDelete: (paymentId: string) => Promise<void>;
+}) {
+  const [amount, setAmount] = useState("");
+  const [note, setNote] = useState("");
+  const [saving, setSaving] = useState(false);
+
+  const paidTotal = payments.reduce((sum, p) => sum + Number(p.amount), 0);
+  const remainingDue = price != null ? Math.max(price - paidTotal, 0) : null;
+
+  async function submit() {
+    const parsed = parseFloat(amount);
+    if (!parsed || parsed <= 0) {
+      toast.error("Enter a valid amount");
+      return;
+    }
+    setSaving(true);
+    try {
+      await onAdd(parsed, note);
+      setAmount("");
+      setNote("");
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : "Failed to record payment");
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  return (
+    <div className="space-y-4">
+      <div className="card-soft grid grid-cols-3 divide-x divide-border p-5 text-center">
+        <div>
+          <div className="text-xs text-muted-foreground">Total price</div>
+          <div className="mt-1 text-lg font-semibold">{formatPrice(price)}</div>
+        </div>
+        <div>
+          <div className="text-xs text-muted-foreground">Paid</div>
+          <div className="mt-1 text-lg font-semibold text-success">{formatPrice(paidTotal)}</div>
+        </div>
+        <div>
+          <div className="text-xs text-muted-foreground">Remaining due</div>
+          <div className="mt-1 text-lg font-semibold text-warning-foreground">
+            {remainingDue != null ? formatPrice(remainingDue) : "—"}
+          </div>
+        </div>
+      </div>
+
+      <div className="card-soft space-y-3 p-5">
+        <div className="text-sm font-medium">Record a payment</div>
+        <div className="flex flex-col gap-2 sm:flex-row">
+          <Input
+            type="number"
+            min="0"
+            step="0.01"
+            placeholder="Amount"
+            value={amount}
+            onChange={(e) => setAmount(e.target.value)}
+            className="rounded-xl sm:w-40"
+          />
+          <Input
+            placeholder="Note (optional)"
+            value={note}
+            onChange={(e) => setNote(e.target.value)}
+            className="rounded-xl"
+          />
+          <Button onClick={submit} disabled={saving} className="rounded-full">
+            {saving && <Loader2 className="mr-2 size-4 animate-spin" />} Record payment
+          </Button>
+        </div>
+      </div>
+
+      <div className="card-soft divide-y divide-border">
+        {payments.length === 0 && (
+          <div className="p-5 text-center text-sm text-muted-foreground">
+            No payments recorded yet.
+          </div>
+        )}
+        {payments.map((p) => (
+          <div key={p.id} className="flex items-center justify-between gap-3 px-5 py-3.5">
+            <div className="min-w-0">
+              <div className="text-sm font-medium">{formatPrice(p.amount)}</div>
+              <div className="truncate text-xs text-muted-foreground">
+                {p.note ? `${p.note} · ` : ""}
+                {p.recorded_by} · {formatDateTime(p.created_at)}
+              </div>
+            </div>
+            <Button variant="ghost" size="icon" onClick={() => onDelete(p.id)}>
+              <Trash2 className="size-4 text-destructive" />
+            </Button>
+          </div>
+        ))}
+      </div>
+    </div>
+  );
+}

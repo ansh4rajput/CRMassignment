@@ -1,0 +1,502 @@
+import { createServerFn } from "@tanstack/react-start";
+import { z } from "zod";
+import type { ClientRow } from "@/lib/clients.functions";
+import type { supabase as SupabaseAdminClient } from "@/lib/supabase.server";
+
+export interface AssignmentRow {
+  id: string;
+  client_id: string;
+  title: string;
+  description: string | null;
+  price: number | null;
+  deadline: string | null;
+  status: string;
+  priority: string;
+  assigned_staff: string | null;
+  assigned_writer_id: string | null;
+  internal_notes: string | null;
+  progress: number;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface MessageRow {
+  id: string;
+  assignment_id: string | null;
+  client_id: string | null;
+  sender_type: "staff" | "client";
+  sender_name: string;
+  body: string | null;
+  file_id: string | null;
+  visible_to_writer: boolean;
+  created_at: string;
+  attachment?: {
+    id: string;
+    file_name: string;
+    file_size: number;
+    mime_type: string | null;
+  } | null;
+}
+
+export interface TimelineEventRow {
+  id: string;
+  assignment_id: string;
+  event_type: string;
+  description: string;
+  actor_type: string | null;
+  actor_name: string | null;
+  visibility: string;
+  created_at: string;
+}
+
+export interface FileRow {
+  id: string;
+  assignment_id: string;
+  uploader_type: "staff" | "client" | "writer";
+  uploader_name: string;
+  uploaded_by_writer_id: string | null;
+  file_name: string;
+  storage_path: string;
+  file_size: number;
+  mime_type: string | null;
+  visibility: string;
+  created_at: string;
+}
+
+export interface PaymentRow {
+  id: string;
+  assignment_id: string;
+  amount: number;
+  note: string | null;
+  recorded_by: string;
+  created_at: string;
+}
+
+async function serverDeps() {
+  const [{ supabase }, { requireStaffUser }, storage] = await Promise.all([
+    import("@/lib/supabase.server"),
+    import("@/lib/auth-middleware.server"),
+    import("@/lib/storage.server"),
+  ]);
+  return { supabase, requireStaffUser, storage };
+}
+
+export async function withPaymentTotals<T extends AssignmentRow>(
+  supabase: typeof SupabaseAdminClient,
+  assignments: T[],
+) {
+  const assignmentIds = assignments.map((a) => a.id);
+  const { data: payments } =
+    assignmentIds.length > 0
+      ? await supabase
+        .from("payments")
+        .select("assignment_id, amount")
+        .in("assignment_id", assignmentIds)
+      : { data: [] as { assignment_id: string; amount: number }[] };
+
+  const paidByAssignment = new Map<string, number>();
+  for (const p of payments ?? []) {
+    paidByAssignment.set(
+      p.assignment_id,
+      (paidByAssignment.get(p.assignment_id) ?? 0) + Number(p.amount),
+    );
+  }
+
+  return assignments.map((a) => {
+    const paidAmount = paidByAssignment.get(a.id) ?? 0;
+    return {
+      ...a,
+      paidAmount,
+      remainingDue: a.price != null ? Math.max(a.price - paidAmount, 0) : null,
+    };
+  });
+}
+
+const STATUS_PROGRESS: Record<string, number> = {
+  pending: 10,
+  in_progress: 40,
+  draft_ready: 70,
+  revision: 85,
+  completed: 100,
+  cancelled: 0,
+};
+
+const STATUS_LABEL: Record<string, string> = {
+  pending: "Open",
+  in_progress: "In Progress",
+  draft_ready: "In Checking",
+  revision: "Revision",
+  completed: "Completed",
+  cancelled: "Cancelled",
+};
+
+export const getAssignmentDetail = createServerFn({ method: "GET" })
+  .validator(z.object({ id: z.string() }))
+  .handler(async ({ data }) => {
+    const { supabase, requireStaffUser } = await serverDeps();
+    await requireStaffUser();
+    const { data: assignment } = await supabase
+      .from("assignments")
+      .select("*")
+      .eq("id", data.id)
+      .maybeSingle();
+    if (!assignment) throw new Error("Assignment not found");
+    const { data: client } = await supabase
+      .from("clients")
+      .select("*")
+      .eq("id", assignment.client_id)
+      .maybeSingle();
+    return { ...assignment, clients: client as ClientRow };
+  });
+
+export const listClientAssignments = createServerFn({ method: "GET" })
+  .validator(z.object({ clientId: z.string() }))
+  .handler(async ({ data }) => {
+    const { supabase, requireStaffUser } = await serverDeps();
+    await requireStaffUser();
+    const { data: assignments, error } = await supabase
+      .from("assignments")
+      .select("*")
+      .eq("client_id", data.clientId)
+      .order("created_at", { ascending: false });
+    if (error) throw error;
+    return assignments as AssignmentRow[];
+  });
+
+export const createAssignment = createServerFn({ method: "POST" })
+  .validator(
+    z.object({
+      clientId: z.string(),
+      clientName: z.string(),
+      title: z.string().trim().min(1),
+      description: z.string().trim().nullable(),
+      price: z.number().nullable(),
+      deadline: z.string().nullable(),
+      status: z.string(),
+      priority: z.string(),
+      assignedStaff: z.string().trim().nullable(),
+      internalNotes: z.string().trim().nullable(),
+    }),
+  )
+  .handler(async ({ data }) => {
+    const { supabase, requireStaffUser } = await serverDeps();
+    const staffUser = await requireStaffUser();
+
+    const { data: assignment, error } = await supabase
+      .from("assignments")
+      .insert({
+        client_id: data.clientId,
+        title: data.title,
+        description: data.description,
+        price: data.price,
+        deadline: data.deadline,
+        status: data.status,
+        priority: data.priority,
+        assigned_staff: data.assignedStaff,
+        internal_notes: data.internalNotes,
+        progress: STATUS_PROGRESS[data.status] ?? 0,
+      })
+      .select("id")
+      .single();
+    if (error) throw error;
+
+    await supabase.from("timeline_events").insert({
+      assignment_id: assignment.id,
+      event_type: "created",
+      description: `Assignment created for ${data.clientName}`,
+      actor_type: "staff",
+      actor_name: data.assignedStaff || staffUser.name,
+      visibility: "shared",
+    });
+
+    return { id: assignment.id };
+  });
+
+export const updateAssignmentStatus = createServerFn({ method: "POST" })
+  .validator(z.object({ id: z.string(), status: z.string() }))
+  .handler(async ({ data }) => {
+    const { supabase, requireStaffUser } = await serverDeps();
+    const staffUser = await requireStaffUser();
+    const { data: assignment } = await supabase
+      .from("assignments")
+      .select("progress")
+      .eq("id", data.id)
+      .maybeSingle();
+    if (!assignment) throw new Error("Assignment not found");
+    const progress = STATUS_PROGRESS[data.status] ?? assignment.progress;
+
+    const { error } = await supabase
+      .from("assignments")
+      .update({ status: data.status, progress })
+      .eq("id", data.id);
+    if (error) throw error;
+
+    await supabase.from("timeline_events").insert({
+      assignment_id: data.id,
+      event_type: data.status === "completed" ? "completed" : "status_changed",
+      description: `Status changed to ${STATUS_LABEL[data.status] ?? data.status}`,
+      actor_type: "staff",
+      actor_name: staffUser.name,
+      visibility: "shared",
+    });
+    return { ok: true };
+  });
+
+export const updateAssignmentNotes = createServerFn({ method: "POST" })
+  .validator(z.object({ id: z.string(), internalNotes: z.string() }))
+  .handler(async ({ data }) => {
+    const { supabase, requireStaffUser } = await serverDeps();
+    await requireStaffUser();
+    const { error } = await supabase
+      .from("assignments")
+      .update({ internal_notes: data.internalNotes })
+      .eq("id", data.id);
+    if (error) throw error;
+    return { ok: true };
+  });
+
+export const deleteAssignment = createServerFn({ method: "POST" })
+  .validator(z.object({ id: z.string() }))
+  .handler(async ({ data }) => {
+    const { supabase, requireStaffUser, storage } = await serverDeps();
+    await requireStaffUser();
+    const { data: files } = await supabase
+      .from("files")
+      .select("storage_path")
+      .eq("assignment_id", data.id);
+    const { error } = await supabase.from("assignments").delete().eq("id", data.id);
+    if (error) throw error;
+    await storage.deleteFiles((files ?? []).map((f) => f.storage_path));
+    return { ok: true };
+  });
+
+export const getMessages = createServerFn({ method: "GET" })
+  .validator(z.object({ assignmentId: z.string() }))
+  .handler(async ({ data }) => {
+    const { supabase, requireStaffUser } = await serverDeps();
+    await requireStaffUser();
+    const { data: messages, error } = await supabase
+      .from("messages")
+      .select("*")
+      .eq("assignment_id", data.assignmentId)
+      .order("created_at");
+    if (error) throw error;
+
+    const fileIds = (messages ?? [])
+      .map((message) => message.file_id)
+      .filter((fileId): fileId is string => Boolean(fileId));
+    const { data: files } = fileIds.length
+      ? await supabase.from("files").select("id, file_name, file_size, mime_type").in("id", fileIds)
+      : {
+        data: [] as {
+          id: string;
+          file_name: string;
+          file_size: number;
+          mime_type: string | null;
+        }[],
+      };
+    const fileMap = new Map((files ?? []).map((file) => [file.id, file]));
+
+    return (messages ?? []).map((message) => ({
+      ...message,
+      attachment: message.file_id ? (fileMap.get(message.file_id) ?? null) : null,
+    })) as MessageRow[];
+  });
+
+export const updateMessageWriterVisibility = createServerFn({
+  method: "POST",
+})
+  .validator(
+    z.object({
+      assignmentId: z.string().uuid(),
+      messageId: z.string().uuid(),
+      visibleToWriter: z.boolean(),
+    }),
+  )
+  .handler(async ({ data }) => {
+    const { supabase, requireStaffUser } = await serverDeps();
+
+    // Only authenticated staff may change message visibility.
+    const staffUser = await requireStaffUser();
+
+    const { data: updatedMessage, error } = await supabase
+      .from("messages")
+      .update({
+        visible_to_writer: data.visibleToWriter,
+      })
+      .eq("id", data.messageId)
+      .eq("assignment_id", data.assignmentId)
+      .select("id")
+      .maybeSingle();
+
+    if (error) throw error;
+
+    if (!updatedMessage) {
+      throw new Error("Message not found");
+    }
+
+    // Optional internal audit record.
+    const { error: timelineError } = await supabase
+      .from("timeline_events")
+      .insert({
+        assignment_id: data.assignmentId,
+        event_type: data.visibleToWriter
+          ? "message_shown_to_writer"
+          : "message_hidden_from_writer",
+        description: data.visibleToWriter
+          ? `${staffUser.name} made a chat message visible to the writer`
+          : `${staffUser.name} hid a chat message from the writer`,
+        actor_type: "staff",
+        actor_name: staffUser.name,
+        visibility: "internal",
+      });
+
+    if (timelineError) {
+      console.error(
+        "Could not record message visibility timeline event:",
+        timelineError,
+      );
+    }
+
+    return {
+      ok: true,
+      visibleToWriter: data.visibleToWriter,
+    };
+  });
+
+export const sendStaffMessage = createServerFn({ method: "POST" })
+  .validator(z.object({ assignmentId: z.string(), body: z.string().trim().min(1).max(4000) }))
+  .handler(async ({ data }) => {
+    const { supabase, requireStaffUser } = await serverDeps();
+    const staffUser = await requireStaffUser();
+    const { error } = await supabase.from("messages").insert({
+      assignment_id: data.assignmentId,
+      sender_type: "staff",
+      sender_name: staffUser.name,
+      body: data.body,
+    });
+    if (error) throw error;
+    await supabase.from("timeline_events").insert({
+      assignment_id: data.assignmentId,
+      event_type: "message",
+      description: `${staffUser.name} sent a message`,
+      actor_type: "staff",
+      actor_name: staffUser.name,
+      visibility: "internal",
+    });
+    return { ok: true };
+  });
+
+export const getTimeline = createServerFn({ method: "GET" })
+  .validator(z.object({ assignmentId: z.string() }))
+  .handler(async ({ data }) => {
+    const { supabase, requireStaffUser } = await serverDeps();
+    await requireStaffUser();
+    const { data: timeline, error } = await supabase
+      .from("timeline_events")
+      .select("*")
+      .eq("assignment_id", data.assignmentId)
+      .order("created_at");
+    if (error) throw error;
+    return timeline as TimelineEventRow[];
+  });
+
+export const getAssignmentFiles = createServerFn({ method: "GET" })
+  .validator(z.object({ assignmentId: z.string() }))
+  .handler(async ({ data }) => {
+    const { supabase, requireStaffUser } = await serverDeps();
+    await requireStaffUser();
+    const { data: files, error } = await supabase
+      .from("files")
+      .select("*")
+      .eq("assignment_id", data.assignmentId)
+      .order("created_at", { ascending: false });
+    if (error) throw error;
+    return files as FileRow[];
+  });
+
+export const deleteAssignmentFile = createServerFn({ method: "POST" })
+  .validator(z.object({ fileId: z.string() }))
+  .handler(async ({ data }) => {
+    const { supabase, requireStaffUser, storage } = await serverDeps();
+    await requireStaffUser();
+    const { data: file } = await supabase
+      .from("files")
+      .select("storage_path")
+      .eq("id", data.fileId)
+      .maybeSingle();
+    if (!file) throw new Error("File not found");
+    const { error } = await supabase.from("files").delete().eq("id", data.fileId);
+    if (error) throw error;
+    await storage.deleteFiles([file.storage_path]);
+    return { ok: true };
+  });
+
+export const getStaffFileDownloadUrl = createServerFn({ method: "POST" })
+  .validator(z.object({ fileId: z.string() }))
+  .handler(async ({ data }) => {
+    const { supabase, requireStaffUser, storage } = await serverDeps();
+    await requireStaffUser();
+    const { data: file } = await supabase
+      .from("files")
+      .select("storage_path")
+      .eq("id", data.fileId)
+      .maybeSingle();
+    if (!file) throw new Error("File not found");
+    const url = await storage.getSignedDownloadUrl(file.storage_path);
+    return { url };
+  });
+
+export const getAssignmentPayments = createServerFn({ method: "GET" })
+  .validator(z.object({ assignmentId: z.string() }))
+  .handler(async ({ data }) => {
+    const { supabase, requireStaffUser } = await serverDeps();
+    await requireStaffUser();
+    const { data: payments, error } = await supabase
+      .from("payments")
+      .select("*")
+      .eq("assignment_id", data.assignmentId)
+      .order("created_at", { ascending: false });
+    if (error) throw error;
+    return payments as PaymentRow[];
+  });
+
+export const recordPayment = createServerFn({ method: "POST" })
+  .validator(
+    z.object({
+      assignmentId: z.string(),
+      amount: z.number().positive(),
+      note: z.string().trim().nullable(),
+    }),
+  )
+  .handler(async ({ data }) => {
+    const { supabase, requireStaffUser } = await serverDeps();
+    const staffUser = await requireStaffUser();
+    const { error } = await supabase.from("payments").insert({
+      assignment_id: data.assignmentId,
+      amount: data.amount,
+      note: data.note,
+      recorded_by: staffUser.name,
+    });
+    if (error) throw error;
+
+    await supabase.from("timeline_events").insert({
+      assignment_id: data.assignmentId,
+      event_type: "payment_recorded",
+      description: `${staffUser.name} recorded a payment of $${data.amount.toFixed(2)}`,
+      actor_type: "staff",
+      actor_name: staffUser.name,
+      visibility: "shared",
+    });
+    return { ok: true };
+  });
+
+export const deletePayment = createServerFn({ method: "POST" })
+  .validator(z.object({ id: z.string() }))
+  .handler(async ({ data }) => {
+    const { supabase, requireStaffUser } = await serverDeps();
+    await requireStaffUser();
+    const { error } = await supabase.from("payments").delete().eq("id", data.id);
+    if (error) throw error;
+    return { ok: true };
+  });
