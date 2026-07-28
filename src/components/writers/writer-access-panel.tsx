@@ -17,6 +17,7 @@ import {
 
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
+import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import {
   Select,
@@ -32,6 +33,12 @@ const PRIORITIES = [
   "normal",
   "high",
   "urgent",
+] as const;
+const ASSESSMENT_TYPES = [
+  { value: "dissertation", label: "Dissertation" },
+  { value: "ppt", label: "PPT" },
+  { value: "poster", label: "Poster" },
+  { value: "other", label: "Other" },
 ] as const;
 
 export function WriterAccessPanel({
@@ -61,6 +68,9 @@ export function WriterAccessPanel({
   const [fileIds, setFileIds] = useState<
     string[]
   >([]);
+  const [wordCount, setWordCount] = useState("");
+  const [assessmentType, setAssessmentType] =
+    useState<(typeof ASSESSMENT_TYPES)[number]["value"]>("other");
   const [saving, setSaving] = useState(false);
 
   const { data, isLoading, refetch } = useQuery({
@@ -95,6 +105,8 @@ export function WriterAccessPanel({
         )
         .map((file) => file.id),
     );
+    setWordCount(data.word_count?.toString() ?? "");
+    setAssessmentType(data.assessment_type ?? "other");
   }, [data]);
 
   const currentWriter = data?.writers.find(
@@ -122,6 +134,11 @@ export function WriterAccessPanel({
 
     if (!writerId) {
       toast.error("Select a Writer");
+      return;
+    }
+    const parsedWordCount = Number(wordCount);
+    if (!Number.isInteger(parsedWordCount) || parsedWordCount <= 0) {
+      toast.error("Enter a valid word count");
       return;
     }
 
@@ -159,6 +176,8 @@ export function WriterAccessPanel({
           assignmentId,
           writerId,
           priority,
+          wordCount: parsedWordCount,
+          assessmentType,
           fileIds,
         },
       });
@@ -351,6 +370,39 @@ export function WriterAccessPanel({
                   className="capitalize"
                 >
                   {item}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+        </div>
+        <div className="space-y-2">
+          <Label htmlFor="writer-word-count">Word count</Label>
+          <Input
+            id="writer-word-count"
+            type="number"
+            min={1}
+            step={1}
+            value={wordCount}
+            onChange={(event) => setWordCount(event.target.value)}
+            placeholder="e.g. 2500"
+            className="h-11 rounded-xl"
+          />
+        </div>
+        <div className="space-y-2">
+          <Label>Assessment type</Label>
+          <Select
+            value={assessmentType}
+            onValueChange={(value) =>
+              setAssessmentType(value as typeof assessmentType)
+            }
+          >
+            <SelectTrigger className="h-11 rounded-xl">
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              {ASSESSMENT_TYPES.map((item) => (
+                <SelectItem key={item.value} value={item.value}>
+                  {item.label}
                 </SelectItem>
               ))}
             </SelectContent>

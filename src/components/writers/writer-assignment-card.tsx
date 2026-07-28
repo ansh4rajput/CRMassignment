@@ -1,5 +1,5 @@
 import { Link } from "@tanstack/react-router";
-import { ArrowRight, Calendar } from "lucide-react";
+import { ArrowRight, Calendar, WholeWord } from "lucide-react";
 import type { WriterAssignmentSummary } from "@/lib/writerFun/writers.types";
 import { PriorityBadge, StatusBadge } from "@/components/status-badge";
 import { formatDate } from "@/lib/format";
@@ -35,6 +35,15 @@ export function WriterAssignmentCard({
       <div className="mt-4 flex items-center gap-2 text-xs text-muted-foreground">
         <Calendar className="size-3.5" /> Due {formatDate(assignment.deadline)}
       </div>
+      {assignment.word_count != null && (
+        <div className="mt-2 flex items-center gap-2 text-xs text-muted-foreground">
+          <WholeWord className="size-3.5" />
+          {assignment.word_count.toLocaleString()} words
+          {assignment.assessment_type && (
+            <span className="capitalize">· {assignment.assessment_type}</span>
+          )}
+        </div>
+      )}
     </Link>
   );
 }

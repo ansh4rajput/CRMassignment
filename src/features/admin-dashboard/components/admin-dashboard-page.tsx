@@ -5,6 +5,8 @@ import { useState } from "react";
 import {
   AlertCircle,
   CalendarDays,
+  ChevronLeft,
+  ChevronRight,
   CheckCircle2,
   CircleDollarSign,
   Clock3,
@@ -16,6 +18,7 @@ import {
   RefreshCw,
   SlidersHorizontal,
   UserRound,
+  Trophy,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -25,6 +28,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { StatusBadge } from "@/components/status-badge";
 import { formatDate, formatPrice, formatRelative, STATUS_LABEL } from "@/lib/format";
 import { cn } from "@/lib/utils";
+import { getAdminWordCountReport } from "@/lib/word-count.functions";
 import {
   getAdminDashboardActivity,
   getAdminDashboardAttention,
@@ -52,6 +56,17 @@ const periodLabels: Record<ReportingPeriod, string> = {
   this_year: "This year",
   custom: "Custom range",
 };
+
+function dashboardMonth() {
+  const now = new Date();
+  return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}`;
+}
+
+function moveDashboardMonth(month: string, amount: number) {
+  const [year, monthNumber] = month.split("-").map(Number);
+  const value = new Date(year, monthNumber - 1 + amount, 1);
+  return `${value.getFullYear()}-${String(value.getMonth() + 1).padStart(2, "0")}`;
+}
 
 function Widget({
   title,
@@ -124,6 +139,8 @@ function FilterCount({ values }: { values: boolean[] }) {
 export function AdminDashboardPage() {
   const { filters, update } = useAdminDashboardFilters();
   const [drawer, setDrawer] = useState<Drawer>(null);
+  const [rankingMonth, setRankingMonth] = useState(dashboardMonth);
+  const [rankingMetric, setRankingMetric] = useState<"completed" | "assigned">("completed");
   const timezoneOffsetMinutes = new Date().getTimezoneOffset();
   const overviewFn = useServerFn(getAdminDashboardOverview),
     attentionFn = useServerFn(getAdminDashboardAttention),
@@ -131,7 +148,8 @@ export function AdminDashboardPage() {
     paymentsFn = useServerFn(getAdminDashboardPayments),
     activityFn = useServerFn(getAdminDashboardActivity),
     workloadFn = useServerFn(getAdminDashboardWorkload),
-    optionsFn = useServerFn(getAdminDashboardFilterOptions);
+    optionsFn = useServerFn(getAdminDashboardFilterOptions),
+    wordCountFn = useServerFn(getAdminWordCountReport);
   const period = {
     period: filters.period,
     periodFrom: filters.periodFrom,
@@ -211,6 +229,18 @@ export function AdminDashboardPage() {
     queryFn: () => optionsFn(),
     staleTime: 300000,
   });
+  const wordCount = useQuery({
+    queryKey: ["admin-dashboard", "word-count-ranking", rankingMonth],
+    queryFn: () => wordCountFn({ data: { month: rankingMonth } }),
+  });
+  const wordCountRanking = [...(wordCount.data?.writers ?? [])]
+    .filter((writer) => writer.assignedWords > 0 || writer.completedWords > 0)
+    .sort((a, b) =>
+      rankingMetric === "completed"
+        ? b.completedWords - a.completedWords
+        : b.assignedWords - a.assignedWords,
+    )
+    .slice(0, 5);
 
   const deadlineCount = FilterCount({
     values: [
@@ -507,6 +537,101 @@ export function AdminDashboardPage() {
                 </Link>
               ))}
             </div>
+          )}
+        </Widget>
+        <Widget title="Monthly writer leaderboard" count={wordCountRanking.length}>
+          <div className="flex flex-wrap items-center justify-between gap-2 border-b px-4 py-2">
+            <div className="flex items-center gap-1">
+              <Button
+                variant="ghost"
+                size="icon"
+                className="size-8"
+                onClick={() => setRankingMonth(moveDashboardMonth(rankingMonth, -1))}
+              >
+                <ChevronLeft className="size-3.5" />
+              </Button>
+              <Input
+                type="month"
+                value={rankingMonth}
+                onChange={(event) => event.target.value && setRankingMonth(event.target.value)}
+                className="h-8 w-36 text-xs"
+                aria-label="Leaderboard month"
+              />
+              <Button
+                variant="ghost"
+                size="icon"
+                className="size-8"
+                onClick={() => setRankingMonth(moveDashboardMonth(rankingMonth, 1))}
+              >
+                <ChevronRight className="size-3.5" />
+              </Button>
+            </div>
+            <select
+              value={rankingMetric}
+              onChange={(event) => setRankingMetric(event.target.value as typeof rankingMetric)}
+              className="h-8 rounded-lg border border-input bg-background px-2 text-xs"
+              aria-label="Leaderboard metric"
+            >
+              <option value="completed">Completed words</option>
+              <option value="assigned">Assigned words</option>
+            </select>
+          </div>
+          {wordCount.isLoading ? (
+            <LoadingRows />
+          ) : !wordCountRanking.length ? (
+            <Empty text="No word-count activity for this month." />
+          ) : (
+            <>
+              <div className="divide-y">
+                {wordCountRanking.map((writer, index) => {
+                  const value =
+                    rankingMetric === "completed"
+                      ? writer.completedWords
+                      : writer.assignedWords;
+                  const breakdown = [
+                    writer.breakdown.dissertation
+                      ? `${writer.breakdown.dissertation} Dissertation`
+                      : "",
+                    writer.breakdown.ppt ? `${writer.breakdown.ppt} PPT` : "",
+                    writer.breakdown.poster ? `${writer.breakdown.poster} Poster` : "",
+                  ]
+                    .filter(Boolean)
+                    .join(" · ");
+                  return (
+                    <Link
+                      key={writer.writerId}
+                      to="/writers/$id"
+                      params={{ id: writer.writerId }}
+                      className="grid grid-cols-[36px_1fr_auto] items-center gap-2 px-4 py-2.5 text-xs hover:bg-muted/50"
+                    >
+                      <span className="font-semibold">
+                        {index < 3 ? ["🥇", "🥈", "🥉"][index] : `#${index + 1}`}
+                      </span>
+                      <div className="min-w-0">
+                        <div className="truncate font-medium">{writer.writerName}</div>
+                        <div className="truncate text-[10px] text-muted-foreground">
+                          {writer.assessmentCount} assessments
+                          {breakdown ? ` · ${breakdown}` : ""}
+                        </div>
+                      </div>
+                      <div className="text-right font-semibold">
+                        {value.toLocaleString()}
+                        <span className="block text-[10px] font-normal text-muted-foreground">
+                          words
+                        </span>
+                      </div>
+                    </Link>
+                  );
+                })}
+              </div>
+              <div className="border-t p-3 text-center">
+                <Button asChild variant="outline" size="sm">
+                  <Link to="/word-count">
+                    <Trophy className="mr-2 size-3.5" /> View full ranking
+                  </Link>
+                </Button>
+              </div>
+            </>
           )}
         </Widget>
       </div>

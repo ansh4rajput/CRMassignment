@@ -1,12 +1,14 @@
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import type {
+    AssessmentType,
     AssignmentWriterAccess,
     WriterOption,
     WriterStatus,
 } from "@/lib/writerFun/writers.types";
 
 const prioritySchema = z.enum(["low", "normal", "high", "urgent"]);
+const assessmentTypeSchema = z.enum(["dissertation", "ppt", "poster", "other"]);
 
 async function serverDeps() {
     const [{ supabase }, { requireStaffUser }] = await Promise.all([
@@ -61,7 +63,7 @@ export const getAssignmentWriterAccess = createServerFn({ method: "GET" })
             await Promise.all([
                 supabase
                     .from("assignments")
-                    .select("id, assigned_writer_id, assigned_staff, priority")
+                    .select("id, assigned_writer_id, assigned_staff, priority, word_count, assessment_type")
                     .eq("id", data.assignmentId)
                     .maybeSingle(),
                 supabase.from("writers").select("id, writer_code, name, email, status").order("name"),
@@ -93,6 +95,8 @@ export const getAssignmentWriterAccess = createServerFn({ method: "GET" })
             assigned_writer_id: assignment.assigned_writer_id,
             assigned_writer_name: assignment.assigned_staff,
             priority: assignment.priority,
+            word_count: assignment.word_count == null ? null : Number(assignment.word_count),
+            assessment_type: assignment.assessment_type as AssessmentType,
             writers: (writers ?? [])
                 .filter(
                     (writer) =>
@@ -113,6 +117,8 @@ export const assignWriterToAssignment = createServerFn({ method: "POST" })
             assignmentId: z.string().uuid(),
             writerId: z.string().uuid(),
             priority: prioritySchema,
+            wordCount: z.number().int().positive().max(10_000_000),
+            assessmentType: assessmentTypeSchema,
             fileIds: z.array(z.string().uuid()).default([]),
         }),
     )
@@ -120,13 +126,23 @@ export const assignWriterToAssignment = createServerFn({ method: "POST" })
         const { supabase, requireStaffUser } = await serverDeps();
         const staffUser = await requireStaffUser();
 
-        const { data: writer, error: writerError } = await supabase
+        const [{ data: writer, error: writerError }, { data: currentAssignment, error: currentError }] =
+          await Promise.all([
+            supabase
             .from("writers")
             .select("id, name, status")
             .eq("id", data.writerId)
-            .maybeSingle();
+            .maybeSingle(),
+            supabase
+              .from("assignments")
+              .select("assigned_writer_id, word_count, assessment_type")
+              .eq("id", data.assignmentId)
+              .maybeSingle(),
+          ]);
         if (writerError) throw writerError;
+        if (currentError) throw currentError;
         if (!writer || writer.status !== "active") throw new Error("Select an active writer");
+        if (!currentAssignment) throw new Error("Assignment not found");
 
         const verifiedFileIds = await verifyFilesBelongToAssignment(
             supabase,
@@ -140,9 +156,50 @@ export const assignWriterToAssignment = createServerFn({ method: "POST" })
                 assigned_writer_id: writer.id,
                 assigned_staff: writer.name,
                 priority: data.priority,
+                word_count: data.wordCount,
+                assessment_type: data.assessmentType,
+                word_count_updated_at: new Date().toISOString(),
             })
             .eq("id", data.assignmentId);
         if (assignmentError) throw assignmentError;
+
+        const isReassignment =
+          Boolean(currentAssignment.assigned_writer_id) &&
+          currentAssignment.assigned_writer_id !== writer.id;
+        const isInitialAssignment = !currentAssignment.assigned_writer_id;
+
+        if (isReassignment) {
+          const { error: endError } = await supabase
+            .from("writer_assignment_history")
+            .update({ ended_at: new Date().toISOString(), end_reason: "reassigned" })
+            .eq("assignment_id", data.assignmentId)
+            .is("ended_at", null);
+          if (endError) throw endError;
+        }
+
+        if (isInitialAssignment || isReassignment) {
+          const { error: historyError } = await supabase
+            .from("writer_assignment_history")
+            .insert({
+              assignment_id: data.assignmentId,
+              writer_id: writer.id,
+              word_count: data.wordCount,
+              assessment_type: data.assessmentType,
+              assigned_by_staff_id: staffUser.id,
+            });
+          if (historyError) throw historyError;
+        } else {
+          const { error: historyError } = await supabase
+            .from("writer_assignment_history")
+            .update({
+              word_count: data.wordCount,
+              assessment_type: data.assessmentType,
+            })
+            .eq("assignment_id", data.assignmentId)
+            .eq("writer_id", writer.id)
+            .is("ended_at", null);
+          if (historyError) throw historyError;
+        }
 
         await supabase
             .from("writer_file_access")
@@ -162,10 +219,21 @@ export const assignWriterToAssignment = createServerFn({ method: "POST" })
             if (accessError) throw accessError;
         }
 
+        const previousWords =
+          currentAssignment.word_count == null ? null : Number(currentAssignment.word_count);
+        const requirementsChanged =
+          previousWords !== data.wordCount ||
+          currentAssignment.assessment_type !== data.assessmentType;
+
         await supabase.from("timeline_events").insert({
             assignment_id: data.assignmentId,
-            event_type: "writer_assigned",
-            description: `${writer.name} was assigned to this assignment`,
+            event_type: isInitialAssignment || isReassignment ? "writer_assigned" : "writer_access_updated",
+            description:
+              isInitialAssignment || isReassignment
+                ? `${writer.name} was assigned ${data.wordCount.toLocaleString()} words (${data.assessmentType})`
+                : requirementsChanged
+                  ? `Writer requirements updated from ${previousWords?.toLocaleString() ?? "no"} words to ${data.wordCount.toLocaleString()} words (${data.assessmentType})`
+                  : "Writer access was updated",
             actor_type: "staff",
             actor_name: staffUser.name,
             visibility: "internal",
@@ -238,6 +306,13 @@ export const updateAssignmentPriority = createServerFn({ method: "POST" })
             .update({ priority: data.priority })
             .eq("id", data.assignmentId);
         if (error) throw error;
+
+        const { error: historyError } = await supabase
+          .from("writer_assignment_history")
+          .update({ ended_at: new Date().toISOString(), end_reason: "removed" })
+          .eq("assignment_id", data.assignmentId)
+          .is("ended_at", null);
+        if (historyError) throw historyError;
         return { ok: true };
     });
 

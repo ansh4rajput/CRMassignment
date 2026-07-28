@@ -14,6 +14,9 @@ export interface AssignmentRow {
   priority: string;
   assigned_staff: string | null;
   assigned_writer_id: string | null;
+  word_count: number | null;
+  assessment_type: "dissertation" | "ppt" | "poster" | "other";
+  word_count_updated_at: string | null;
   internal_notes: string | null;
   progress: number;
   created_at: string;

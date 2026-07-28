@@ -3,6 +3,9 @@ import { z } from "zod";
 import type {
   WriterPortalAssignment,
   WriterPortalHome,
+  WriterWordCountReport,
+  AssessmentType,
+  WordCountTypeBreakdown,
   WriterStatus,
 } from "@/lib/writerFun/writers.types";
 
@@ -100,6 +103,8 @@ export const getWriterPortalHome = createServerFn({
               title,
               status,
               priority,
+              word_count,
+              assessment_type,
               deadline,
               created_at,
               client_id
@@ -161,11 +166,102 @@ export const getWriterPortalHome = createServerFn({
         title: assignment.title,
         status: assignment.status,
         priority: assignment.priority,
+        word_count: assignment.word_count == null ? null : Number(assignment.word_count),
+        assessment_type: assignment.assessment_type as AssessmentType,
         deadline: assignment.deadline,
         created_at: assignment.created_at,
         client_name:
           clientNames.get(assignment.client_id) ?? null,
       })),
+    };
+  });
+
+export const getWriterWordCountReport = createServerFn({ method: "GET" })
+  .validator(
+    z.object({
+      token: z.string().min(20),
+      month: z.string().regex(/^\d{4}-(0[1-9]|1[0-2])$/),
+    }),
+  )
+  .handler(async ({ data }): Promise<WriterWordCountReport> => {
+    const writer = await requireWriterPortalAccess(data.token);
+    const { supabase } = await serverDeps();
+    const [year, monthNumber] = data.month.split("-").map(Number);
+    const start = new Date(Date.UTC(year, monthNumber - 1, 1)).toISOString();
+    const end = new Date(Date.UTC(year, monthNumber, 1)).toISOString();
+
+    const { data: history, error: historyError } = await supabase
+      .from("writer_assignment_history")
+      .select("assignment_id, word_count, assessment_type, assigned_at")
+      .eq("writer_id", writer.id)
+      .is("ended_at", null)
+      .gte("assigned_at", start)
+      .lt("assigned_at", end)
+      .order("assigned_at", { ascending: false });
+    if (historyError) throw historyError;
+
+    const assignmentIds = (history ?? []).map((row) => row.assignment_id);
+    const { data: assignments, error: assignmentsError } = assignmentIds.length
+      ? await supabase
+          .from("assignments")
+          .select("id, title, client_id, status, assigned_writer_id")
+          .in("id", assignmentIds)
+          .eq("assigned_writer_id", writer.id)
+      : { data: [], error: null };
+    if (assignmentsError) throw assignmentsError;
+
+    const clientIds = [...new Set((assignments ?? []).map((assignment) => assignment.client_id))];
+    const { data: clients, error: clientsError } = clientIds.length
+      ? await supabase.from("clients").select("id, name").in("id", clientIds)
+      : { data: [], error: null };
+    if (clientsError) throw clientsError;
+
+    const assignmentMap = new Map((assignments ?? []).map((assignment) => [assignment.id, assignment]));
+    const clientMap = new Map((clients ?? []).map((client) => [client.id, client.name]));
+    const breakdown: WordCountTypeBreakdown = {
+      dissertation: 0,
+      ppt: 0,
+      poster: 0,
+      other: 0,
+    };
+    const items = (history ?? []).flatMap((row) => {
+      const assignment = assignmentMap.get(row.assignment_id);
+      if (!assignment) return [];
+      const wordCount = row.word_count == null ? 0 : Number(row.word_count);
+      const assessmentType = row.assessment_type as AssessmentType;
+      if (assignment.status !== "cancelled") breakdown[assessmentType] += 1;
+      return [{
+        id: assignment.id,
+        title: assignment.title,
+        clientName: clientMap.get(assignment.client_id) ?? null,
+        wordCount,
+        assessmentType,
+        status: assignment.status,
+        assignedAt: row.assigned_at,
+        isCurrent: true,
+      }];
+    });
+    const included = items.filter((item) => item.status !== "cancelled");
+    const assignedWords = included.reduce((sum, item) => sum + item.wordCount, 0);
+    const completedWords = included
+      .filter((item) => item.status === "completed")
+      .reduce((sum, item) => sum + item.wordCount, 0);
+
+    return {
+      month: data.month,
+      writer: {
+        id: writer.id,
+        writer_code: writer.writer_code,
+        name: writer.name,
+        email: writer.email,
+        status: writer.status as WriterStatus,
+      },
+      assignedWords,
+      completedWords,
+      inProgressWords: Math.max(assignedWords - completedWords, 0),
+      assessmentCount: included.length,
+      breakdown,
+      assignments: items,
     };
   });
 
@@ -252,6 +348,8 @@ export const getWriterPortalAssignment = createServerFn({
             deadline,
             status,
             priority,
+            word_count,
+            assessment_type,
             updated_at
           `,
         )
@@ -401,6 +499,8 @@ export const getWriterPortalAssignment = createServerFn({
           deadline: assignment.deadline,
           status: assignment.status,
           priority: assignment.priority,
+          word_count: assignment.word_count == null ? null : Number(assignment.word_count),
+          assessment_type: assignment.assessment_type as AssessmentType,
           updated_at: assignment.updated_at,
           client_name: client?.name ?? null,
         },

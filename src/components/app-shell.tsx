@@ -7,6 +7,7 @@ import {
   Settings as SettingsIcon,
   LogOut,
   GraduationCap,
+  WholeWord,
 } from "lucide-react";
 import { useServerFn } from "@tanstack/react-start";
 import { logout } from "@/lib/staff-auth.functions";
@@ -19,6 +20,7 @@ const NAV = [
   { to: "/users", label: "Users", icon: Users },
   { to: "/writers", label: "Writers", icon: PenTool },
   { to: "/assignments", label: "Assignments", icon: ClipboardList },
+  { to: "/word-count", label: "Word Count", icon: WholeWord },
   { to: "/settings", label: "Settings", icon: SettingsIcon },
 ] as const;
 
@@ -102,7 +104,7 @@ export function AppShell({
       </main>
 
       {/* Mobile bottom nav */}
-      <nav className="fixed inset-x-0 bottom-0 z-30 grid grid-cols-5 border-t border-border bg-background/95 backdrop-blur md:hidden">
+      <nav className="fixed inset-x-0 bottom-0 z-30 grid grid-cols-6 border-t border-border bg-background/95 backdrop-blur md:hidden">
         {NAV.map((item) => {
           const active = pathname === item.to || pathname.startsWith(item.to + "/");
           const Icon = item.icon;

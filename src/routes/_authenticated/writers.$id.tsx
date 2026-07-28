@@ -53,6 +53,9 @@ function WriterDetailPage() {
     );
   }
 
+  const currentPortalLink =
+    newLink ?? (writer.portalToken ? writerPortalUrl(writer.portalToken) : null);
+
   return (
     <div className="space-y-6">
       <Link
@@ -118,13 +121,19 @@ function WriterDetailPage() {
           <div>
             <h2 className="font-semibold">Private portal link</h2>
             <p className="mt-1 text-xs text-muted-foreground">
-              Existing raw links are not stored. Regenerating immediately invalidates the old link.
+              The current link remains available here for administrators. Regenerating it
+              immediately invalidates the previous link.
             </p>
           </div>
 
-          {newLink && (
+          {currentPortalLink ? (
             <div className="break-all rounded-xl border border-border bg-muted/40 p-3 font-mono text-xs">
-              {newLink}
+              {currentPortalLink}
+            </div>
+          ) : (
+            <div className="rounded-xl border border-dashed border-border p-3 text-xs text-muted-foreground">
+              This writer was created before saved links were enabled. Generate the link once, and
+              it will remain visible here.
             </div>
           )}
 
@@ -147,14 +156,15 @@ function WriterDetailPage() {
                 }
               }}
             >
-              <Link2 className="mr-2 size-4" /> Regenerate link
+              <Link2 className="mr-2 size-4" />{" "}
+              {currentPortalLink ? "Regenerate link" : "Generate and save link"}
             </Button>
-            {newLink && (
+            {currentPortalLink && (
               <Button
                 variant="outline"
                 className="rounded-full"
                 onClick={async () => {
-                  await navigator.clipboard.writeText(newLink);
+                  await navigator.clipboard.writeText(currentPortalLink);
                   toast.success("Copied");
                 }}
               >

@@ -2,6 +2,8 @@ import type { FileRow, MessageRow } from "@/lib/assignments.functions";
 
 export const WRITER_STATUSES = ["active", "disabled"] as const;
 export type WriterStatus = (typeof WRITER_STATUSES)[number];
+export const ASSESSMENT_TYPES = ["dissertation", "ppt", "poster", "other"] as const;
+export type AssessmentType = (typeof ASSESSMENT_TYPES)[number];
 
 export interface WriterRow {
   id: string;
@@ -15,6 +17,7 @@ export interface WriterRow {
 }
 
 export interface WriterDetail extends WriterRow {
+  portalToken: string | null;
   assignments: WriterAssignmentSummary[];
 }
 
@@ -25,6 +28,8 @@ export interface WriterAssignmentSummary {
   priority: string;
   deadline: string | null;
   created_at: string;
+  word_count?: number | null;
+  assessment_type?: AssessmentType;
   client_name?: string | null;
 }
 
@@ -44,6 +49,8 @@ export interface AssignmentWriterAccess {
   assigned_writer_id: string | null;
   assigned_writer_name: string | null;
   priority: string;
+  word_count: number | null;
+  assessment_type: AssessmentType;
   writers: WriterOption[];
   files: WriterFileAccessItem[];
 }
@@ -74,6 +81,8 @@ export interface WriterPortalAssignment {
     deadline: string | null;
     status: string;
     priority: string;
+    word_count: number | null;
+    assessment_type: AssessmentType;
     updated_at: string;
     client_name: string | null;
   };
@@ -98,7 +107,58 @@ export interface WriterDashboardAssignment {
   priority: string;
   deadline: string | null;
   created_at: string;
+  word_count: number | null;
+  assessment_type: AssessmentType;
   client_name: string | null;
+}
+
+export interface WordCountAssignmentItem {
+  id: string;
+  title: string;
+  clientName: string | null;
+  wordCount: number;
+  assessmentType: AssessmentType;
+  status: string;
+  assignedAt: string;
+  isCurrent: boolean;
+}
+
+export interface WordCountTypeBreakdown {
+  dissertation: number;
+  ppt: number;
+  poster: number;
+  other: number;
+}
+
+export interface WriterWordCountSummary {
+  writerId: string;
+  writerCode: string;
+  writerName: string;
+  assignedWords: number;
+  completedWords: number;
+  assessmentCount: number;
+  completedCount: number;
+  breakdown: WordCountTypeBreakdown;
+  assignments: WordCountAssignmentItem[];
+}
+
+export interface AdminWordCountReport {
+  month: string;
+  totalWords: number;
+  completedWords: number;
+  totalAssessments: number;
+  writers: WriterWordCountSummary[];
+}
+
+export interface WriterWordCountReport {
+  month: string;
+  writer: Pick<WriterRow, "id" | "writer_code" | "name" | "email" | "status">;
+  assignedWords: number;
+  completedWords: number;
+  inProgressWords: number;
+  assessmentCount: number;
+  breakdown: WordCountTypeBreakdown;
+  assignments: WordCountAssignmentItem[];
 }
 
 export interface WriterDashboardData {

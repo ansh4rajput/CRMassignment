@@ -4,6 +4,7 @@ import {
   FolderKanban,
   LayoutDashboard,
   LockKeyhole,
+  WholeWord,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
@@ -38,6 +39,12 @@ export function WriterShell({
       icon: FolderKanban,
       exact: false,
     },
+    {
+      to: "/writer/$token/word-count",
+      label: "My Word Count",
+      icon: WholeWord,
+      exact: false,
+    },
   ] as const;
 
   return (
@@ -61,7 +68,9 @@ export function WriterShell({
             const destination =
               item.to === "/writer/$token"
                 ? `/writer/${token}`
-                : `/writer/${token}/assignments`;
+                : item.to === "/writer/$token/assignments"
+                  ? `/writer/${token}/assignments`
+                  : `/writer/${token}/word-count`;
 
             const active = item.exact
               ? pathname === destination ||

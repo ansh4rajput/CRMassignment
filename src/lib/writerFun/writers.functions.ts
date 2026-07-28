@@ -123,6 +123,7 @@ export const createWriter = createServerFn({ method: "POST" })
         name: data.name.trim(),
         email,
         portal_token_hash: tokenHash,
+        portal_token_value: rawToken,
         portal_password_hash: passwordHash,
         status: "active",
       })
@@ -162,7 +163,7 @@ export const getWriterById = createServerFn({ method: "GET" })
 
         const { data: writer, error } = await supabase
             .from("writers")
-            .select("id, writer_code, name, email, status, created_at, updated_at")
+            .select("id, writer_code, name, email, status, portal_token_value, created_at, updated_at")
             .eq("id", data.id)
             .maybeSingle();
         if (error) {
@@ -194,6 +195,7 @@ export const getWriterById = createServerFn({ method: "GET" })
 
         return {
             ...writer,
+            portalToken: writer.portal_token_value ?? null,
             status: writer.status as WriterStatus,
             assignment_count: assignments?.length ?? 0,
             assignments: (assignments ?? []).map((assignment) => ({
@@ -280,7 +282,10 @@ export const regenerateWriterPortalLink = createServerFn({ method: "POST" })
         const { rawToken, tokenHash } = writerAuth.createWriterPortalToken();
         const { error } = await supabase
             .from("writers")
-            .update({ portal_token_hash: tokenHash })
+            .update({
+                portal_token_hash: tokenHash,
+                portal_token_value: rawToken,
+            })
             .eq("id", data.id);
         if (error) {
             console.error("Writer creation failed", {

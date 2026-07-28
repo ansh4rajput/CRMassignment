@@ -17,6 +17,7 @@ import { Route as ClientTokenRouteImport } from './routes/client.$token'
 import { Route as ApiWriterUploadRouteImport } from './routes/api/writer-upload'
 import { Route as ApiWriterChatUploadRouteImport } from './routes/api/writer-chat-upload'
 import { Route as ApiUploadRouteImport } from './routes/api/upload'
+import { Route as AuthenticatedWordCountRouteImport } from './routes/_authenticated/word-count'
 import { Route as AuthenticatedSettingsRouteImport } from './routes/_authenticated/settings'
 import { Route as AuthenticatedFilesRouteImport } from './routes/_authenticated/files'
 import { Route as AuthenticatedDashboardRouteImport } from './routes/_authenticated/dashboard'
@@ -25,6 +26,7 @@ import { Route as ClientTokenIndexRouteImport } from './routes/client.$token.ind
 import { Route as AuthenticatedWritersIndexRouteImport } from './routes/_authenticated/writers.index'
 import { Route as AuthenticatedUsersIndexRouteImport } from './routes/_authenticated/users.index'
 import { Route as AuthenticatedAssignmentsIndexRouteImport } from './routes/_authenticated/assignments.index'
+import { Route as WriterTokenWordCountRouteImport } from './routes/writer.$token.word-count'
 import { Route as WriterTokenAssignmentsRouteImport } from './routes/writer.$token.assignments'
 import { Route as ClientTokenProfileRouteImport } from './routes/client.$token.profile'
 import { Route as AuthenticatedWritersIdRouteImport } from './routes/_authenticated/writers.$id'
@@ -72,6 +74,11 @@ const ApiUploadRoute = ApiUploadRouteImport.update({
   path: '/api/upload',
   getParentRoute: () => rootRouteImport,
 } as any)
+const AuthenticatedWordCountRoute = AuthenticatedWordCountRouteImport.update({
+  id: '/word-count',
+  path: '/word-count',
+  getParentRoute: () => AuthenticatedRouteRoute,
+} as any)
 const AuthenticatedSettingsRoute = AuthenticatedSettingsRouteImport.update({
   id: '/settings',
   path: '/settings',
@@ -114,6 +121,11 @@ const AuthenticatedAssignmentsIndexRoute =
     path: '/assignments/',
     getParentRoute: () => AuthenticatedRouteRoute,
   } as any)
+const WriterTokenWordCountRoute = WriterTokenWordCountRouteImport.update({
+  id: '/word-count',
+  path: '/word-count',
+  getParentRoute: () => WriterTokenRoute,
+} as any)
 const WriterTokenAssignmentsRoute = WriterTokenAssignmentsRouteImport.update({
   id: '/assignments',
   path: '/assignments',
@@ -159,6 +171,7 @@ export interface FileRoutesByFullPath {
   '/dashboard': typeof AuthenticatedDashboardRoute
   '/files': typeof AuthenticatedFilesRoute
   '/settings': typeof AuthenticatedSettingsRoute
+  '/word-count': typeof AuthenticatedWordCountRoute
   '/api/upload': typeof ApiUploadRoute
   '/api/writer-chat-upload': typeof ApiWriterChatUploadRoute
   '/api/writer-upload': typeof ApiWriterUploadRoute
@@ -169,6 +182,7 @@ export interface FileRoutesByFullPath {
   '/writers/$id': typeof AuthenticatedWritersIdRoute
   '/client/$token/profile': typeof ClientTokenProfileRoute
   '/writer/$token/assignments': typeof WriterTokenAssignmentsRoute
+  '/writer/$token/word-count': typeof WriterTokenWordCountRoute
   '/assignments/': typeof AuthenticatedAssignmentsIndexRoute
   '/users/': typeof AuthenticatedUsersIndexRoute
   '/writers/': typeof AuthenticatedWritersIndexRoute
@@ -183,6 +197,7 @@ export interface FileRoutesByTo {
   '/dashboard': typeof AuthenticatedDashboardRoute
   '/files': typeof AuthenticatedFilesRoute
   '/settings': typeof AuthenticatedSettingsRoute
+  '/word-count': typeof AuthenticatedWordCountRoute
   '/api/upload': typeof ApiUploadRoute
   '/api/writer-chat-upload': typeof ApiWriterChatUploadRoute
   '/api/writer-upload': typeof ApiWriterUploadRoute
@@ -191,6 +206,7 @@ export interface FileRoutesByTo {
   '/writers/$id': typeof AuthenticatedWritersIdRoute
   '/client/$token/profile': typeof ClientTokenProfileRoute
   '/writer/$token/assignments': typeof WriterTokenAssignmentsRoute
+  '/writer/$token/word-count': typeof WriterTokenWordCountRoute
   '/assignments': typeof AuthenticatedAssignmentsIndexRoute
   '/users': typeof AuthenticatedUsersIndexRoute
   '/writers': typeof AuthenticatedWritersIndexRoute
@@ -207,6 +223,7 @@ export interface FileRoutesById {
   '/_authenticated/dashboard': typeof AuthenticatedDashboardRoute
   '/_authenticated/files': typeof AuthenticatedFilesRoute
   '/_authenticated/settings': typeof AuthenticatedSettingsRoute
+  '/_authenticated/word-count': typeof AuthenticatedWordCountRoute
   '/api/upload': typeof ApiUploadRoute
   '/api/writer-chat-upload': typeof ApiWriterChatUploadRoute
   '/api/writer-upload': typeof ApiWriterUploadRoute
@@ -217,6 +234,7 @@ export interface FileRoutesById {
   '/_authenticated/writers/$id': typeof AuthenticatedWritersIdRoute
   '/client/$token/profile': typeof ClientTokenProfileRoute
   '/writer/$token/assignments': typeof WriterTokenAssignmentsRoute
+  '/writer/$token/word-count': typeof WriterTokenWordCountRoute
   '/_authenticated/assignments/': typeof AuthenticatedAssignmentsIndexRoute
   '/_authenticated/users/': typeof AuthenticatedUsersIndexRoute
   '/_authenticated/writers/': typeof AuthenticatedWritersIndexRoute
@@ -233,6 +251,7 @@ export interface FileRouteTypes {
     | '/dashboard'
     | '/files'
     | '/settings'
+    | '/word-count'
     | '/api/upload'
     | '/api/writer-chat-upload'
     | '/api/writer-upload'
@@ -243,6 +262,7 @@ export interface FileRouteTypes {
     | '/writers/$id'
     | '/client/$token/profile'
     | '/writer/$token/assignments'
+    | '/writer/$token/word-count'
     | '/assignments/'
     | '/users/'
     | '/writers/'
@@ -257,6 +277,7 @@ export interface FileRouteTypes {
     | '/dashboard'
     | '/files'
     | '/settings'
+    | '/word-count'
     | '/api/upload'
     | '/api/writer-chat-upload'
     | '/api/writer-upload'
@@ -265,6 +286,7 @@ export interface FileRouteTypes {
     | '/writers/$id'
     | '/client/$token/profile'
     | '/writer/$token/assignments'
+    | '/writer/$token/word-count'
     | '/assignments'
     | '/users'
     | '/writers'
@@ -280,6 +302,7 @@ export interface FileRouteTypes {
     | '/_authenticated/dashboard'
     | '/_authenticated/files'
     | '/_authenticated/settings'
+    | '/_authenticated/word-count'
     | '/api/upload'
     | '/api/writer-chat-upload'
     | '/api/writer-upload'
@@ -290,6 +313,7 @@ export interface FileRouteTypes {
     | '/_authenticated/writers/$id'
     | '/client/$token/profile'
     | '/writer/$token/assignments'
+    | '/writer/$token/word-count'
     | '/_authenticated/assignments/'
     | '/_authenticated/users/'
     | '/_authenticated/writers/'
@@ -368,6 +392,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiUploadRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/_authenticated/word-count': {
+      id: '/_authenticated/word-count'
+      path: '/word-count'
+      fullPath: '/word-count'
+      preLoaderRoute: typeof AuthenticatedWordCountRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
     '/_authenticated/settings': {
       id: '/_authenticated/settings'
       path: '/settings'
@@ -423,6 +454,13 @@ declare module '@tanstack/react-router' {
       fullPath: '/assignments/'
       preLoaderRoute: typeof AuthenticatedAssignmentsIndexRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
+    }
+    '/writer/$token/word-count': {
+      id: '/writer/$token/word-count'
+      path: '/word-count'
+      fullPath: '/writer/$token/word-count'
+      preLoaderRoute: typeof WriterTokenWordCountRouteImport
+      parentRoute: typeof WriterTokenRoute
     }
     '/writer/$token/assignments': {
       id: '/writer/$token/assignments'
@@ -480,6 +518,7 @@ interface AuthenticatedRouteRouteChildren {
   AuthenticatedDashboardRoute: typeof AuthenticatedDashboardRoute
   AuthenticatedFilesRoute: typeof AuthenticatedFilesRoute
   AuthenticatedSettingsRoute: typeof AuthenticatedSettingsRoute
+  AuthenticatedWordCountRoute: typeof AuthenticatedWordCountRoute
   AuthenticatedAssignmentsIdRoute: typeof AuthenticatedAssignmentsIdRoute
   AuthenticatedUsersIdRoute: typeof AuthenticatedUsersIdRoute
   AuthenticatedWritersIdRoute: typeof AuthenticatedWritersIdRoute
@@ -492,6 +531,7 @@ const AuthenticatedRouteRouteChildren: AuthenticatedRouteRouteChildren = {
   AuthenticatedDashboardRoute: AuthenticatedDashboardRoute,
   AuthenticatedFilesRoute: AuthenticatedFilesRoute,
   AuthenticatedSettingsRoute: AuthenticatedSettingsRoute,
+  AuthenticatedWordCountRoute: AuthenticatedWordCountRoute,
   AuthenticatedAssignmentsIdRoute: AuthenticatedAssignmentsIdRoute,
   AuthenticatedUsersIdRoute: AuthenticatedUsersIdRoute,
   AuthenticatedWritersIdRoute: AuthenticatedWritersIdRoute,
@@ -521,12 +561,14 @@ const ClientTokenRouteWithChildren = ClientTokenRoute._addFileChildren(
 
 interface WriterTokenRouteChildren {
   WriterTokenAssignmentsRoute: typeof WriterTokenAssignmentsRoute
+  WriterTokenWordCountRoute: typeof WriterTokenWordCountRoute
   WriterTokenIndexRoute: typeof WriterTokenIndexRoute
   WriterTokenAssignmentAidRoute: typeof WriterTokenAssignmentAidRoute
 }
 
 const WriterTokenRouteChildren: WriterTokenRouteChildren = {
   WriterTokenAssignmentsRoute: WriterTokenAssignmentsRoute,
+  WriterTokenWordCountRoute: WriterTokenWordCountRoute,
   WriterTokenIndexRoute: WriterTokenIndexRoute,
   WriterTokenAssignmentAidRoute: WriterTokenAssignmentAidRoute,
 }

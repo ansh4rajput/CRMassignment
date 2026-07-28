@@ -3,7 +3,7 @@ import { useState } from "react";
 import { WriterSubmissions } from "@/components/writers/writer-submissions";
 import { useQuery } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
-import { ArrowLeft, Calendar, Loader2 } from "lucide-react";
+import { ArrowLeft, Calendar, Loader2, WholeWord } from "lucide-react";
 import { toast } from "sonner";
 import {
   getWriterFileUrl,
@@ -311,6 +311,13 @@ function WriterAssignmentPage() {
           <div className="mt-3 flex items-center gap-2 text-xs text-muted-foreground">
             <Calendar className="size-3.5" /> Due {formatDate(data.assignment.deadline)}
           </div>
+          {data.assignment.word_count != null && (
+            <div className="mt-2 flex items-center gap-2 text-xs text-muted-foreground">
+              <WholeWord className="size-3.5" />
+              Target {data.assignment.word_count.toLocaleString()} words
+              <span className="capitalize">· {data.assignment.assessment_type}</span>
+            </div>
+          )}
         </div>
       </header>
 
