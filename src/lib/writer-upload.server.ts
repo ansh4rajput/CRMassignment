@@ -1,0 +1,132 @@
+import { z } from "zod";
+import { supabase } from "@/lib/supabase.server";
+import * as storage from "@/lib/storage.server";
+import * as writerAuth from "@/lib/writerFun/writer-auth.server";
+
+const MAX_FILE_SIZE = 50 * 1024 * 1024;
+const baseSchema = z.object({
+  assignmentId: z.string().uuid(),
+  writerToken: z.string().min(20),
+  fileName: z.string().trim().min(1).max(500),
+  fileSize: z.number().int().positive().max(MAX_FILE_SIZE),
+  mimeType: z.string().max(250).nullable(),
+});
+const requestSchema = z.discriminatedUnion("action", [
+  baseSchema.extend({ action: z.literal("prepare") }),
+  baseSchema.extend({
+    action: z.literal("finalize"),
+    storagePath: z.string().min(1).max(1200),
+  }),
+]);
+
+type UploadMode = "submission" | "chat";
+
+function errorMessage(error: unknown) {
+  if (error instanceof Error) return error.message;
+  if (error && typeof error === "object" && "message" in error) {
+    return String(error.message);
+  }
+  return "Writer upload failed";
+}
+
+async function requireWriterAccess(writerToken: string, assignmentId: string) {
+  const { data: writer, error: writerError } = await supabase
+    .from("writers")
+    .select("id, name, status, portal_password_hash")
+    .eq("portal_token_hash", writerAuth.hashWriterPortalToken(writerToken))
+    .maybeSingle();
+  if (writerError) throw writerError;
+  if (!writer || writer.status !== "active") {
+    throw new Error("Invalid or disabled Writer link");
+  }
+  if (writer.portal_password_hash && !(await writerAuth.hasValidWriterPortalSession(writer.id))) {
+    throw new Error("Writer Portal session has expired");
+  }
+
+  const { data: assignment, error: assignmentError } = await supabase
+    .from("assignments")
+    .select("id")
+    .eq("id", assignmentId)
+    .eq("assigned_writer_id", writer.id)
+    .maybeSingle();
+  if (assignmentError) throw assignmentError;
+  if (!assignment) throw new Error("Assignment not found or no longer assigned to you");
+  return writer;
+}
+
+export async function handleWriterDirectUpload(request: Request, mode: UploadMode) {
+  let storagePathToClean: string | null = null;
+  try {
+    const parsed = requestSchema.safeParse(await request.json());
+    if (!parsed.success) {
+      return new Response(parsed.error.issues[0]?.message ?? "Invalid upload request", {
+        status: 400,
+      });
+    }
+    const input = parsed.data;
+    const writer = await requireWriterAccess(input.writerToken, input.assignmentId);
+
+    if (input.action === "prepare") {
+      const storagePath = storage.buildStoragePath(input.assignmentId, "writer", input.fileName);
+      return Response.json(await storage.createSignedUploadUrl(storagePath));
+    }
+
+    const expectedPrefix = `${input.assignmentId}/writer/`;
+    if (!input.storagePath.startsWith(expectedPrefix)) {
+      return new Response("Invalid upload path", { status: 400 });
+    }
+
+    const { data: existing, error: existingError } = await supabase
+      .from("files")
+      .select("id, file_name, file_size, mime_type")
+      .eq("storage_path", input.storagePath)
+      .maybeSingle();
+    if (existingError) throw existingError;
+    if (existing)
+      return Response.json(mode === "submission" ? { ok: true, file: existing } : existing);
+
+    const info = await storage.getFileInfo(input.storagePath);
+    if (info.size != null && info.size !== input.fileSize) {
+      storagePathToClean = input.storagePath;
+      throw new Error("Uploaded file size does not match the selected file");
+    }
+
+    storagePathToClean = input.storagePath;
+    const { data: fileRow, error: fileError } = await supabase
+      .from("files")
+      .insert({
+        assignment_id: input.assignmentId,
+        uploader_type: "writer",
+        uploader_name: writer.name,
+        uploaded_by_writer_id: writer.id,
+        file_name: input.fileName,
+        storage_path: input.storagePath,
+        file_size: input.fileSize,
+        mime_type: input.mimeType || info.contentType,
+        visibility: "internal",
+      })
+      .select(mode === "submission" ? "*" : "id, file_name, file_size, mime_type")
+      .single();
+    if (fileError) throw fileError;
+    storagePathToClean = null;
+
+    await supabase.from("timeline_events").insert({
+      assignment_id: input.assignmentId,
+      event_type: mode === "submission" ? "writer_submission" : "writer_chat_attachment",
+      description:
+        mode === "submission"
+          ? `${writer.name} submitted ${input.fileName}`
+          : `${writer.name} attached ${input.fileName} in the private writer chat`,
+      actor_type: "writer",
+      actor_name: writer.name,
+      visibility: "internal",
+    });
+    return Response.json(mode === "submission" ? { ok: true, file: fileRow } : fileRow);
+  } catch (error) {
+    if (storagePathToClean) {
+      await storage.deleteFiles([storagePathToClean]).catch(() => undefined);
+    }
+    console.error(`Writer ${mode} upload failed:`, error);
+    return new Response(errorMessage(error), { status: 500 });
+  }
+}

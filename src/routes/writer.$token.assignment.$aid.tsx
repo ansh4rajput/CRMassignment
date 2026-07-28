@@ -20,6 +20,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Button } from "@/components/ui/button";
 import { formatDate } from "@/lib/format";
 import type { FileRow } from "@/lib/assignments.functions";
+import { uploadWriterFileDirect } from "@/lib/writer-direct-upload";
 
 export const Route = createFileRoute("/writer/$token/assignment/$aid")({
   ssr: false,
@@ -62,13 +63,12 @@ function WriterAssignmentPage() {
   }
 
   async function uploadChatAttachment(file: File): Promise<ChatAttachment> {
-    const formData = new FormData();
-    formData.append("file", file);
-    formData.append("assignmentId", aid);
-    formData.append("writerToken", token);
-    const response = await fetch("/api/writer-chat-upload", { method: "POST", body: formData });
-    if (!response.ok) throw new Error(await response.text().catch(() => "Upload failed"));
-    return response.json() as Promise<ChatAttachment>;
+    return uploadWriterFileDirect({
+      endpoint: "/api/writer-chat-upload",
+      assignmentId: aid,
+      writerToken: token,
+      file,
+    });
   }
 
   async function openChatAttachment(attachment: ChatAttachment) {
@@ -101,22 +101,12 @@ function WriterAssignmentPage() {
     setUploading(true);
 
     try {
-      const formData = new FormData();
-
-      formData.append("file", file);
-      formData.append("assignmentId", aid);
-      formData.append("writerToken", token);
-
-      const response = await fetch("/api/writer-upload", {
-        method: "POST",
-        body: formData,
+      await uploadWriterFileDirect({
+        endpoint: "/api/writer-upload",
+        assignmentId: aid,
+        writerToken: token,
+        file,
       });
-
-      if (!response.ok) {
-        const message = await response.text().catch(() => "Upload failed");
-
-        throw new Error(message || "Upload failed");
-      }
 
       toast.success("Assignment submitted successfully");
 
