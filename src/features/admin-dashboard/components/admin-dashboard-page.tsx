@@ -16,7 +16,7 @@ import {
   ListTodo,
   MessageSquare,
   RefreshCw,
-  // SlidersHorizontal,
+  SlidersHorizontal,
   UserRound,
   Trophy,
 } from "lucide-react";
