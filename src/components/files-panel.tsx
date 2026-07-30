@@ -9,6 +9,9 @@ import {
   Loader2,
   ImageIcon,
   FileText,
+  Eye,
+  ExternalLink,
+  AlertCircle,
   ChevronDown,
   ChevronUp,
   Pin,
@@ -16,6 +19,8 @@ import {
 import { toast } from "sonner";
 import { formatBytes, formatDateTime } from "@/lib/format";
 import { cn } from "@/lib/utils";
+import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
+import { OfficeFilePreview } from "@/components/office-file-preview";
 
 export type FileItem = {
   id: string;
@@ -33,8 +38,16 @@ type Props = {
   files: FileItem[];
   onUpload: (file: File) => Promise<void>;
   onDownload: (file: FileItem) => Promise<string>;
+  onPreview?: (file: FileItem) => Promise<string>;
   onDelete?: (file: FileItem) => Promise<void>;
   canUpload?: boolean;
+};
+
+type PreviewState = {
+  file: FileItem;
+  url: string | null;
+  loading: boolean;
+  error: string | null;
 };
 
 function fileIcon(f: FileItem) {
@@ -43,12 +56,41 @@ function fileIcon(f: FileItem) {
   return isImage ? ImageIcon : isPdf ? FileText : FileIcon;
 }
 
+function previewType(file: FileItem): "pdf" | "image" | "docx" | "pptx" | "unsupported" {
+  const extension = file.file_name.split(".").pop()?.toLowerCase();
+
+  if (file.mime_type === "application/pdf" || extension === "pdf") return "pdf";
+  if (
+    file.mime_type?.startsWith("image/") ||
+    ["png", "jpg", "jpeg", "gif", "webp", "bmp", "avif"].includes(extension ?? "")
+  ) {
+    return "image";
+  }
+  if (
+    file.mime_type === "application/vnd.openxmlformats-officedocument.wordprocessingml.document" ||
+    extension === "docx"
+  ) {
+    return "docx";
+  }
+  if (
+    file.mime_type ===
+      "application/vnd.openxmlformats-officedocument.presentationml.presentation" ||
+    extension === "pptx"
+  ) {
+    return "pptx";
+  }
+
+  return "unsupported";
+}
+
 function FileRow({
   f,
+  onPreview,
   onDownload,
   onDelete,
 }: {
   f: FileItem;
+  onPreview?: (f: FileItem) => Promise<void>;
   onDownload: (f: FileItem) => Promise<void>;
   onDelete?: (f: FileItem) => Promise<void>;
 }) {
@@ -59,19 +101,47 @@ function FileRow({
         <Icon className="size-5" />
       </div>
       <div className="min-w-0 flex-1">
-        <div className="truncate text-sm font-medium">{f.file_name}</div>
+        {onPreview ? (
+          <button
+            type="button"
+            className="block max-w-full truncate text-left text-sm font-medium hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+            onClick={() => onPreview(f)}
+            title={`Preview ${f.file_name}`}
+          >
+            {f.file_name}
+          </button>
+        ) : (
+          <div className="truncate text-sm font-medium">{f.file_name}</div>
+        )}
         <div className="mt-0.5 truncate text-xs text-muted-foreground">
           {formatBytes(f.file_size)} · {f.uploader_name} · {formatDateTime(f.created_at)}
         </div>
       </div>
       <div className="flex items-center gap-1">
-        <Button variant="ghost" size="sm" onClick={() => onDownload(f)}>
+        {onPreview && (
+          <Button
+            variant="ghost"
+            size="icon"
+            onClick={() => onPreview(f)}
+            aria-label={`Preview ${f.file_name}`}
+            title="Preview"
+          >
+            <Eye className="size-4" />
+          </Button>
+        )}
+        <Button
+          variant="ghost"
+          size="icon"
+          onClick={() => onDownload(f)}
+          aria-label={`Download ${f.file_name}`}
+          title="Download"
+        >
           <Download className="size-4" />
         </Button>
         {onDelete && (
           <Button
             variant="ghost"
-            size="sm"
+            size="icon"
             onClick={async () => {
               if (!confirm(`Delete ${f.file_name}?`)) return;
               try {
@@ -81,6 +151,8 @@ function FileRow({
                 toast.error(err instanceof Error ? err.message : "Failed");
               }
             }}
+            aria-label={`Delete ${f.file_name}`}
+            title="Delete"
           >
             <Trash2 className="size-4 text-destructive" />
           </Button>
@@ -90,9 +162,17 @@ function FileRow({
   );
 }
 
-export function FilesPanel({ files, onUpload, onDownload, onDelete, canUpload = true }: Props) {
+export function FilesPanel({
+  files,
+  onUpload,
+  onDownload,
+  onPreview,
+  onDelete,
+  canUpload = true,
+}: Props) {
   const [uploading, setUploading] = useState(false);
   const [showAll, setShowAll] = useState(false);
+  const [preview, setPreview] = useState<PreviewState | null>(null);
 
   const onDrop = useCallback(
     async (accepted: File[]) => {
@@ -116,7 +196,10 @@ export function FilesPanel({ files, onUpload, onDownload, onDelete, canUpload = 
     [onUpload],
   );
 
-  const { getRootProps, getInputProps, isDragActive } = useDropzone({ onDrop, disabled: !canUpload || uploading });
+  const { getRootProps, getInputProps, isDragActive } = useDropzone({
+    onDrop,
+    disabled: !canUpload || uploading,
+  });
 
   async function download(f: FileItem) {
     try {
@@ -127,109 +210,274 @@ export function FilesPanel({ files, onUpload, onDownload, onDelete, canUpload = 
     }
   }
 
+  async function openPreview(file: FileItem) {
+    if (!onPreview) return;
+
+    setPreview({ file, url: null, loading: true, error: null });
+    try {
+      const url = await onPreview(file);
+      setPreview((current) =>
+        current?.file.id === file.id ? { ...current, url, loading: false } : current,
+      );
+    } catch (err) {
+      setPreview((current) =>
+        current?.file.id === file.id
+          ? {
+              ...current,
+              loading: false,
+              error: err instanceof Error ? err.message : "Preview failed",
+            }
+          : current,
+      );
+    }
+  }
+
+  const activePreviewType = preview ? previewType(preview.file) : "unsupported";
+
   return (
-    <div className="space-y-4">
-      {canUpload && (
-        <div
-          {...getRootProps()}
-          className={cn(
-            "flex cursor-pointer flex-col items-center justify-center rounded-2xl border-2 border-dashed border-border p-8 text-center transition-colors",
-            isDragActive && "border-primary bg-accent/50",
-            uploading && "opacity-60",
-          )}
-        >
-          <input {...getInputProps()} />
-          <div className="grid size-11 place-items-center rounded-xl bg-accent">
-            {uploading ? <Loader2 className="size-5 animate-spin" /> : <Upload className="size-5" />}
-          </div>
-          <p className="mt-3 text-sm font-medium">
-            {isDragActive ? "Drop to upload" : "Drop files or click to browse"}
-          </p>
-          <p className="mt-1 text-xs text-muted-foreground">PDF, DOCX, images, ZIP · up to 50 MB</p>
-        </div>
-      )}
-
-      {files.length === 0 ? (
-        <div className="card-soft p-8 text-center text-sm text-muted-foreground">No files yet.</div>
-      ) : (
-        (() => {
-          const [latest, ...rest] = files;
-          const LatestIcon = fileIcon(latest);
-          return (
-            <div className="space-y-3">
-              <div className="card-soft overflow-hidden border-2 border-primary/20">
-                <div className="flex items-center gap-1 bg-accent/50 px-4 py-1.5 text-xs font-medium text-muted-foreground">
-                  <Pin className="size-3" />
-                  Latest file
-                </div>
-                <div className="flex items-center gap-3 px-4 py-3.5">
-                  <div className="grid size-12 shrink-0 place-items-center rounded-xl bg-accent">
-                    <LatestIcon className="size-6" />
-                  </div>
-                  <div className="min-w-0 flex-1">
-                    <div className="truncate text-sm font-semibold">{latest.file_name}</div>
-                    <div className="mt-0.5 truncate text-xs text-muted-foreground">
-                      {formatBytes(latest.file_size)} · {latest.uploader_name} ·{" "}
-                      {formatDateTime(latest.created_at)}
-                    </div>
-                  </div>
-                  <div className="flex items-center gap-1">
-                    <Button variant="ghost" size="sm" onClick={() => download(latest)}>
-                      <Download className="size-4" />
-                    </Button>
-                    {onDelete && (
-                      <Button
-                        variant="ghost"
-                        size="sm"
-                        onClick={async () => {
-                          if (!confirm(`Delete ${latest.file_name}?`)) return;
-                          try {
-                            await onDelete(latest);
-                            toast.success("Deleted");
-                          } catch (err) {
-                            toast.error(err instanceof Error ? err.message : "Failed");
-                          }
-                        }}
-                      >
-                        <Trash2 className="size-4 text-destructive" />
-                      </Button>
-                    )}
-                  </div>
-                </div>
-              </div>
-
-              {rest.length > 0 && (
-                <>
-                  <Button
-                    variant="ghost"
-                    size="sm"
-                    className="w-full justify-center text-xs text-muted-foreground"
-                    onClick={() => setShowAll((v) => !v)}
-                  >
-                    {showAll ? (
-                      <>
-                        <ChevronUp className="size-3.5" /> Hide older files
-                      </>
-                    ) : (
-                      <>
-                        <ChevronDown className="size-3.5" /> Show {rest.length} more file
-                        {rest.length === 1 ? "" : "s"}
-                      </>
-                    )}
-                  </Button>
-                  {showAll && (
-                    <div className="card-soft divide-y divide-border overflow-hidden">
-                      {rest.map((f) => (
-                        <FileRow key={f.id} f={f} onDownload={download} onDelete={onDelete} />
-                      ))}
-                    </div>
-                  )}
-                </>
+    <>
+      <div className="space-y-4">
+        {canUpload && (
+          <div
+            {...getRootProps()}
+            className={cn(
+              "flex cursor-pointer flex-col items-center justify-center rounded-2xl border-2 border-dashed border-border p-8 text-center transition-colors",
+              isDragActive && "border-primary bg-accent/50",
+              uploading && "opacity-60",
+            )}
+          >
+            <input {...getInputProps()} />
+            <div className="grid size-11 place-items-center rounded-xl bg-accent">
+              {uploading ? (
+                <Loader2 className="size-5 animate-spin" />
+              ) : (
+                <Upload className="size-5" />
               )}
             </div>
-          );
-        })()
-      )}
-    </div>
+            <p className="mt-3 text-sm font-medium">
+              {isDragActive ? "Drop to upload" : "Drop files or click to browse"}
+            </p>
+            <p className="mt-1 text-xs text-muted-foreground">
+              PDF, DOCX, images, ZIP · up to 50 MB
+            </p>
+          </div>
+        )}
+
+        {files.length === 0 ? (
+          <div className="card-soft p-8 text-center text-sm text-muted-foreground">
+            No files yet.
+          </div>
+        ) : (
+          (() => {
+            const [latest, ...rest] = files;
+            const LatestIcon = fileIcon(latest);
+            return (
+              <div className="space-y-3">
+                <div className="card-soft overflow-hidden border-2 border-primary/20">
+                  <div className="flex items-center gap-1 bg-accent/50 px-4 py-1.5 text-xs font-medium text-muted-foreground">
+                    <Pin className="size-3" />
+                    Latest file
+                  </div>
+                  <div className="flex items-center gap-3 px-4 py-3.5">
+                    <div className="grid size-12 shrink-0 place-items-center rounded-xl bg-accent">
+                      <LatestIcon className="size-6" />
+                    </div>
+                    <div className="min-w-0 flex-1">
+                      {onPreview ? (
+                        <button
+                          type="button"
+                          className="block max-w-full truncate text-left text-sm font-semibold hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                          onClick={() => openPreview(latest)}
+                          title={`Preview ${latest.file_name}`}
+                        >
+                          {latest.file_name}
+                        </button>
+                      ) : (
+                        <div className="truncate text-sm font-semibold">{latest.file_name}</div>
+                      )}
+                      <div className="mt-0.5 truncate text-xs text-muted-foreground">
+                        {formatBytes(latest.file_size)} · {latest.uploader_name} ·{" "}
+                        {formatDateTime(latest.created_at)}
+                      </div>
+                    </div>
+                    <div className="flex items-center gap-1">
+                      {onPreview && (
+                        <Button
+                          variant="ghost"
+                          size="icon"
+                          onClick={() => openPreview(latest)}
+                          aria-label={`Preview ${latest.file_name}`}
+                          title="Preview"
+                        >
+                          <Eye className="size-4" />
+                        </Button>
+                      )}
+                      <Button
+                        variant="ghost"
+                        size="icon"
+                        onClick={() => download(latest)}
+                        aria-label={`Download ${latest.file_name}`}
+                        title="Download"
+                      >
+                        <Download className="size-4" />
+                      </Button>
+                      {onDelete && (
+                        <Button
+                          variant="ghost"
+                          size="icon"
+                          onClick={async () => {
+                            if (!confirm(`Delete ${latest.file_name}?`)) return;
+                            try {
+                              await onDelete(latest);
+                              toast.success("Deleted");
+                            } catch (err) {
+                              toast.error(err instanceof Error ? err.message : "Failed");
+                            }
+                          }}
+                          aria-label={`Delete ${latest.file_name}`}
+                          title="Delete"
+                        >
+                          <Trash2 className="size-4 text-destructive" />
+                        </Button>
+                      )}
+                    </div>
+                  </div>
+                </div>
+
+                {rest.length > 0 && (
+                  <>
+                    <Button
+                      variant="ghost"
+                      size="sm"
+                      className="w-full justify-center text-xs text-muted-foreground"
+                      onClick={() => setShowAll((v) => !v)}
+                    >
+                      {showAll ? (
+                        <>
+                          <ChevronUp className="size-3.5" /> Hide older files
+                        </>
+                      ) : (
+                        <>
+                          <ChevronDown className="size-3.5" /> Show {rest.length} more file
+                          {rest.length === 1 ? "" : "s"}
+                        </>
+                      )}
+                    </Button>
+                    {showAll && (
+                      <div className="card-soft divide-y divide-border overflow-hidden">
+                        {rest.map((f) => (
+                          <FileRow
+                            key={f.id}
+                            f={f}
+                            onPreview={onPreview ? openPreview : undefined}
+                            onDownload={download}
+                            onDelete={onDelete}
+                          />
+                        ))}
+                      </div>
+                    )}
+                  </>
+                )}
+              </div>
+            );
+          })()
+        )}
+      </div>
+
+      <Dialog open={preview !== null} onOpenChange={(open) => !open && setPreview(null)}>
+        <DialogContent className="grid h-[92vh] w-[96vw] max-w-6xl grid-rows-[auto_minmax(0,1fr)] gap-0 overflow-hidden p-0 sm:rounded-2xl">
+          {preview && (
+            <>
+              <div className="flex min-w-0 flex-col gap-3 border-b px-5 py-4 pr-12 sm:flex-row sm:items-center sm:justify-between">
+                <div className="min-w-0">
+                  <DialogTitle className="truncate text-base">{preview.file.file_name}</DialogTitle>
+                  <DialogDescription className="mt-1 truncate text-xs">
+                    {formatBytes(preview.file.file_size)} · Uploaded by {preview.file.uploader_name}
+                  </DialogDescription>
+                </div>
+                {preview.url && (
+                  <div className="flex shrink-0 items-center gap-2">
+                    <Button size="sm" onClick={() => download(preview.file)}>
+                      <Download className="size-4" />
+                      Download
+                    </Button>
+                    <Button
+                      variant="outline"
+                      size="sm"
+                      onClick={() => window.open(preview.url!, "_blank", "noopener")}
+                    >
+                      <ExternalLink className="size-4" />
+                      <span className="hidden sm:inline">Open in new tab</span>
+                      <span className="sm:hidden">Open</span>
+                    </Button>
+                  </div>
+                )}
+              </div>
+
+              <div className="min-h-0 bg-muted/50 p-2 sm:p-4">
+                {preview.loading ? (
+                  <div className="grid h-full place-items-center rounded-xl bg-background">
+                    <div className="text-center">
+                      <Loader2 className="mx-auto size-7 animate-spin text-muted-foreground" />
+                      <p className="mt-3 text-sm text-muted-foreground">Loading preview…</p>
+                    </div>
+                  </div>
+                ) : preview.error ? (
+                  <div className="grid h-full place-items-center rounded-xl bg-background p-6 text-center">
+                    <div>
+                      <AlertCircle className="mx-auto size-8 text-destructive" />
+                      <p className="mt-3 font-medium">Preview could not be loaded</p>
+                      <p className="mt-1 text-sm text-muted-foreground">{preview.error}</p>
+                      <Button
+                        className="mt-4"
+                        variant="outline"
+                        onClick={() => openPreview(preview.file)}
+                      >
+                        Try again
+                      </Button>
+                    </div>
+                  </div>
+                ) : preview.url && activePreviewType === "pdf" ? (
+                  <iframe
+                    src={preview.url}
+                    title={`Preview of ${preview.file.file_name}`}
+                    className="h-full w-full rounded-xl border bg-background"
+                  />
+                ) : preview.url && activePreviewType === "image" ? (
+                  <div className="flex h-full items-center justify-center overflow-auto rounded-xl border bg-background p-4">
+                    <img
+                      src={preview.url}
+                      alt={preview.file.file_name}
+                      className="max-h-full max-w-full object-contain"
+                    />
+                  </div>
+                ) : preview.url &&
+                  (activePreviewType === "docx" || activePreviewType === "pptx") ? (
+                  <OfficeFilePreview
+                    fileName={preview.file.file_name}
+                    fileType={activePreviewType}
+                    url={preview.url}
+                  />
+                ) : (
+                  <div className="grid h-full place-items-center rounded-xl border bg-background p-6 text-center">
+                    <div className="max-w-sm">
+                      <FileIcon className="mx-auto size-12 text-muted-foreground" />
+                      <p className="mt-4 font-medium">This file type cannot be previewed here</p>
+                      <p className="mt-1 text-sm text-muted-foreground">
+                        Download the file to open it with the appropriate application.
+                      </p>
+                      <Button className="mt-4" onClick={() => download(preview.file)}>
+                        <Download className="size-4" />
+                        Download file
+                      </Button>
+                    </div>
+                  </div>
+                )}
+              </div>
+            </>
+          )}
+        </DialogContent>
+      </Dialog>
+    </>
   );
 }

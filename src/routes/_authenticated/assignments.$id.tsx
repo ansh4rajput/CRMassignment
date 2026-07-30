@@ -352,6 +352,7 @@ function AssignmentDetailPage() {
               await uploadStaffFile(id, file);
               refetchFiles();
             }}
+            onPreview={async (f) => (await doGetDownloadUrl({ data: { fileId: f.id } })).url}
             onDownload={async (f) => (await doGetDownloadUrl({ data: { fileId: f.id } })).url}
             onDelete={deleteFile}
           />
