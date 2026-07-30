@@ -1,4 +1,7 @@
-export function formatDate(d: string | Date | null | undefined, opts: Intl.DateTimeFormatOptions = { month: "short", day: "numeric", year: "numeric" }) {
+export function formatDate(
+  d: string | Date | null | undefined,
+  opts: Intl.DateTimeFormatOptions = { month: "short", day: "numeric", year: "numeric" },
+) {
   if (!d) return "—";
   const date = typeof d === "string" ? new Date(d) : d;
   return date.toLocaleDateString(undefined, opts);
@@ -7,7 +10,24 @@ export function formatDate(d: string | Date | null | undefined, opts: Intl.DateT
 export function formatDateTime(d: string | Date | null | undefined) {
   if (!d) return "—";
   const date = typeof d === "string" ? new Date(d) : d;
-  return date.toLocaleString(undefined, { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" });
+  return date.toLocaleString(undefined, {
+    month: "short",
+    day: "numeric",
+    hour: "numeric",
+    minute: "2-digit",
+  });
+}
+
+export function toDateTimeLocalValue(d: string | Date | null | undefined) {
+  if (!d) return "";
+  const date = typeof d === "string" ? new Date(d) : d;
+  if (Number.isNaN(date.getTime())) return "";
+  const localDate = new Date(date.getTime() - date.getTimezoneOffset() * 60_000);
+  return localDate.toISOString().slice(0, 16);
+}
+
+export function minimumFutureDateTimeLocal(minutesAhead = 1) {
+  return toDateTimeLocalValue(new Date(Date.now() + minutesAhead * 60_000));
 }
 
 export function formatRelative(d: string | Date) {
@@ -36,7 +56,9 @@ export function formatPrice(p: number | string | null | undefined) {
   return `$${n.toFixed(2)}`;
 }
 
-export function groupByDay<T extends { created_at: string }>(items: T[]): Array<{ label: string; items: T[] }> {
+export function groupByDay<T extends { created_at: string }>(
+  items: T[],
+): Array<{ label: string; items: T[] }> {
   const groups = new Map<string, T[]>();
   for (const item of items) {
     const d = new Date(item.created_at);
@@ -50,13 +72,25 @@ export function groupByDay<T extends { created_at: string }>(items: T[]): Array<
     let label = key;
     if (key === today) label = "Today";
     else if (key === yesterday) label = "Yesterday";
-    else label = new Date(key).toLocaleDateString(undefined, { weekday: "long", month: "short", day: "numeric" });
+    else
+      label = new Date(key).toLocaleDateString(undefined, {
+        weekday: "long",
+        month: "short",
+        day: "numeric",
+      });
     return { label, items };
   });
 }
 
-export const ASSIGNMENT_STATUSES = ["pending", "in_progress", "draft_ready", "revision", "completed", "cancelled"] as const;
-export type AssignmentStatus = typeof ASSIGNMENT_STATUSES[number];
+export const ASSIGNMENT_STATUSES = [
+  "pending",
+  "in_progress",
+  "draft_ready",
+  "revision",
+  "completed",
+  "cancelled",
+] as const;
+export type AssignmentStatus = (typeof ASSIGNMENT_STATUSES)[number];
 
 export const STATUS_LABEL: Record<string, string> = {
   pending: "Open",

@@ -3,6 +3,16 @@ import { z } from "zod";
 import type { ClientRow } from "@/lib/clients.functions";
 import type { supabase as SupabaseAdminClient } from "@/lib/supabase.server";
 
+function isFutureDeadline(value: string) {
+  const timestamp = Date.parse(value);
+  return Number.isFinite(timestamp) && timestamp > Date.now();
+}
+
+const futureDeadlineSchema = z
+  .string()
+  .datetime()
+  .refine(isFutureDeadline, "Due date must be in the future");
+
 export interface AssignmentRow {
   id: string;
   client_id: string;
@@ -92,9 +102,9 @@ export async function withPaymentTotals<T extends AssignmentRow>(
   const { data: payments } =
     assignmentIds.length > 0
       ? await supabase
-        .from("payments")
-        .select("assignment_id, amount")
-        .in("assignment_id", assignmentIds)
+          .from("payments")
+          .select("assignment_id, amount")
+          .in("assignment_id", assignmentIds)
       : { data: [] as { assignment_id: string; amount: number }[] };
 
   const paidByAssignment = new Map<string, number>();
@@ -174,7 +184,7 @@ export const createAssignment = createServerFn({ method: "POST" })
       title: z.string().trim().min(1),
       description: z.string().trim().nullable(),
       price: z.number().nullable(),
-      deadline: z.string().nullable(),
+      deadline: futureDeadlineSchema.nullable(),
       status: z.string(),
       priority: z.string(),
       assignedStaff: z.string().trim().nullable(),
@@ -184,6 +194,9 @@ export const createAssignment = createServerFn({ method: "POST" })
   .handler(async ({ data }) => {
     const { supabase, requireStaffUser } = await serverDeps();
     const staffUser = await requireStaffUser();
+    if (data.deadline && !isFutureDeadline(data.deadline)) {
+      throw new Error("Due date must be in the future");
+    }
 
     const { data: assignment, error } = await supabase
       .from("assignments")
@@ -213,6 +226,41 @@ export const createAssignment = createServerFn({ method: "POST" })
     });
 
     return { id: assignment.id };
+  });
+
+export const updateAssignmentDeadline = createServerFn({ method: "POST" })
+  .validator(
+    z.object({
+      id: z.string(),
+      deadline: futureDeadlineSchema,
+    }),
+  )
+  .handler(async ({ data }) => {
+    const { supabase, requireStaffUser } = await serverDeps();
+    const staffUser = await requireStaffUser();
+    if (!isFutureDeadline(data.deadline)) {
+      throw new Error("Due date must be in the future");
+    }
+
+    const { data: assignment, error } = await supabase
+      .from("assignments")
+      .update({ deadline: data.deadline })
+      .eq("id", data.id)
+      .select("deadline")
+      .maybeSingle();
+    if (error) throw error;
+    if (!assignment) throw new Error("Assignment not found");
+
+    await supabase.from("timeline_events").insert({
+      assignment_id: data.id,
+      event_type: "deadline_changed",
+      description: "Assignment due date was updated",
+      actor_type: "staff",
+      actor_name: staffUser.name,
+      visibility: "shared",
+    });
+
+    return { deadline: assignment.deadline };
   });
 
 export const updateAssignmentStatus = createServerFn({ method: "POST" })
@@ -291,13 +339,13 @@ export const getMessages = createServerFn({ method: "GET" })
     const { data: files } = fileIds.length
       ? await supabase.from("files").select("id, file_name, file_size, mime_type").in("id", fileIds)
       : {
-        data: [] as {
-          id: string;
-          file_name: string;
-          file_size: number;
-          mime_type: string | null;
-        }[],
-      };
+          data: [] as {
+            id: string;
+            file_name: string;
+            file_size: number;
+            mime_type: string | null;
+          }[],
+        };
     const fileMap = new Map((files ?? []).map((file) => [file.id, file]));
 
     return (messages ?? []).map((message) => ({
@@ -339,26 +387,19 @@ export const updateMessageWriterVisibility = createServerFn({
     }
 
     // Optional internal audit record.
-    const { error: timelineError } = await supabase
-      .from("timeline_events")
-      .insert({
-        assignment_id: data.assignmentId,
-        event_type: data.visibleToWriter
-          ? "message_shown_to_writer"
-          : "message_hidden_from_writer",
-        description: data.visibleToWriter
-          ? `${staffUser.name} made a chat message visible to the writer`
-          : `${staffUser.name} hid a chat message from the writer`,
-        actor_type: "staff",
-        actor_name: staffUser.name,
-        visibility: "internal",
-      });
+    const { error: timelineError } = await supabase.from("timeline_events").insert({
+      assignment_id: data.assignmentId,
+      event_type: data.visibleToWriter ? "message_shown_to_writer" : "message_hidden_from_writer",
+      description: data.visibleToWriter
+        ? `${staffUser.name} made a chat message visible to the writer`
+        : `${staffUser.name} hid a chat message from the writer`,
+      actor_type: "staff",
+      actor_name: staffUser.name,
+      visibility: "internal",
+    });
 
     if (timelineError) {
-      console.error(
-        "Could not record message visibility timeline event:",
-        timelineError,
-      );
+      console.error("Could not record message visibility timeline event:", timelineError);
     }
 
     return {

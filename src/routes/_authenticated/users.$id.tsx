@@ -1,6 +1,6 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useServerFn } from "@tanstack/react-start";
 import { getClient, getClientMessages, sendClientMessage } from "@/lib/clients.functions";
 import { listClientAssignments, createAssignment } from "@/lib/assignments.functions";
@@ -8,14 +8,34 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
-import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger, DialogFooter } from "@/components/ui/dialog";
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import {
+  Dialog,
+  DialogContent,
+  DialogHeader,
+  DialogTitle,
+  DialogTrigger,
+  DialogFooter,
+} from "@/components/ui/dialog";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { StatusBadge, PriorityBadge } from "@/components/status-badge";
 import { ChatPanel, type ChatMessage } from "@/components/chat-panel";
 import { ArrowLeft, Plus, Copy, Phone, Mail, Loader2, ArrowRight } from "lucide-react";
 import { toast } from "sonner";
-import { formatDate, formatPrice, ASSIGNMENT_STATUSES, STATUS_LABEL, PRIORITIES } from "@/lib/format";
+import {
+  formatDate,
+  formatPrice,
+  minimumFutureDateTimeLocal,
+  ASSIGNMENT_STATUSES,
+  STATUS_LABEL,
+  PRIORITIES,
+} from "@/lib/format";
 import { clientPortalUrl } from "@/lib/staff";
 
 export const Route = createFileRoute("/_authenticated/users/$id")({
@@ -46,13 +66,17 @@ function UserDetailPage() {
 
   const { data: messages = [], refetch: refetchMessages } = useQuery({
     queryKey: ["client-messages", id],
-    queryFn: (): Promise<ChatMessage[]> => getMessages({ data: { clientId: id } }) as Promise<ChatMessage[]>,
+    queryFn: (): Promise<ChatMessage[]> =>
+      getMessages({ data: { clientId: id } }) as Promise<ChatMessage[]>,
     refetchInterval: 4000,
   });
 
   return (
     <div className="space-y-6">
-      <Link to="/users" className="inline-flex items-center gap-1.5 text-sm text-muted-foreground hover:text-foreground">
+      <Link
+        to="/users"
+        className="inline-flex items-center gap-1.5 text-sm text-muted-foreground hover:text-foreground"
+      >
         <ArrowLeft className="size-4" /> All users
       </Link>
 
@@ -62,8 +86,16 @@ function UserDetailPage() {
             <div>
               <h1 className="text-2xl font-semibold tracking-tight md:text-3xl">{client.name}</h1>
               <div className="mt-2 flex flex-wrap gap-4 text-sm text-muted-foreground">
-                <span className="inline-flex items-center gap-1.5"><Phone className="size-3.5" />{client.phone}</span>
-                {client.email && <span className="inline-flex items-center gap-1.5"><Mail className="size-3.5" />{client.email}</span>}
+                <span className="inline-flex items-center gap-1.5">
+                  <Phone className="size-3.5" />
+                  {client.phone}
+                </span>
+                {client.email && (
+                  <span className="inline-flex items-center gap-1.5">
+                    <Mail className="size-3.5" />
+                    {client.email}
+                  </span>
+                )}
               </div>
             </div>
             <Button
@@ -85,8 +117,12 @@ function UserDetailPage() {
 
       <Tabs defaultValue="chat">
         <TabsList className="w-full justify-start overflow-x-auto rounded-full bg-muted p-1 md:w-auto">
-          <TabsTrigger value="chat" className="rounded-full">Chat</TabsTrigger>
-          <TabsTrigger value="assignments" className="rounded-full">Assignments</TabsTrigger>
+          <TabsTrigger value="chat" className="rounded-full">
+            Chat
+          </TabsTrigger>
+          <TabsTrigger value="assignments" className="rounded-full">
+            Assignments
+          </TabsTrigger>
         </TabsList>
 
         <TabsContent value="chat" className="mt-5">
@@ -105,7 +141,9 @@ function UserDetailPage() {
             <h2 className="text-lg font-semibold">Assignments</h2>
             <Dialog open={open} onOpenChange={setOpen}>
               <DialogTrigger asChild>
-                <Button className="rounded-full"><Plus className="mr-1.5 size-4" /> Create Assignment</Button>
+                <Button className="rounded-full">
+                  <Plus className="mr-1.5 size-4" /> Create Assignment
+                </Button>
               </DialogTrigger>
               <CreateAssignmentDialog
                 clientId={id}
@@ -120,7 +158,9 @@ function UserDetailPage() {
 
           <div className="card-soft divide-y divide-border overflow-hidden">
             {assignments.length === 0 && (
-              <div className="p-12 text-center text-sm text-muted-foreground">No assignments yet.</div>
+              <div className="p-12 text-center text-sm text-muted-foreground">
+                No assignments yet.
+              </div>
             )}
             {assignments.map((a) => (
               <Link
@@ -151,17 +191,30 @@ function UserDetailPage() {
   );
 }
 
-function CreateAssignmentDialog({ clientId, clientName, onCreated }: { clientId: string; clientName: string; onCreated: () => void }) {
+function CreateAssignmentDialog({
+  clientId,
+  clientName,
+  onCreated,
+}: {
+  clientId: string;
+  clientName: string;
+  onCreated: () => void;
+}) {
   const doCreateAssignment = useServerFn(createAssignment);
   const [title, setTitle] = useState("");
   const [description, setDescription] = useState("");
   const [price, setPrice] = useState("");
   const [deadline, setDeadline] = useState("");
+  const [minimumDeadline, setMinimumDeadline] = useState("");
   const [status, setStatus] = useState("pending");
   const [priority, setPriority] = useState("normal");
   const [staff, setStaff] = useState("");
   const [notes, setNotes] = useState("");
   const [loading, setLoading] = useState(false);
+
+  useEffect(() => {
+    setMinimumDeadline(minimumFutureDateTimeLocal());
+  }, []);
 
   async function save(e: React.FormEvent) {
     e.preventDefault();
@@ -192,53 +245,107 @@ function CreateAssignmentDialog({ clientId, clientName, onCreated }: { clientId:
 
   return (
     <DialogContent className="max-h-[90vh] overflow-y-auto rounded-2xl sm:max-w-lg">
-      <DialogHeader><DialogTitle>New assignment</DialogTitle></DialogHeader>
+      <DialogHeader>
+        <DialogTitle>New assignment</DialogTitle>
+      </DialogHeader>
       <form onSubmit={save} className="space-y-4">
         <div className="space-y-2">
           <Label htmlFor="title">Title</Label>
-          <Input id="title" required value={title} onChange={(e) => setTitle(e.target.value)} className="h-11 rounded-xl" />
+          <Input
+            id="title"
+            required
+            value={title}
+            onChange={(e) => setTitle(e.target.value)}
+            className="h-11 rounded-xl"
+          />
         </div>
         <div className="space-y-2">
           <Label htmlFor="desc">Description</Label>
-          <Textarea id="desc" rows={3} value={description} onChange={(e) => setDescription(e.target.value)} className="rounded-xl" />
+          <Textarea
+            id="desc"
+            rows={3}
+            value={description}
+            onChange={(e) => setDescription(e.target.value)}
+            className="rounded-xl"
+          />
         </div>
         <div className="grid grid-cols-2 gap-3">
           <div className="space-y-2">
             <Label htmlFor="price">Price</Label>
-            <Input id="price" type="number" step="0.01" value={price} onChange={(e) => setPrice(e.target.value)} className="h-11 rounded-xl" />
+            <Input
+              id="price"
+              type="number"
+              step="0.01"
+              value={price}
+              onChange={(e) => setPrice(e.target.value)}
+              className="h-11 rounded-xl"
+            />
           </div>
           <div className="space-y-2">
             <Label htmlFor="deadline">Deadline</Label>
-            <Input id="deadline" type="datetime-local" value={deadline} onChange={(e) => setDeadline(e.target.value)} className="h-11 rounded-xl" />
+            <Input
+              id="deadline"
+              type="datetime-local"
+              min={minimumDeadline || undefined}
+              value={deadline}
+              onFocus={() => setMinimumDeadline(minimumFutureDateTimeLocal())}
+              onChange={(e) => setDeadline(e.target.value)}
+              className="h-11 rounded-xl"
+            />
           </div>
         </div>
         <div className="grid grid-cols-2 gap-3">
           <div className="space-y-2">
             <Label>Status</Label>
             <Select value={status} onValueChange={setStatus}>
-              <SelectTrigger className="h-11 rounded-xl"><SelectValue /></SelectTrigger>
+              <SelectTrigger className="h-11 rounded-xl">
+                <SelectValue />
+              </SelectTrigger>
               <SelectContent>
-                {ASSIGNMENT_STATUSES.map((s) => (<SelectItem key={s} value={s}>{STATUS_LABEL[s]}</SelectItem>))}
+                {ASSIGNMENT_STATUSES.map((s) => (
+                  <SelectItem key={s} value={s}>
+                    {STATUS_LABEL[s]}
+                  </SelectItem>
+                ))}
               </SelectContent>
             </Select>
           </div>
           <div className="space-y-2">
             <Label>Priority</Label>
             <Select value={priority} onValueChange={setPriority}>
-              <SelectTrigger className="h-11 rounded-xl"><SelectValue /></SelectTrigger>
+              <SelectTrigger className="h-11 rounded-xl">
+                <SelectValue />
+              </SelectTrigger>
               <SelectContent>
-                {PRIORITIES.map((p) => (<SelectItem key={p} value={p} className="capitalize">{p}</SelectItem>))}
+                {PRIORITIES.map((p) => (
+                  <SelectItem key={p} value={p} className="capitalize">
+                    {p}
+                  </SelectItem>
+                ))}
               </SelectContent>
             </Select>
           </div>
         </div>
         <div className="space-y-2">
           <Label htmlFor="staff">Assigned staff</Label>
-          <Input id="staff" placeholder="Name" value={staff} onChange={(e) => setStaff(e.target.value)} className="h-11 rounded-xl" />
+          <Input
+            id="staff"
+            placeholder="Name"
+            value={staff}
+            onChange={(e) => setStaff(e.target.value)}
+            className="h-11 rounded-xl"
+          />
         </div>
         <div className="space-y-2">
           <Label htmlFor="notes">Internal notes</Label>
-          <Textarea id="notes" rows={2} value={notes} onChange={(e) => setNotes(e.target.value)} placeholder="Only staff can see this" className="rounded-xl" />
+          <Textarea
+            id="notes"
+            rows={2}
+            value={notes}
+            onChange={(e) => setNotes(e.target.value)}
+            placeholder="Only staff can see this"
+            className="rounded-xl"
+          />
         </div>
         <DialogFooter>
           <Button type="submit" disabled={loading} className="h-11 w-full rounded-full">

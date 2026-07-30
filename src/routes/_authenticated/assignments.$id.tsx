@@ -1,6 +1,6 @@
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useServerFn } from "@tanstack/react-start";
 import {
   getAssignmentDetail,
@@ -17,11 +17,13 @@ import {
   getAssignmentPayments,
   recordPayment,
   deletePayment,
+  updateAssignmentDeadline,
   type PaymentRow,
 } from "@/lib/assignments.functions";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
 import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
 import {
   Select,
   SelectContent,
@@ -35,12 +37,14 @@ import { ChatPanel, type ChatMessage } from "@/components/chat-panel";
 import { FilesPanel, type FileItem } from "@/components/files-panel";
 import { TimelinePanel } from "@/components/timeline-panel";
 import { WriterAccessPanel } from "@/components/writers/writer-access-panel";
-import { ArrowLeft, Trash2, Loader2, Lock } from "lucide-react";
+import { ArrowLeft, Trash2, Loader2, Lock, CalendarClock, Save } from "lucide-react";
 import { toast } from "sonner";
 import {
   formatDate,
   formatDateTime,
   formatPrice,
+  minimumFutureDateTimeLocal,
+  toDateTimeLocalValue,
   ASSIGNMENT_STATUSES,
   STATUS_LABEL,
 } from "@/lib/format";
@@ -301,6 +305,7 @@ function AssignmentDetailPage() {
         </TabsList>
 
         <TabsContent value="overview" className="mt-5 space-y-3">
+          <DeadlineEditor assignmentId={id} deadline={a.deadline} />
           <div className="card-soft p-5">
             <div className="mb-1 text-xs font-medium uppercase tracking-wide text-muted-foreground">
               Description
@@ -375,6 +380,95 @@ function AssignmentDetailPage() {
           <InternalNotes initial={a.internal_notes ?? ""} onSave={saveNotes} />
         </TabsContent>
       </Tabs>
+    </div>
+  );
+}
+
+function DeadlineEditor({
+  assignmentId,
+  deadline,
+}: {
+  assignmentId: string;
+  deadline: string | null;
+}) {
+  const queryClient = useQueryClient();
+  const updateDeadline = useServerFn(updateAssignmentDeadline);
+  const [value, setValue] = useState("");
+  const [minimumDeadline, setMinimumDeadline] = useState("");
+  const [saving, setSaving] = useState(false);
+
+  useEffect(() => {
+    setValue(toDateTimeLocalValue(deadline));
+  }, [deadline]);
+
+  useEffect(() => {
+    setMinimumDeadline(minimumFutureDateTimeLocal());
+  }, []);
+
+  async function saveDeadline() {
+    if (!value) {
+      toast.error("Select a due date");
+      return;
+    }
+
+    const selectedDate = new Date(value);
+    if (Number.isNaN(selectedDate.getTime()) || selectedDate.getTime() <= Date.now()) {
+      toast.error("Due date must be in the future");
+      return;
+    }
+
+    setSaving(true);
+    try {
+      const result = await updateDeadline({
+        data: {
+          id: assignmentId,
+          deadline: selectedDate.toISOString(),
+        },
+      });
+      setValue(toDateTimeLocalValue(result.deadline));
+      toast.success("Due date updated");
+      await Promise.all([
+        queryClient.invalidateQueries({ queryKey: ["assignment", assignmentId] }),
+        queryClient.invalidateQueries({ queryKey: ["assignment-timeline", assignmentId] }),
+      ]);
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : "Failed to update due date");
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  return (
+    <div className="card-soft p-5">
+      <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
+        <div className="w-full max-w-md space-y-2">
+          <Label htmlFor="assignment-deadline" className="flex items-center gap-2">
+            <CalendarClock className="size-4 text-muted-foreground" />
+            Due date and time
+          </Label>
+          <Input
+            id="assignment-deadline"
+            type="datetime-local"
+            min={minimumDeadline || undefined}
+            value={value}
+            onFocus={() => setMinimumDeadline(minimumFutureDateTimeLocal())}
+            onChange={(event) => setValue(event.target.value)}
+            className="h-11 rounded-xl"
+          />
+          <p className="text-xs text-muted-foreground">
+            Select a future date. Past dates are not allowed.
+          </p>
+        </div>
+        <Button
+          type="button"
+          onClick={saveDeadline}
+          disabled={saving || !value}
+          className="rounded-full"
+        >
+          {saving ? <Loader2 className="size-4 animate-spin" /> : <Save className="size-4" />}
+          Save due date
+        </Button>
+      </div>
     </div>
   );
 }
