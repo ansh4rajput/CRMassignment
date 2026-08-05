@@ -2,12 +2,13 @@ import { createFileRoute, Link } from "@tanstack/react-router";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useMemo, useState } from "react";
 import { useServerFn } from "@tanstack/react-start";
-import { listClients, createClient, type ClientRow } from "@/lib/clients.functions";
+import { listClients, createClient } from "@/lib/clients.functions";
+import { UserActionsMenu } from "@/components/users/user-actions-menu";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger, DialogFooter } from "@/components/ui/dialog";
-import { Plus, Search, Copy, ArrowRight, Loader2 } from "lucide-react";
+import { Plus, Search, Copy, Loader2 } from "lucide-react";
 import { toast } from "sonner";
 import { formatDate } from "@/lib/format";
 import { clientPortalUrl } from "@/lib/staff";
@@ -92,7 +93,7 @@ function UsersPage() {
                     <th className="px-5 py-3 text-left">Email</th>
                     <th className="px-5 py-3 text-left">Assignments</th>
                     <th className="px-5 py-3 text-left">Created</th>
-                    <th className="px-5 py-3"></th>
+                    <th className="px-5 py-3 text-right">Actions</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-border">
@@ -106,21 +107,7 @@ function UsersPage() {
                       <td className="px-5 py-3.5">{c.assignment_count}</td>
                       <td className="px-5 py-3.5 text-muted-foreground">{formatDate(c.created_at)}</td>
                       <td className="px-5 py-3.5 text-right">
-                        <div className="flex justify-end gap-2">
-                          <Button
-                            variant="ghost"
-                            size="sm"
-                            onClick={() => {
-                              navigator.clipboard.writeText(clientPortalUrl(c.client_token));
-                              toast.success("Portal link copied");
-                            }}
-                          >
-                            <Copy className="size-4" />
-                          </Button>
-                          <Link to="/users/$id" params={{ id: c.id }}>
-                            <Button variant="ghost" size="sm"><ArrowRight className="size-4" /></Button>
-                          </Link>
-                        </div>
+                        <UserActionsMenu user={c} />
                       </td>
                     </tr>
                   ))}
@@ -137,16 +124,7 @@ function UsersPage() {
                       {c.phone} · {c.assignment_count} assignments
                     </div>
                   </Link>
-                  <Button
-                    variant="ghost"
-                    size="sm"
-                    onClick={() => {
-                      navigator.clipboard.writeText(clientPortalUrl(c.client_token));
-                      toast.success("Portal link copied");
-                    }}
-                  >
-                    <Copy className="size-4" />
-                  </Button>
+                  <UserActionsMenu user={c} />
                 </li>
               ))}
             </ul>
