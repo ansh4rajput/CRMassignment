@@ -13,6 +13,9 @@ export type ChatAttachment = {
   mime_type: string | null;
 };
 
+export type ChatAttachmentSelection =
+  { kind: "existing"; attachment: ChatAttachment } | { kind: "local"; file: File };
+
 export type ChatMessage = {
   id: string;
   assignment_id: string;
@@ -33,6 +36,9 @@ export function ChatPanel({
   uploadAttachment,
   onSetWriterVisibility,
   onOpenAttachment,
+  attachmentSelection,
+  onAttachmentSelectionChange,
+  onRequestAttachment,
 }: {
   me: { type: "staff" | "client" | "writer"; name: string };
   send: (body: string, fileId?: string) => Promise<void>;
@@ -41,6 +47,9 @@ export function ChatPanel({
   uploadAttachment?: (file: File) => Promise<ChatAttachment>;
   onSetWriterVisibility?: (messageId: string, visibleToWriter: boolean) => Promise<void>;
   onOpenAttachment?: (attachment: ChatAttachment) => Promise<void> | void;
+  attachmentSelection?: ChatAttachmentSelection | null;
+  onAttachmentSelectionChange?: (selection: ChatAttachmentSelection | null) => void;
+  onRequestAttachment?: () => void;
 }) {
   const [messages, setMessages] = useState<ChatMessage[]>(initialMessages);
   const [text, setText] = useState("");
@@ -49,6 +58,12 @@ export function ChatPanel({
   const scrollRef = useRef<HTMLDivElement>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
   const [visibilityUpdatingId, setVisibilityUpdatingId] = useState<string | null>(null);
+  const controlledAttachment = onAttachmentSelectionChange !== undefined;
+  const activeSelection = controlledAttachment
+    ? (attachmentSelection ?? null)
+    : selectedFile
+      ? ({ kind: "local", file: selectedFile } satisfies ChatAttachmentSelection)
+      : null;
 
   useEffect(() => {
     setMessages(initialMessages);
@@ -60,14 +75,15 @@ export function ChatPanel({
 
   async function onSend() {
     const body = text.trim();
-    if (!body && !selectedFile) return;
+    if (!body && !activeSelection) return;
 
     setSending(true);
     try {
-      let attachment: ChatAttachment | null = null;
-      if (selectedFile) {
+      let attachment: ChatAttachment | null =
+        activeSelection?.kind === "existing" ? activeSelection.attachment : null;
+      if (activeSelection?.kind === "local") {
         if (!uploadAttachment) throw new Error("Document upload is unavailable");
-        attachment = await uploadAttachment(selectedFile);
+        attachment = await uploadAttachment(activeSelection.file);
       }
 
       await send(
@@ -76,6 +92,7 @@ export function ChatPanel({
       );
       setText("");
       setSelectedFile(null);
+      onAttachmentSelectionChange?.(null);
       refetch?.();
     } catch (error) {
       toast.error(error instanceof Error ? error.message : "Failed to send");
@@ -232,24 +249,40 @@ export function ChatPanel({
       </div>
 
       <div className="border-t border-border bg-background p-3">
-        <input
-          ref={fileInputRef}
-          type="file"
-          className="hidden"
-          onChange={(event) => {
-            const file = event.target.files?.[0] ?? null;
-            event.target.value = "";
-            setSelectedFile(file);
-          }}
-        />
+        {!controlledAttachment && (
+          <input
+            ref={fileInputRef}
+            type="file"
+            className="hidden"
+            onChange={(event) => {
+              const file = event.target.files?.[0] ?? null;
+              event.target.value = "";
+              setSelectedFile(file);
+            }}
+          />
+        )}
 
-        {selectedFile && (
+        {activeSelection && (
           <div className="mb-2 flex items-center gap-2 rounded-xl border border-border bg-muted/40 px-3 py-2 text-xs">
             <FileText className="size-4 shrink-0" />
-            <span className="min-w-0 flex-1 truncate">{selectedFile.name}</span>
+            <div className="min-w-0 flex-1">
+              <div className="truncate font-medium">
+                {activeSelection.kind === "existing"
+                  ? activeSelection.attachment.file_name
+                  : activeSelection.file.name}
+              </div>
+              <div className="text-[10px] text-muted-foreground">
+                {activeSelection.kind === "existing"
+                  ? "Existing assignment file"
+                  : "From your computer"}
+              </div>
+            </div>
             <button
               type="button"
-              onClick={() => setSelectedFile(null)}
+              onClick={() => {
+                setSelectedFile(null);
+                onAttachmentSelectionChange?.(null);
+              }}
               className="text-muted-foreground hover:text-foreground"
             >
               <X className="size-4" />
@@ -258,14 +291,16 @@ export function ChatPanel({
         )}
 
         <div className="flex items-end gap-2">
-          {uploadAttachment && (
+          {(uploadAttachment || onRequestAttachment) && (
             <Button
               type="button"
               variant="ghost"
               size="icon"
               className="size-11 shrink-0 rounded-full"
               disabled={sending}
-              onClick={() => fileInputRef.current?.click()}
+              onClick={() =>
+                onRequestAttachment ? onRequestAttachment() : fileInputRef.current?.click()
+              }
             >
               <Paperclip className="size-4" />
               <span className="sr-only">Attach document</span>
@@ -286,7 +321,7 @@ export function ChatPanel({
           />
           <Button
             onClick={onSend}
-            disabled={sending || (!text.trim() && !selectedFile)}
+            disabled={sending || (!text.trim() && !activeSelection)}
             size="icon"
             className="size-11 shrink-0 rounded-full"
           >
