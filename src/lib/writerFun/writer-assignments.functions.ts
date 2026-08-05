@@ -117,7 +117,7 @@ export const assignWriterToAssignment = createServerFn({ method: "POST" })
       assignmentId: z.string().uuid(),
       writerId: z.string().uuid(),
       priority: prioritySchema,
-      wordCount: z.number().int().positive().max(10_000_000),
+      wordCount: z.number().int().positive().max(10_000_000).nullable(),
       assessmentType: assessmentTypeSchema,
       fileIds: z.array(z.string().uuid()).default([]),
     }),
@@ -154,7 +154,7 @@ export const assignWriterToAssignment = createServerFn({ method: "POST" })
         priority: data.priority,
         word_count: data.wordCount,
         assessment_type: data.assessmentType,
-        word_count_updated_at: new Date().toISOString(),
+        word_count_updated_at: data.wordCount ? new Date().toISOString() : null,
       })
       .eq("id", data.assignmentId);
     if (assignmentError) throw assignmentError;
@@ -224,9 +224,9 @@ export const assignWriterToAssignment = createServerFn({ method: "POST" })
         isInitialAssignment || isReassignment ? "writer_assigned" : "writer_access_updated",
       description:
         isInitialAssignment || isReassignment
-          ? `${writer.name} was assigned ${data.wordCount.toLocaleString()} words (${data.assessmentType})`
+          ? `${writer.name} was assigned${data.wordCount ? ` ${data.wordCount.toLocaleString()} estimated words` : ""} (${data.assessmentType})`
           : requirementsChanged
-            ? `Writer requirements updated from ${previousWords?.toLocaleString() ?? "no"} words to ${data.wordCount.toLocaleString()} words (${data.assessmentType})`
+            ? `Writer requirements updated from ${previousWords?.toLocaleString() ?? "no estimate"} to ${data.wordCount?.toLocaleString() ?? "no estimate"}${data.wordCount ? " words" : ""} (${data.assessmentType})`
             : "Writer access was updated",
       actor_type: "staff",
       actor_name: staffUser.name,
