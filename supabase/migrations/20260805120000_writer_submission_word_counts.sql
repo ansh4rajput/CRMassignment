@@ -1,5 +1,6 @@
 alter table public.files
   add column if not exists submission_type text,
+  -- add column if not exists submission_type text,
   add column if not exists reported_word_count integer,
   add column if not exists verified_word_count integer,
   add column if not exists counts_toward_completed_total boolean not null default false,
