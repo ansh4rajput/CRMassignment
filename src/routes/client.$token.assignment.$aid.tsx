@@ -138,6 +138,10 @@ function ClientAssignmentPage() {
                 });
               }}
               uploadAttachment={uploadClientFile}
+              onOpenAttachment={async (attachment) => {
+                const result = await getUrl({ data: { token, fileId: attachment.id } });
+                window.open(result.url, "_blank", "noopener,noreferrer");
+              }}
             />
 
             <div className="grid grid-cols-2 gap-3">
