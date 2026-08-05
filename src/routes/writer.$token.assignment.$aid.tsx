@@ -97,7 +97,11 @@ function WriterAssignmentPage() {
     }
   }
 
-  async function uploadSubmission(file: File) {
+  async function uploadSubmission(
+    file: File,
+    submissionType: "draft" | "revision" | "final",
+    reportedWordCount: number,
+  ) {
     setUploading(true);
 
     try {
@@ -106,6 +110,8 @@ function WriterAssignmentPage() {
         assignmentId: aid,
         writerToken: token,
         file,
+        submissionType,
+        reportedWordCount,
       });
 
       toast.success("Assignment submitted successfully");
