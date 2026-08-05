@@ -74,6 +74,11 @@ export interface FileRow {
   mime_type: string | null;
   visibility: string;
   created_at: string;
+  submission_type: "draft" | "revision" | "final" | null;
+  reported_word_count: number | null;
+  verified_word_count: number | null;
+  counts_toward_completed_total: boolean;
+  word_count_verified_at: string | null;
 }
 
 export interface PaymentRow {
@@ -188,6 +193,9 @@ export const createAssignment = createServerFn({ method: "POST" })
       status: z.string(),
       priority: z.string(),
       assignedStaff: z.string().trim().nullable(),
+      writerId: z.string().uuid().nullable(),
+      wordCount: z.number().int().positive().max(10_000_000).nullable(),
+      assessmentType: z.enum(["dissertation", "ppt", "poster", "other"]),
       internalNotes: z.string().trim().nullable(),
     }),
   )
@@ -196,6 +204,18 @@ export const createAssignment = createServerFn({ method: "POST" })
     const staffUser = await requireStaffUser();
     if (data.deadline && !isFutureDeadline(data.deadline)) {
       throw new Error("Due date must be in the future");
+    }
+
+    const { data: writer, error: writerError } = data.writerId
+      ? await supabase
+          .from("writers")
+          .select("id, name, status")
+          .eq("id", data.writerId)
+          .maybeSingle()
+      : { data: null, error: null };
+    if (writerError) throw writerError;
+    if (data.writerId && (!writer || writer.status !== "active")) {
+      throw new Error("Select an active writer");
     }
 
     const { data: assignment, error } = await supabase
@@ -208,7 +228,11 @@ export const createAssignment = createServerFn({ method: "POST" })
         deadline: data.deadline,
         status: data.status,
         priority: data.priority,
-        assigned_staff: data.assignedStaff,
+        assigned_staff: writer?.name ?? data.assignedStaff,
+        assigned_writer_id: writer?.id ?? null,
+        word_count: data.wordCount,
+        assessment_type: data.assessmentType,
+        word_count_updated_at: data.wordCount ? new Date().toISOString() : null,
         internal_notes: data.internalNotes,
         progress: STATUS_PROGRESS[data.status] ?? 0,
       })
@@ -216,10 +240,23 @@ export const createAssignment = createServerFn({ method: "POST" })
       .single();
     if (error) throw error;
 
+    if (writer) {
+      const { error: historyError } = await supabase.from("writer_assignment_history").insert({
+        assignment_id: assignment.id,
+        writer_id: writer.id,
+        word_count: data.wordCount,
+        assessment_type: data.assessmentType,
+        assigned_by_staff_id: staffUser.id,
+      });
+      if (historyError) throw historyError;
+    }
+
     await supabase.from("timeline_events").insert({
       assignment_id: assignment.id,
       event_type: "created",
-      description: `Assignment created for ${data.clientName}`,
+      description: writer
+        ? `Assignment created for ${data.clientName} and assigned to ${writer.name}${data.wordCount ? ` (${data.wordCount.toLocaleString()} estimated words)` : ""}`
+        : `Assignment created for ${data.clientName}`,
       actor_type: "staff",
       actor_name: data.assignedStaff || staffUser.name,
       visibility: "shared",
@@ -409,24 +446,69 @@ export const updateMessageWriterVisibility = createServerFn({
   });
 
 export const sendStaffMessage = createServerFn({ method: "POST" })
-  .validator(z.object({ assignmentId: z.string(), body: z.string().trim().min(1).max(4000) }))
+  .validator(
+    z
+      .object({
+        assignmentId: z.string().uuid(),
+        body: z.string().trim().max(4000).default(""),
+        fileId: z.string().uuid().nullable().optional(),
+      })
+      .refine((value) => value.body.length > 0 || Boolean(value.fileId), {
+        message: "Write a message or attach a document",
+      }),
+  )
   .handler(async ({ data }) => {
     const { supabase, requireStaffUser } = await serverDeps();
     const staffUser = await requireStaffUser();
+
+    let previousVisibility: string | null = null;
+    let sharedFileName: string | null = null;
+    if (data.fileId) {
+      const { data: file, error: fileError } = await supabase
+        .from("files")
+        .select("id, file_name, visibility")
+        .eq("id", data.fileId)
+        .eq("assignment_id", data.assignmentId)
+        .maybeSingle();
+      if (fileError) throw fileError;
+      if (!file) throw new Error("The selected file does not belong to this assignment");
+
+      previousVisibility = file.visibility;
+      sharedFileName = file.file_name;
+      if (file.visibility !== "shared") {
+        const { error: visibilityError } = await supabase
+          .from("files")
+          .update({ visibility: "shared" })
+          .eq("id", file.id);
+        if (visibilityError) throw visibilityError;
+      }
+    }
+
     const { error } = await supabase.from("messages").insert({
       assignment_id: data.assignmentId,
       sender_type: "staff",
       sender_name: staffUser.name,
-      body: data.body,
+      body: data.body || null,
+      file_id: data.fileId ?? null,
     });
-    if (error) throw error;
+    if (error) {
+      if (data.fileId && previousVisibility && previousVisibility !== "shared") {
+        await supabase
+          .from("files")
+          .update({ visibility: previousVisibility })
+          .eq("id", data.fileId);
+      }
+      throw error;
+    }
     await supabase.from("timeline_events").insert({
       assignment_id: data.assignmentId,
-      event_type: "message",
-      description: `${staffUser.name} sent a message`,
+      event_type: data.fileId ? "file_shared" : "message",
+      description: data.fileId
+        ? `${staffUser.name} shared ${sharedFileName ?? "a file"} with the client`
+        : `${staffUser.name} sent a message`,
       actor_type: "staff",
       actor_name: staffUser.name,
-      visibility: "internal",
+      visibility: "shared",
     });
     return { ok: true };
   });
