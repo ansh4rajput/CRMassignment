@@ -1,7 +1,20 @@
 import { useState } from "react";
-import { Download, ExternalLink, Loader2, MoreVertical, Truck, UserPlus } from "lucide-react";
+import {
+  Download,
+  ExternalLink,
+  Loader2,
+  MoreVertical,
+  Trash2,
+  TriangleAlert,
+  Truck,
+  UserPlus,
+} from "lucide-react";
 import { useNavigate } from "@tanstack/react-router";
+import { useQueryClient } from "@tanstack/react-query";
+import { useServerFn } from "@tanstack/react-start";
+import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
+import { deleteAssignment } from "@/lib/assignments.functions";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -16,7 +29,16 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
-import { toast } from "sonner";
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "@/components/ui/alert-dialog";
 import type { AssignmentDashboardRow } from "../assignment-dashboard.types";
 
 type WriterOption = { id: string; name: string; writerCode: string };
@@ -37,43 +59,107 @@ export function AssignmentActionsMenu({
   showMoveToDelivery?: boolean;
 }) {
   const navigate = useNavigate();
+  const queryClient = useQueryClient();
+  const removeAssignment = useServerFn(deleteAssignment);
+  const [isDeleteOpen, setIsDeleteOpen] = useState(false);
+  const [isDeleting, setIsDeleting] = useState(false);
+
+  async function handleDelete() {
+    setIsDeleting(true);
+    try {
+      await removeAssignment({ data: { id: row.id } });
+      await Promise.all([
+        queryClient.invalidateQueries({ queryKey: ["assignments"] }),
+        queryClient.invalidateQueries({ queryKey: ["clients-list"] }),
+      ]);
+      setIsDeleteOpen(false);
+      toast.success("Assignment deleted");
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : "Failed to delete assignment");
+    } finally {
+      setIsDeleting(false);
+    }
+  }
+
   return (
-    <div
-      className="flex items-center justify-end gap-1.5"
-      onClick={(event) => event.stopPropagation()}
-    >
-      {onQuickAssign && (
-        <AssignPopover row={row} writers={writers ?? []} onQuickAssign={onQuickAssign} />
-      )}
-      {showMoveToDelivery && onMoveToDelivery && (
-        <MoveToDeliveryButton row={row} onMoveToDelivery={onMoveToDelivery} />
-      )}
-      <DropdownMenu>
-        <DropdownMenuTrigger asChild>
-          <Button
-            variant="ghost"
-            size="icon"
-            className="size-8"
-            aria-label={`Actions for ${row.title}`}
-          >
-            <MoreVertical className="size-4" />
-          </Button>
-        </DropdownMenuTrigger>
-        <DropdownMenuContent align="end">
-          <DropdownMenuItem
-            onSelect={() => void navigate({ to: "/assignments/$id", params: { id: row.id } })}
-          >
-            <ExternalLink /> Open assignment
-          </DropdownMenuItem>
-          <DropdownMenuItem
-            disabled={!row.latestFile}
-            onSelect={() => row.latestFile && void onDownload(row.latestFile.id)}
-          >
-            <Download /> Download latest file
-          </DropdownMenuItem>
-        </DropdownMenuContent>
-      </DropdownMenu>
-    </div>
+    <>
+      <div
+        className="flex items-center justify-end gap-1.5"
+        onClick={(event) => event.stopPropagation()}
+      >
+        {onQuickAssign && (
+          <AssignPopover row={row} writers={writers ?? []} onQuickAssign={onQuickAssign} />
+        )}
+        {showMoveToDelivery && onMoveToDelivery && (
+          <MoveToDeliveryButton row={row} onMoveToDelivery={onMoveToDelivery} />
+        )}
+        <DropdownMenu>
+          <DropdownMenuTrigger asChild>
+            <Button
+              variant="ghost"
+              size="icon"
+              className="size-8"
+              aria-label={`Actions for ${row.title}`}
+              onClick={(event) => event.stopPropagation()}
+            >
+              <MoreVertical className="size-4" />
+            </Button>
+          </DropdownMenuTrigger>
+          <DropdownMenuContent align="end" onClick={(event) => event.stopPropagation()}>
+            <DropdownMenuItem
+              onSelect={() => void navigate({ to: "/assignments/$id", params: { id: row.id } })}
+            >
+              <ExternalLink /> Open assignment
+            </DropdownMenuItem>
+            <DropdownMenuItem
+              disabled={!row.latestFile}
+              onSelect={() => row.latestFile && void onDownload(row.latestFile.id)}
+            >
+              <Download /> Download latest file
+            </DropdownMenuItem>
+            <DropdownMenuItem
+              className="text-destructive focus:text-destructive"
+              onSelect={() => setIsDeleteOpen(true)}
+            >
+              <Trash2 /> Delete assignment
+            </DropdownMenuItem>
+          </DropdownMenuContent>
+        </DropdownMenu>
+      </div>
+
+      <AlertDialog open={isDeleteOpen} onOpenChange={(open) => !isDeleting && setIsDeleteOpen(open)}>
+        <AlertDialogContent
+          className="max-w-sm text-center sm:text-center"
+          onClick={(event) => event.stopPropagation()}
+        >
+          <div className="mx-auto grid size-11 place-items-center rounded-full bg-destructive/10 text-destructive">
+            <TriangleAlert className="size-6" />
+          </div>
+          <AlertDialogHeader className="text-center sm:text-center">
+            <AlertDialogTitle>Delete this assignment?</AlertDialogTitle>
+            <AlertDialogDescription>
+              This cannot be undone. &quot;{row.title}&quot;, its chats, payments, timeline, and
+              files will be permanently deleted.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter className="sm:justify-center">
+            <AlertDialogCancel disabled={isDeleting}>Cancel</AlertDialogCancel>
+            <AlertDialogAction
+              className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
+              disabled={isDeleting}
+              onClick={(event) => {
+                event.preventDefault();
+                event.stopPropagation();
+                void handleDelete();
+              }}
+            >
+              {isDeleting && <Loader2 className="mr-2 size-4 animate-spin" />}
+              Yes, delete assignment
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
+    </>
   );
 }
 
