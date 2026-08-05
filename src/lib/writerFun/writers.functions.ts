@@ -223,9 +223,23 @@ export const updateWriter = createServerFn({ method: "POST" })
         const { supabase, requireStaffUser } = await serverDeps();
         await requireStaffUser();
 
+        const email = data.email.trim().toLowerCase();
+        const { data: existing, error: existingError } = await supabase
+            .from("writers")
+            .select("id")
+            .eq("email", email)
+            .neq("id", data.id)
+            .maybeSingle();
+
+        if (existingError) {
+            throw new Error(`Unable to check writer email: ${existingError.message}`);
+        }
+
+        if (existing) throw new Error("A writer with this email already exists");
+
         const { error } = await supabase
             .from("writers")
-            .update({ name: data.name, email: data.email.toLowerCase(), status: data.status })
+            .update({ name: data.name.trim(), email, status: data.status })
             .eq("id", data.id);
         if (error) {
             console.error("Writer creation failed", {
@@ -269,6 +283,35 @@ export const setWriterStatus = createServerFn({ method: "POST" })
         if (data.status === "disabled") {
             await supabase.from("writer_portal_sessions").delete().eq("writer_id", data.id);
         }
+
+        return { ok: true };
+    });
+
+export const deleteWriter = createServerFn({ method: "POST" })
+    .validator(z.object({ id: z.string().uuid() }))
+    .handler(async ({ data }) => {
+        const { supabase, requireStaffUser } = await serverDeps();
+        await requireStaffUser();
+
+        const { data: deletedWriter, error } = await supabase
+            .from("writers")
+            .delete()
+            .eq("id", data.id)
+            .select("id")
+            .maybeSingle();
+
+        if (error) {
+            console.error("Writer deletion failed", {
+                code: error.code,
+                message: error.message,
+                details: error.details,
+                hint: error.hint,
+            });
+
+            throw new Error(`Failed to delete writer: ${error.message}`);
+        }
+
+        if (!deletedWriter) throw new Error("Writer not found");
 
         return { ok: true };
     });
