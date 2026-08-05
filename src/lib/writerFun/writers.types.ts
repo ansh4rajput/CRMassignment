@@ -89,7 +89,7 @@ export interface WriterPortalAssignment {
   messages: WriterChatMessage[];
   // Files selected by the admin.
   files: FileRow[];
-   // Files uploaded by the writer.
+  // Files uploaded by the writer.
   submissions: FileRow[];
 }
 
@@ -121,6 +121,21 @@ export interface WordCountAssignmentItem {
   status: string;
   assignedAt: string;
   isCurrent: boolean;
+  reportedWords?: number;
+  verifiedWords?: number;
+}
+
+export interface WriterSubmissionWordCountItem {
+  fileId: string;
+  assignmentId: string;
+  assignmentTitle: string;
+  fileName: string;
+  submissionType: "draft" | "revision" | "final";
+  reportedWords: number;
+  verifiedWords: number | null;
+  countsTowardCompletedTotal: boolean;
+  uploadedAt: string;
+  verifiedAt: string | null;
 }
 
 export interface WordCountTypeBreakdown {
@@ -139,6 +154,7 @@ export interface WriterWordCountSummary {
   assessmentCount: number;
   completedCount: number;
   breakdown: WordCountTypeBreakdown;
+  completedWordsByType: WordCountTypeBreakdown;
   assignments: WordCountAssignmentItem[];
 }
 
@@ -159,13 +175,11 @@ export interface WriterWordCountReport {
   assessmentCount: number;
   breakdown: WordCountTypeBreakdown;
   assignments: WordCountAssignmentItem[];
+  submissions: WriterSubmissionWordCountItem[];
 }
 
 export interface WriterDashboardData {
-  writer: Pick<
-    WriterRow,
-    "id" | "writer_code" | "name" | "email" | "status"
-  >;
+  writer: Pick<WriterRow, "id" | "writer_code" | "name" | "email" | "status">;
   locked: boolean;
   stats: WriterDashboardStats;
   recentAssignments: WriterDashboardAssignment[];
