@@ -66,6 +66,64 @@ export const createClient = createServerFn({ method: "POST" })
     return client as ClientRow;
   });
 
+export const updateClient = createServerFn({ method: "POST" })
+  .validator(
+    z.object({
+      id: z.string().uuid(),
+      name: z.string().trim().min(1).max(120),
+      phone: z.string().trim().min(1).max(50),
+      email: z.string().trim().email().max(200).nullable(),
+    }),
+  )
+  .handler(async ({ data }) => {
+    const { supabase, requireStaffUser } = await serverDeps();
+    await requireStaffUser();
+
+    const { data: client, error } = await supabase
+      .from("clients")
+      .update({
+        name: data.name,
+        phone: data.phone,
+        email: data.email,
+      })
+      .eq("id", data.id)
+      .select("id")
+      .maybeSingle();
+
+    if (error) throw new Error(`Failed to update user: ${error.message}`);
+    if (!client) throw new Error("User not found");
+    return { ok: true };
+  });
+
+export const deleteClient = createServerFn({ method: "POST" })
+  .validator(z.object({ id: z.string().uuid() }))
+  .handler(async ({ data }) => {
+    const { supabase, requireStaffUser } = await serverDeps();
+    await requireStaffUser();
+
+    const { count, error: assignmentError } = await supabase
+      .from("assignments")
+      .select("id", { count: "exact", head: true })
+      .eq("client_id", data.id);
+    if (assignmentError) throw new Error(`Unable to check assignments: ${assignmentError.message}`);
+    if ((count ?? 0) > 0) {
+      throw new Error(
+        `This user has ${count} assignment${count === 1 ? "" : "s"}. Delete those assignments first.`,
+      );
+    }
+
+    const { data: client, error } = await supabase
+      .from("clients")
+      .delete()
+      .eq("id", data.id)
+      .select("id")
+      .maybeSingle();
+
+    if (error) throw new Error(`Failed to delete user: ${error.message}`);
+    if (!client) throw new Error("User not found");
+    return { ok: true };
+  });
+
 // General (assignment-less) chat thread between staff and a client.
 export const getClientMessages = createServerFn({ method: "GET" })
   .validator(z.object({ clientId: z.string() }))
