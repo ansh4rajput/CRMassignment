@@ -199,6 +199,54 @@ function WriterWordCountPage() {
                 </div>
               )}
             </section>
+
+            <section className="card-soft overflow-hidden">
+              <header className="border-b border-border px-5 py-4">
+                <h2 className="font-semibold">File-by-file word counts</h2>
+                <p className="mt-1 text-xs text-muted-foreground">
+                  Drafts and revisions remain visible, but only the file marked official by an
+                  administrator contributes to completed words.
+                </p>
+              </header>
+              {report.data.submissions.length === 0 ? (
+                <div className="p-10 text-center text-sm text-muted-foreground">
+                  No submissions were uploaded or verified in {monthLabel(month)}.
+                </div>
+              ) : (
+                <div className="divide-y divide-border">
+                  {report.data.submissions.map((file) => (
+                    <Link
+                      key={file.fileId}
+                      to="/writer/$token/assignment/$aid"
+                      params={{ token, aid: file.assignmentId }}
+                      className="flex flex-col gap-3 px-5 py-4 hover:bg-muted/30 sm:flex-row sm:items-center sm:justify-between"
+                    >
+                      <div className="min-w-0">
+                        <div className="truncate font-medium">{file.fileName}</div>
+                        <div className="mt-1 text-xs text-muted-foreground">
+                          {file.assignmentTitle} ·{" "}
+                          <span className="capitalize">{file.submissionType}</span>
+                          {" · "}uploaded {new Date(file.uploadedAt).toLocaleDateString()}
+                        </div>
+                      </div>
+                      <div className="flex flex-wrap items-center gap-2 text-sm">
+                        <span>Reported {file.reportedWords.toLocaleString()}</span>
+                        {file.verifiedWords == null ? (
+                          <span className="rounded-full bg-amber-100 px-2.5 py-1 text-xs text-amber-800">
+                            Awaiting verification
+                          </span>
+                        ) : (
+                          <span className="rounded-full bg-emerald-100 px-2.5 py-1 text-xs text-emerald-800">
+                            Verified {file.verifiedWords.toLocaleString()}
+                            {file.countsTowardCompletedTotal ? " · official" : ""}
+                          </span>
+                        )}
+                      </div>
+                    </Link>
+                  ))}
+                </div>
+              )}
+            </section>
           </>
         )}
       </div>
