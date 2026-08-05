@@ -23,6 +23,8 @@ export async function uploadWriterFileDirect(input: {
   assignmentId: string;
   writerToken: string;
   file: File;
+  submissionType?: "draft" | "revision" | "final";
+  reportedWordCount?: number;
 }): Promise<UploadResult> {
   if (input.file.size === 0) throw new Error("The selected file is empty");
   if (input.file.size > MAX_FILE_SIZE) {
@@ -35,6 +37,8 @@ export async function uploadWriterFileDirect(input: {
     fileName: input.file.name,
     fileSize: input.file.size,
     mimeType: input.file.type || null,
+    submissionType: input.submissionType,
+    reportedWordCount: input.reportedWordCount,
   };
   const prepareResponse = await fetch(input.endpoint, {
     method: "POST",
