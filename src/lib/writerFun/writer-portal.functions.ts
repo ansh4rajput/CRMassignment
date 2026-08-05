@@ -62,9 +62,7 @@ async function requireWriterPortalAccess(token: string) {
   if (writer.portal_password_hash) {
     const { writerAuth } = await serverDeps();
 
-    const unlocked = await writerAuth.hasValidWriterPortalSession(
-      writer.id,
-    );
+    const unlocked = await writerAuth.hasValidWriterPortalSession(writer.id);
 
     if (!unlocked) {
       throw new Error("Writer portal is locked");
@@ -92,13 +90,13 @@ export const getWriterPortalHome = createServerFn({
 
     const assignmentResult = locked
       ? {
-        data: [],
-        error: null,
-      }
+          data: [],
+          error: null,
+        }
       : await supabase
-        .from("assignments")
-        .select(
-          `
+          .from("assignments")
+          .select(
+            `
               id,
               title,
               status,
@@ -109,11 +107,11 @@ export const getWriterPortalHome = createServerFn({
               created_at,
               client_id
             `,
-        )
-        .eq("assigned_writer_id", writer.id)
-        .order("created_at", {
-          ascending: false,
-        });
+          )
+          .eq("assigned_writer_id", writer.id)
+          .order("created_at", {
+            ascending: false,
+          });
 
     if (assignmentResult.error) {
       throw assignmentResult.error;
@@ -121,34 +119,22 @@ export const getWriterPortalHome = createServerFn({
 
     const assignments = assignmentResult.data ?? [];
 
-    const clientIds = [
-      ...new Set(
-        assignments.map((assignment) => assignment.client_id),
-      ),
-    ];
+    const clientIds = [...new Set(assignments.map((assignment) => assignment.client_id))];
 
     const { data: clients, error: clientError } =
       clientIds.length > 0
-        ? await supabase
-          .from("clients")
-          .select("id, name")
-          .in("id", clientIds)
+        ? await supabase.from("clients").select("id, name").in("id", clientIds)
         : {
-          data: [] as {
-            id: string;
-            name: string;
-          }[],
-          error: null,
-        };
+            data: [] as {
+              id: string;
+              name: string;
+            }[],
+            error: null,
+          };
 
     if (clientError) throw clientError;
 
-    const clientNames = new Map(
-      (clients ?? []).map((client) => [
-        client.id,
-        client.name,
-      ]),
-    );
+    const clientNames = new Map((clients ?? []).map((client) => [client.id, client.name]));
 
     return {
       writer: {
@@ -170,8 +156,7 @@ export const getWriterPortalHome = createServerFn({
         assessment_type: assignment.assessment_type as AssessmentType,
         deadline: assignment.deadline,
         created_at: assignment.created_at,
-        client_name:
-          clientNames.get(assignment.client_id) ?? null,
+        client_name: clientNames.get(assignment.client_id) ?? null,
       })),
     };
   });
@@ -190,17 +175,49 @@ export const getWriterWordCountReport = createServerFn({ method: "GET" })
     const start = new Date(Date.UTC(year, monthNumber - 1, 1)).toISOString();
     const end = new Date(Date.UTC(year, monthNumber, 1)).toISOString();
 
-    const { data: history, error: historyError } = await supabase
-      .from("writer_assignment_history")
-      .select("assignment_id, word_count, assessment_type, assigned_at")
-      .eq("writer_id", writer.id)
-      .is("ended_at", null)
-      .gte("assigned_at", start)
-      .lt("assigned_at", end)
-      .order("assigned_at", { ascending: false });
+    const [historyResult, uploadedResult, completedResult] = await Promise.all([
+      supabase
+        .from("writer_assignment_history")
+        .select("assignment_id, word_count, assessment_type, assigned_at")
+        .eq("writer_id", writer.id)
+        .is("ended_at", null)
+        .gte("assigned_at", start)
+        .lt("assigned_at", end)
+        .order("assigned_at", { ascending: false }),
+      supabase
+        .from("files")
+        .select(
+          "id, assignment_id, file_name, submission_type, reported_word_count, verified_word_count, counts_toward_completed_total, created_at, word_count_verified_at",
+        )
+        .eq("uploaded_by_writer_id", writer.id)
+        .eq("uploader_type", "writer")
+        .not("reported_word_count", "is", null)
+        .gte("created_at", start)
+        .lt("created_at", end)
+        .order("created_at", { ascending: false }),
+      supabase
+        .from("files")
+        .select(
+          "id, assignment_id, file_name, submission_type, reported_word_count, verified_word_count, counts_toward_completed_total, created_at, word_count_verified_at",
+        )
+        .eq("uploaded_by_writer_id", writer.id)
+        .eq("counts_toward_completed_total", true)
+        .gte("word_count_verified_at", start)
+        .lt("word_count_verified_at", end),
+    ]);
+    const { data: history, error: historyError } = historyResult;
     if (historyError) throw historyError;
+    if (uploadedResult.error) throw uploadedResult.error;
+    if (completedResult.error) throw completedResult.error;
 
-    const assignmentIds = (history ?? []).map((row) => row.assignment_id);
+    const allSubmissionRows = [...(uploadedResult.data ?? []), ...(completedResult.data ?? [])];
+    const submissionRows = [...new Map(allSubmissionRows.map((file) => [file.id, file])).values()];
+    const assignmentIds = [
+      ...new Set([
+        ...(history ?? []).map((row) => row.assignment_id),
+        ...submissionRows.map((file) => file.assignment_id),
+      ]),
+    ];
     const { data: assignments, error: assignmentsError } = assignmentIds.length
       ? await supabase
           .from("assignments")
@@ -216,7 +233,9 @@ export const getWriterWordCountReport = createServerFn({ method: "GET" })
       : { data: [], error: null };
     if (clientsError) throw clientsError;
 
-    const assignmentMap = new Map((assignments ?? []).map((assignment) => [assignment.id, assignment]));
+    const assignmentMap = new Map(
+      (assignments ?? []).map((assignment) => [assignment.id, assignment]),
+    );
     const clientMap = new Map((clients ?? []).map((client) => [client.id, client.name]));
     const breakdown: WordCountTypeBreakdown = {
       dissertation: 0,
@@ -230,22 +249,37 @@ export const getWriterWordCountReport = createServerFn({ method: "GET" })
       const wordCount = row.word_count == null ? 0 : Number(row.word_count);
       const assessmentType = row.assessment_type as AssessmentType;
       if (assignment.status !== "cancelled") breakdown[assessmentType] += 1;
-      return [{
-        id: assignment.id,
-        title: assignment.title,
-        clientName: clientMap.get(assignment.client_id) ?? null,
-        wordCount,
-        assessmentType,
-        status: assignment.status,
-        assignedAt: row.assigned_at,
-        isCurrent: true,
-      }];
+      return [
+        {
+          id: assignment.id,
+          title: assignment.title,
+          clientName: clientMap.get(assignment.client_id) ?? null,
+          wordCount,
+          assessmentType,
+          status: assignment.status,
+          assignedAt: row.assigned_at,
+          isCurrent: true,
+        },
+      ];
     });
     const included = items.filter((item) => item.status !== "cancelled");
     const assignedWords = included.reduce((sum, item) => sum + item.wordCount, 0);
-    const completedWords = included
-      .filter((item) => item.status === "completed")
-      .reduce((sum, item) => sum + item.wordCount, 0);
+    const completedWords = (completedResult.data ?? []).reduce(
+      (sum, file) => sum + Number(file.verified_word_count ?? 0),
+      0,
+    );
+    const submissions = submissionRows.map((file) => ({
+      fileId: file.id,
+      assignmentId: file.assignment_id,
+      assignmentTitle: assignmentMap.get(file.assignment_id)?.title ?? "Assignment",
+      fileName: file.file_name,
+      submissionType: (file.submission_type ?? "draft") as "draft" | "revision" | "final",
+      reportedWords: Number(file.reported_word_count ?? 0),
+      verifiedWords: file.verified_word_count == null ? null : Number(file.verified_word_count),
+      countsTowardCompletedTotal: Boolean(file.counts_toward_completed_total),
+      uploadedAt: file.created_at,
+      verifiedAt: file.word_count_verified_at,
+    }));
 
     return {
       month: data.month,
@@ -262,6 +296,7 @@ export const getWriterWordCountReport = createServerFn({ method: "GET" })
       assessmentCount: included.length,
       breakdown,
       assignments: items,
+      submissions,
     };
   });
 
@@ -285,10 +320,7 @@ export const unlockWriterPortal = createServerFn({
 
     const { auth, writerAuth } = await serverDeps();
 
-    const valid = await auth.verifyPassword(
-      writer.portal_password_hash,
-      data.password,
-    );
+    const valid = await auth.verifyPassword(writer.portal_password_hash, data.password);
 
     if (!valid) {
       throw new Error("Incorrect access password");
@@ -322,25 +354,19 @@ export const getWriterPortalAssignment = createServerFn({
       assignmentId: z.string().uuid(),
     }),
   )
-  .handler(
-    async ({ data }): Promise<WriterPortalAssignment> => {
-      const writer = await requireWriterPortalAccess(
-        data.token,
-      );
+  .handler(async ({ data }): Promise<WriterPortalAssignment> => {
+    const writer = await requireWriterPortalAccess(data.token);
 
-      const { supabase } = await serverDeps();
+    const { supabase } = await serverDeps();
 
-      /*
-       * The assignment must still belong to this Writer.
-       * This also prevents access after reassignment.
-       */
-      const {
-        data: assignment,
-        error: assignmentError,
-      } = await supabase
-        .from("assignments")
-        .select(
-          `
+    /*
+     * The assignment must still belong to this Writer.
+     * This also prevents access after reassignment.
+     */
+    const { data: assignment, error: assignmentError } = await supabase
+      .from("assignments")
+      .select(
+        `
             id,
             client_id,
             title,
@@ -352,57 +378,39 @@ export const getWriterPortalAssignment = createServerFn({
             assessment_type,
             updated_at
           `,
-        )
-        .eq("id", data.assignmentId)
-        .eq("assigned_writer_id", writer.id)
-        .maybeSingle();
+      )
+      .eq("id", data.assignmentId)
+      .eq("assigned_writer_id", writer.id)
+      .maybeSingle();
 
-      if (assignmentError) {
-        throw assignmentError;
-      }
+    if (assignmentError) {
+      throw assignmentError;
+    }
 
-      if (!assignment) {
-        throw new Error(
-          "Assignment not found or no longer assigned to you",
-        );
-      }
+    if (!assignment) {
+      throw new Error("Assignment not found or no longer assigned to you");
+    }
 
-      /*
-       * Load:
-       *
-       * 1. Minimal client information.
-       * 2. Only messages visible to Writers.
-       * 3. Documents approved by the administrator.
-       * 4. Files uploaded by this Writer.
-       */
-      const [
-        {
-          data: client,
-          error: clientError,
-        },
-        {
-          data: messages,
-          error: messageError,
-        },
-        {
-          data: access,
-          error: accessError,
-        },
-        {
-          data: submissions,
-          error: submissionError,
-        },
-      ] = await Promise.all([
-        supabase
-          .from("clients")
-          .select("name")
-          .eq("id", assignment.client_id)
-          .maybeSingle(),
+    /*
+     * Load:
+     *
+     * 1. Minimal client information.
+     * 2. Only messages visible to Writers.
+     * 3. Documents approved by the administrator.
+     * 4. Files uploaded by this Writer.
+     */
+    const [
+      { data: client, error: clientError },
+      { data: messages, error: messageError },
+      { data: access, error: accessError },
+      { data: submissions, error: submissionError },
+    ] = await Promise.all([
+      supabase.from("clients").select("name").eq("id", assignment.client_id).maybeSingle(),
 
-        supabase
-          .from("messages")
-          .select(
-            `
+      supabase
+        .from("messages")
+        .select(
+          `
               id,
               assignment_id,
               client_id,
@@ -413,49 +421,44 @@ export const getWriterPortalAssignment = createServerFn({
               visible_to_writer,
               created_at
             `,
-          )
-          .eq("assignment_id", assignment.id)
-          .eq("visible_to_writer", true)
-          .order("created_at", {
-            ascending: true,
-          }),
+        )
+        .eq("assignment_id", assignment.id)
+        .eq("visible_to_writer", true)
+        .order("created_at", {
+          ascending: true,
+        }),
 
-        supabase
-          .from("writer_file_access")
-          .select("file_id")
-          .eq("assignment_id", assignment.id)
-          .eq("writer_id", writer.id)
-          .is("revoked_at", null),
+      supabase
+        .from("writer_file_access")
+        .select("file_id")
+        .eq("assignment_id", assignment.id)
+        .eq("writer_id", writer.id)
+        .is("revoked_at", null),
 
-        supabase
-          .from("files")
-          .select("*")
-          .eq("assignment_id", assignment.id)
-          .eq("uploader_type", "writer")
-          .eq("uploaded_by_writer_id", writer.id)
-          .order("created_at", {
-            ascending: false,
-          }),
-      ]);
+      supabase
+        .from("files")
+        .select("*")
+        .eq("assignment_id", assignment.id)
+        .eq("uploader_type", "writer")
+        .eq("uploaded_by_writer_id", writer.id)
+        .order("created_at", {
+          ascending: false,
+        }),
+    ]);
 
-      if (clientError) throw clientError;
-      if (messageError) throw messageError;
-      if (accessError) throw accessError;
-      if (submissionError) throw submissionError;
+    if (clientError) throw clientError;
+    if (messageError) throw messageError;
+    if (accessError) throw accessError;
+    if (submissionError) throw submissionError;
 
-      /*
-       * Load only files specifically approved by the administrator.
-       */
-      const approvedFileIds = (access ?? []).map(
-        (item) => item.file_id,
-      );
+    /*
+     * Load only files specifically approved by the administrator.
+     */
+    const approvedFileIds = (access ?? []).map((item) => item.file_id);
 
-      const {
-        data: approvedFiles,
-        error: approvedFilesError,
-      } =
-        approvedFileIds.length > 0
-          ? await supabase
+    const { data: approvedFiles, error: approvedFilesError } =
+      approvedFileIds.length > 0
+        ? await supabase
             .from("files")
             .select("*")
             .in("id", approvedFileIds)
@@ -463,79 +466,71 @@ export const getWriterPortalAssignment = createServerFn({
             .order("created_at", {
               ascending: false,
             })
-          : {
+        : {
             data: [],
             error: null,
           };
 
-      if (approvedFilesError) {
-        throw approvedFilesError;
-      }
+    if (approvedFilesError) {
+      throw approvedFilesError;
+    }
 
-      /*
-       * Only approved files may appear as attachments inside
-       * the Writer's read-only chat.
-       */
-      const approvedFileMap = new Map(
-        (approvedFiles ?? []).map((file) => [
-          file.id,
-          file,
-        ]),
-      );
+    /*
+     * Only approved files may appear as attachments inside
+     * the Writer's read-only chat.
+     */
+    const approvedFileMap = new Map((approvedFiles ?? []).map((file) => [file.id, file]));
 
-      return {
-        writer: {
-          id: writer.id,
-          writer_code: writer.writer_code,
-          name: writer.name,
-          email: writer.email,
-          status: writer.status as WriterStatus,
-        },
+    return {
+      writer: {
+        id: writer.id,
+        writer_code: writer.writer_code,
+        name: writer.name,
+        email: writer.email,
+        status: writer.status as WriterStatus,
+      },
 
-        assignment: {
-          id: assignment.id,
-          title: assignment.title,
-          description: assignment.description,
-          deadline: assignment.deadline,
-          status: assignment.status,
-          priority: assignment.priority,
-          word_count: assignment.word_count == null ? null : Number(assignment.word_count),
-          assessment_type: assignment.assessment_type as AssessmentType,
-          updated_at: assignment.updated_at,
-          client_name: client?.name ?? null,
-        },
+      assignment: {
+        id: assignment.id,
+        title: assignment.title,
+        description: assignment.description,
+        deadline: assignment.deadline,
+        status: assignment.status,
+        priority: assignment.priority,
+        word_count: assignment.word_count == null ? null : Number(assignment.word_count),
+        assessment_type: assignment.assessment_type as AssessmentType,
+        updated_at: assignment.updated_at,
+        client_name: client?.name ?? null,
+      },
 
-        messages: (messages ?? []).map((message) => {
-          const attachment = message.file_id
-            ? approvedFileMap.get(message.file_id)
-            : null;
+      messages: (messages ?? []).map((message) => {
+        const attachment = message.file_id ? approvedFileMap.get(message.file_id) : null;
 
-          return {
-            ...message,
+        return {
+          ...message,
 
-            attachment: attachment
-              ? {
+          attachment: attachment
+            ? {
                 id: attachment.id,
                 file_name: attachment.file_name,
                 file_size: attachment.file_size,
                 mime_type: attachment.mime_type,
               }
-              : null,
-          };
-        }),
+            : null,
+        };
+      }),
 
-        /*
-         * Documents selected by the administrator.
-         */
-        files: approvedFiles ?? [],
+      /*
+       * Documents selected by the administrator.
+       */
+      files: approvedFiles ?? [],
 
-        /*
-         * Files submitted by this Writer.
-         */
-        submissions: submissions ?? [],
-      };
-    },
-  );
+      /*
+       * Files submitted by this Writer.
+       */
+      submissions: submissions ?? [],
+    };
+  });
 
 export const getWriterFileUrl = createServerFn({
   method: "POST",
@@ -548,19 +543,14 @@ export const getWriterFileUrl = createServerFn({
     }),
   )
   .handler(async ({ data }) => {
-    const writer = await requireWriterPortalAccess(
-      data.token,
-    );
+    const writer = await requireWriterPortalAccess(data.token);
 
     const { supabase, storage } = await serverDeps();
 
     /*
      * The assignment must still be assigned to this Writer.
      */
-    const {
-      data: assignment,
-      error: assignmentError,
-    } = await supabase
+    const { data: assignment, error: assignmentError } = await supabase
       .from("assignments")
       .select("id")
       .eq("id", data.assignmentId)
@@ -572,18 +562,13 @@ export const getWriterFileUrl = createServerFn({
     }
 
     if (!assignment) {
-      throw new Error(
-        "Assignment not found or no longer assigned to you",
-      );
+      throw new Error("Assignment not found or no longer assigned to you");
     }
 
     /*
      * The requested file must belong to this assignment.
      */
-    const {
-      data: file,
-      error: fileError,
-    } = await supabase
+    const { data: file, error: fileError } = await supabase
       .from("files")
       .select(
         `
@@ -610,10 +595,7 @@ export const getWriterFileUrl = createServerFn({
      * Check whether the administrator explicitly gave this
      * Writer access to the file.
      */
-    const {
-      data: access,
-      error: accessError,
-    } = await supabase
+    const { data: access, error: accessError } = await supabase
       .from("writer_file_access")
       .select("id")
       .eq("assignment_id", data.assignmentId)
@@ -633,22 +615,14 @@ export const getWriterFileUrl = createServerFn({
      * through the Writer Portal.
      */
     const uploadedByCurrentWriter =
-      file.uploader_type === "writer" &&
-      file.uploaded_by_writer_id === writer.id;
+      file.uploader_type === "writer" && file.uploaded_by_writer_id === writer.id;
 
-    if (
-      !approvedByAdministrator &&
-      !uploadedByCurrentWriter
-    ) {
-      throw new Error(
-        "You do not have access to this file",
-      );
+    if (!approvedByAdministrator && !uploadedByCurrentWriter) {
+      throw new Error("You do not have access to this file");
     }
 
     return {
-      url: await storage.getSignedDownloadUrl(
-        file.storage_path,
-      ),
+      url: await storage.getSignedDownloadUrl(file.storage_path),
       name: file.file_name,
     };
   });
