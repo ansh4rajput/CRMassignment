@@ -10,6 +10,8 @@ const baseSchema = z.object({
   fileName: z.string().trim().min(1).max(500),
   fileSize: z.number().int().positive().max(MAX_FILE_SIZE),
   mimeType: z.string().max(250).nullable(),
+  submissionType: z.enum(["draft", "revision", "final"]).optional(),
+  reportedWordCount: z.number().int().positive().max(10_000_000).optional(),
 });
 const requestSchema = z.discriminatedUnion("action", [
   baseSchema.extend({ action: z.literal("prepare") }),
@@ -66,6 +68,14 @@ export async function handleWriterDirectUpload(request: Request, mode: UploadMod
     const input = parsed.data;
     const writer = await requireWriterAccess(input.writerToken, input.assignmentId);
 
+    if (mode === "submission" && input.action === "finalize") {
+      if (!input.submissionType || !input.reportedWordCount) {
+        return new Response("Select a submission type and enter the file word count", {
+          status: 400,
+        });
+      }
+    }
+
     if (input.action === "prepare") {
       const storagePath = storage.buildStoragePath(input.assignmentId, "writer", input.fileName);
       return Response.json(await storage.createSignedUploadUrl(storagePath));
@@ -104,6 +114,8 @@ export async function handleWriterDirectUpload(request: Request, mode: UploadMod
         file_size: input.fileSize,
         mime_type: input.mimeType || info.contentType,
         visibility: "internal",
+        submission_type: mode === "submission" ? input.submissionType : null,
+        reported_word_count: mode === "submission" ? input.reportedWordCount : null,
       })
       .select(mode === "submission" ? "*" : "id, file_name, file_size, mime_type")
       .single();
