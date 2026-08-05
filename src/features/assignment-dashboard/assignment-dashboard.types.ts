@@ -21,8 +21,9 @@ export type DeadlineFilter = (typeof DEADLINE_FILTERS)[number];
 export type AssignmentSort = (typeof ASSIGNMENT_SORTS)[number];
 export type AssignmentPageSize = (typeof PAGE_SIZES)[number];
 export type AssignmentDashboardStatus =
-  "pending" | "in_progress" | "draft_ready" | "revision" | "completed" | "cancelled";
+  "pending" | "in_progress" | "draft_ready" | "revision" | "delivered" | "completed" | "cancelled";
 export type AssignmentDashboardPriority = "low" | "normal" | "high" | "urgent";
+export type AssignmentDashboardScope = "active" | "delivered";
 
 export interface AssignmentDashboardFilters {
   search: string;

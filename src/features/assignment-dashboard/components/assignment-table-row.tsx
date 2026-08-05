@@ -20,12 +20,25 @@ function deadlineMeta(deadline: string | null) {
   return { label: `In ${days} days`, className: "text-info" };
 }
 
+type WriterOption = { id: string; name: string; writerCode: string };
+
 type Props = {
   row: AssignmentDashboardRow;
   onDownload: (fileId: string) => Promise<void>;
+  writers?: WriterOption[];
+  onQuickAssign?: (assignmentId: string, writerId: string) => Promise<void>;
+  onMoveToDelivery?: (assignmentId: string) => Promise<void>;
+  showMoveToDelivery?: boolean;
 };
 
-export function AssignmentTableRow({ row, onDownload }: Props) {
+export function AssignmentTableRow({
+  row,
+  onDownload,
+  writers,
+  onQuickAssign,
+  onMoveToDelivery,
+  showMoveToDelivery,
+}: Props) {
   const navigate = useNavigate();
   const due = deadlineMeta(row.deadline);
   return (
@@ -74,13 +87,27 @@ export function AssignmentTableRow({ row, onDownload }: Props) {
         {row.latestFile ? formatDateTime(row.latestFile.uploadedAt) : "—"}
       </td>
       <td className="px-3 py-3.5 text-right">
-        <AssignmentActionsMenu row={row} onDownload={onDownload} />
+        <AssignmentActionsMenu
+          row={row}
+          onDownload={onDownload}
+          writers={writers}
+          onQuickAssign={onQuickAssign}
+          onMoveToDelivery={onMoveToDelivery}
+          showMoveToDelivery={showMoveToDelivery}
+        />
       </td>
     </tr>
   );
 }
 
-export function AssignmentMobileCard({ row, onDownload }: Props) {
+export function AssignmentMobileCard({
+  row,
+  onDownload,
+  writers,
+  onQuickAssign,
+  onMoveToDelivery,
+  showMoveToDelivery,
+}: Props) {
   const navigate = useNavigate();
   const due = deadlineMeta(row.deadline);
   return (
@@ -96,7 +123,14 @@ export function AssignmentMobileCard({ row, onDownload }: Props) {
             <span>·</span> {row.writer?.name ?? "Unassigned"}
           </div>
         </div>
-        <AssignmentActionsMenu row={row} onDownload={onDownload} />
+        <AssignmentActionsMenu
+          row={row}
+          onDownload={onDownload}
+          writers={writers}
+          onQuickAssign={onQuickAssign}
+          onMoveToDelivery={onMoveToDelivery}
+          showMoveToDelivery={showMoveToDelivery}
+        />
       </div>
       <div className="flex flex-wrap items-center gap-2">
         <StatusBadge status={row.status} />

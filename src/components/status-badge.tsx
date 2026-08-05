@@ -2,10 +2,12 @@ import { cn } from "@/lib/utils";
 import { STATUS_LABEL } from "@/lib/format";
 
 const STATUS_CLS: Record<string, string> = {
-  pending: "bg-warning/15 text-warning-foreground border-warning/30 [--tw-text-opacity:1] text-[color:var(--color-foreground)]",
+  pending:
+    "bg-warning/15 text-warning-foreground border-warning/30 [--tw-text-opacity:1] text-[color:var(--color-foreground)]",
   in_progress: "bg-info/15 border-info/30",
   draft_ready: "bg-chart-5/15 border-chart-5/30",
   revision: "bg-warning/15 border-warning/30",
+  delivered: "bg-primary/15 border-primary/30",
   completed: "bg-success/15 border-success/30",
   cancelled: "bg-muted border-border text-muted-foreground",
 };
@@ -15,6 +17,7 @@ const DOT_CLS: Record<string, string> = {
   in_progress: "bg-info",
   draft_ready: "bg-chart-5",
   revision: "bg-warning",
+  delivered: "bg-primary",
   completed: "bg-success",
   cancelled: "bg-muted-foreground",
 };
@@ -42,7 +45,12 @@ export function PriorityBadge({ priority }: { priority: string }) {
     urgent: "bg-destructive/15 text-destructive",
   };
   return (
-    <span className={cn("inline-flex items-center rounded-md px-2 py-0.5 text-xs font-medium capitalize", map[priority] ?? map.normal)}>
+    <span
+      className={cn(
+        "inline-flex items-center rounded-md px-2 py-0.5 text-xs font-medium capitalize",
+        map[priority] ?? map.normal,
+      )}
+    >
       {priority}
     </span>
   );

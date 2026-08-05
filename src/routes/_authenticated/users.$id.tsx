@@ -37,6 +37,7 @@ import {
   PRIORITIES,
 } from "@/lib/format";
 import { clientPortalUrl } from "@/lib/staff";
+import { invalidateAssignmentDashboards } from "@/lib/dashboard-invalidation";
 
 export const Route = createFileRoute("/_authenticated/users/$id")({
   head: () => ({ meta: [{ title: "User — Assignment CRM" }] }),
@@ -151,6 +152,7 @@ function UserDetailPage() {
                 onCreated={() => {
                   setOpen(false);
                   qc.invalidateQueries({ queryKey: ["client-assignments", id] });
+                  void invalidateAssignmentDashboards(qc);
                 }}
               />
             </Dialog>

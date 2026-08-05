@@ -9,18 +9,28 @@ import {
 import type { AssignmentDashboardRow, AssignmentSort } from "../assignment-dashboard.types";
 import { AssignmentMobileCard, AssignmentTableRow } from "./assignment-table-row";
 
+type WriterOption = { id: string; name: string; writerCode: string };
+
 export function AssignmentTable({
   rows,
   total,
   sort,
   onSortChange,
   onDownload,
+  writers,
+  onQuickAssign,
+  onMoveToDelivery,
+  showMoveToDelivery,
 }: {
   rows: AssignmentDashboardRow[];
   total: number;
   sort: AssignmentSort;
   onSortChange: (sort: AssignmentSort) => void;
   onDownload: (fileId: string) => Promise<void>;
+  writers?: WriterOption[];
+  onQuickAssign?: (assignmentId: string, writerId: string) => Promise<void>;
+  onMoveToDelivery?: (assignmentId: string) => Promise<void>;
+  showMoveToDelivery?: boolean;
 }) {
   return (
     <>
@@ -45,7 +55,7 @@ export function AssignmentTable({
       </div>
 
       <div className="hidden overflow-x-auto lg:block">
-        <table className="w-full min-w-[1120px] text-left">
+        <table className="w-full min-w-[1320px] text-left">
           <thead className="bg-muted/35 text-[11px] uppercase tracking-wide text-muted-foreground">
             <tr>
               <th className="px-5 py-3 font-medium">Assignment name</th>
@@ -60,7 +70,15 @@ export function AssignmentTable({
           </thead>
           <tbody>
             {rows.map((row) => (
-              <AssignmentTableRow key={row.id} row={row} onDownload={onDownload} />
+              <AssignmentTableRow
+                key={row.id}
+                row={row}
+                onDownload={onDownload}
+                writers={writers}
+                onQuickAssign={onQuickAssign}
+                onMoveToDelivery={onMoveToDelivery}
+                showMoveToDelivery={showMoveToDelivery}
+              />
             ))}
           </tbody>
         </table>
@@ -68,7 +86,15 @@ export function AssignmentTable({
 
       <div className="lg:hidden">
         {rows.map((row) => (
-          <AssignmentMobileCard key={row.id} row={row} onDownload={onDownload} />
+          <AssignmentMobileCard
+            key={row.id}
+            row={row}
+            onDownload={onDownload}
+            writers={writers}
+            onQuickAssign={onQuickAssign}
+            onMoveToDelivery={onMoveToDelivery}
+            showMoveToDelivery={showMoveToDelivery}
+          />
         ))}
       </div>
     </>

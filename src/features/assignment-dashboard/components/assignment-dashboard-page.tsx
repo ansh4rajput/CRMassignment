@@ -1,10 +1,12 @@
-import { keepPreviousData, useQuery } from "@tanstack/react-query";
+import { keepPreviousData, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { useEffect } from "react";
 import { AlertCircle, Loader2, RefreshCw } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
-import { getStaffFileDownloadUrl } from "@/lib/assignments.functions";
+import { getStaffFileDownloadUrl, updateAssignmentStatus } from "@/lib/assignments.functions";
+import { invalidateAssignmentDashboards } from "@/lib/dashboard-invalidation";
+import { quickAssignWriterToAssignment } from "@/lib/writerFun/writer-assignments.functions";
 import {
   getAssignmentDashboard,
   getAssignmentFilterOptions,
@@ -15,19 +17,30 @@ import { AssignmentFilterBar } from "./assignment-filter-bar";
 import { AssignmentPagination } from "./assignment-pagination";
 import { AssignmentTable } from "./assignment-table";
 import { AssignmentTableSkeleton } from "./assignment-table-skeleton";
-import type { AssignmentPageSize, AssignmentSort } from "../assignment-dashboard.types";
+import type {
+  AssignmentDashboardScope,
+  AssignmentPageSize,
+  AssignmentSort,
+} from "../assignment-dashboard.types";
 
-export function AssignmentDashboardPage() {
+export function AssignmentDashboardPage({
+  scope = "active",
+}: {
+  scope?: AssignmentDashboardScope;
+}) {
   const { filters, update, setDeadline, setDateRange, setYear, setMonth, clear } =
     useAssignmentDashboardFilters();
+  const queryClient = useQueryClient();
   const loadDashboard = useServerFn(getAssignmentDashboard);
   const loadOptions = useServerFn(getAssignmentFilterOptions);
   const getDownloadUrl = useServerFn(getStaffFileDownloadUrl);
+  const doQuickAssign = useServerFn(quickAssignWriterToAssignment);
+  const doUpdateStatus = useServerFn(updateAssignmentStatus);
   const timezoneOffsetMinutes = new Date().getTimezoneOffset();
 
   const dashboard = useQuery({
-    queryKey: ["assignments", "dashboard", filters, timezoneOffsetMinutes],
-    queryFn: () => loadDashboard({ data: { ...filters, timezoneOffsetMinutes } }),
+    queryKey: ["assignments", "dashboard", scope, filters, timezoneOffsetMinutes],
+    queryFn: () => loadDashboard({ data: { ...filters, timezoneOffsetMinutes, scope } }),
     placeholderData: keepPreviousData,
   });
   const options = useQuery({
@@ -35,6 +48,20 @@ export function AssignmentDashboardPage() {
     queryFn: () => loadOptions(),
     staleTime: 5 * 60 * 1000,
   });
+
+  async function refreshDashboards() {
+    await invalidateAssignmentDashboards(queryClient);
+  }
+
+  async function quickAssign(assignmentId: string, writerId: string) {
+    await doQuickAssign({ data: { assignmentId, writerId } });
+    await refreshDashboards();
+  }
+
+  async function moveToDelivery(assignmentId: string) {
+    await doUpdateStatus({ data: { id: assignmentId, status: "delivered" } });
+    await refreshDashboards();
+  }
 
   const hasFilters = Boolean(
     filters.search ||
@@ -72,9 +99,13 @@ export function AssignmentDashboardPage() {
     <div className="space-y-6">
       <div className="flex items-end justify-between gap-4">
         <div>
-          <h1 className="text-2xl font-semibold tracking-tight md:text-3xl">Assignments</h1>
+          <h1 className="text-2xl font-semibold tracking-tight md:text-3xl">
+            {scope === "delivered" ? "Delivery" : "Assignments"}
+          </h1>
           <p className="mt-1 text-sm text-muted-foreground">
-            Manage deadlines, writers, clients, and assignment files.
+            {scope === "delivered"
+              ? "Assignments that have been moved to delivery."
+              : "Manage deadlines, writers, clients, and assignment files."}
           </p>
         </div>
         {dashboard.isFetching && !dashboard.isLoading && (
@@ -94,6 +125,8 @@ export function AssignmentDashboardPage() {
         onYearChange={setYear}
         onMonthChange={setMonth}
         onClear={clear}
+        hideStatusFilter={scope === "delivered"}
+        excludeStatus={scope === "active" ? "delivered" : undefined}
       />
 
       <section className="card-soft overflow-hidden" aria-live="polite">
@@ -134,6 +167,10 @@ export function AssignmentDashboardPage() {
               sort={filters.sort}
               onSortChange={(sort: AssignmentSort) => update({ sort })}
               onDownload={downloadFile}
+              writers={options.data?.writers}
+              onQuickAssign={quickAssign}
+              onMoveToDelivery={scope === "active" ? moveToDelivery : undefined}
+              showMoveToDelivery={scope === "active"}
             />
             <AssignmentPagination
               page={dashboard.data.page}

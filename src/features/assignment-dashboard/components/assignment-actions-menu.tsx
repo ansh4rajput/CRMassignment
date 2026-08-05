@@ -1,4 +1,5 @@
-import { Download, ExternalLink, MoreVertical } from "lucide-react";
+import { useState } from "react";
+import { Download, ExternalLink, Loader2, MoreVertical, Truck, UserPlus } from "lucide-react";
 import { useNavigate } from "@tanstack/react-router";
 import { Button } from "@/components/ui/button";
 import {
@@ -7,42 +8,179 @@ import {
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
+import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
+import { toast } from "sonner";
 import type { AssignmentDashboardRow } from "../assignment-dashboard.types";
+
+type WriterOption = { id: string; name: string; writerCode: string };
 
 export function AssignmentActionsMenu({
   row,
   onDownload,
+  writers,
+  onQuickAssign,
+  onMoveToDelivery,
+  showMoveToDelivery,
 }: {
   row: AssignmentDashboardRow;
   onDownload: (fileId: string) => Promise<void>;
+  writers?: WriterOption[];
+  onQuickAssign?: (assignmentId: string, writerId: string) => Promise<void>;
+  onMoveToDelivery?: (assignmentId: string) => Promise<void>;
+  showMoveToDelivery?: boolean;
 }) {
   const navigate = useNavigate();
   return (
-    <DropdownMenu>
-      <DropdownMenuTrigger asChild>
-        <Button
-          variant="ghost"
-          size="icon"
-          className="size-8"
-          aria-label={`Actions for ${row.title}`}
-          onClick={(event) => event.stopPropagation()}
-        >
-          <MoreVertical className="size-4" />
+    <div
+      className="flex items-center justify-end gap-1.5"
+      onClick={(event) => event.stopPropagation()}
+    >
+      {onQuickAssign && (
+        <AssignPopover row={row} writers={writers ?? []} onQuickAssign={onQuickAssign} />
+      )}
+      {showMoveToDelivery && onMoveToDelivery && (
+        <MoveToDeliveryButton row={row} onMoveToDelivery={onMoveToDelivery} />
+      )}
+      <DropdownMenu>
+        <DropdownMenuTrigger asChild>
+          <Button
+            variant="ghost"
+            size="icon"
+            className="size-8"
+            aria-label={`Actions for ${row.title}`}
+          >
+            <MoreVertical className="size-4" />
+          </Button>
+        </DropdownMenuTrigger>
+        <DropdownMenuContent align="end">
+          <DropdownMenuItem
+            onSelect={() => void navigate({ to: "/assignments/$id", params: { id: row.id } })}
+          >
+            <ExternalLink /> Open assignment
+          </DropdownMenuItem>
+          <DropdownMenuItem
+            disabled={!row.latestFile}
+            onSelect={() => row.latestFile && void onDownload(row.latestFile.id)}
+          >
+            <Download /> Download latest file
+          </DropdownMenuItem>
+        </DropdownMenuContent>
+      </DropdownMenu>
+    </div>
+  );
+}
+
+function AssignPopover({
+  row,
+  writers,
+  onQuickAssign,
+}: {
+  row: AssignmentDashboardRow;
+  writers: WriterOption[];
+  onQuickAssign: (assignmentId: string, writerId: string) => Promise<void>;
+}) {
+  const [open, setOpen] = useState(false);
+  const [writerId, setWriterId] = useState(row.writer?.id ?? "");
+  const [saving, setSaving] = useState(false);
+
+  async function assign() {
+    if (!writerId) {
+      toast.error("Select a writer");
+      return;
+    }
+    setSaving(true);
+    try {
+      await onQuickAssign(row.id, writerId);
+      toast.success("Writer assigned");
+      setOpen(false);
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : "Failed to assign writer");
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  return (
+    <Popover open={open} onOpenChange={setOpen}>
+      <PopoverTrigger asChild>
+        <Button variant="outline" size="sm" className="h-8 rounded-full px-2.5 text-xs">
+          <UserPlus className="size-3.5" /> Assign
         </Button>
-      </DropdownMenuTrigger>
-      <DropdownMenuContent align="end" onClick={(event) => event.stopPropagation()}>
-        <DropdownMenuItem
-          onSelect={() => void navigate({ to: "/assignments/$id", params: { id: row.id } })}
+      </PopoverTrigger>
+      <PopoverContent align="end" className="w-64 space-y-3 p-3">
+        <div className="text-sm font-medium">Assign a writer</div>
+        <Select value={writerId || undefined} onValueChange={setWriterId}>
+          <SelectTrigger className="h-9 rounded-lg">
+            <SelectValue placeholder="Select a writer" />
+          </SelectTrigger>
+          <SelectContent>
+            {writers.map((writer) => (
+              <SelectItem key={writer.id} value={writer.id}>
+                {writer.writerCode} · {writer.name}
+              </SelectItem>
+            ))}
+          </SelectContent>
+        </Select>
+        <Button
+          type="button"
+          size="sm"
+          className="w-full rounded-full"
+          disabled={saving || !writerId}
+          onClick={assign}
         >
-          <ExternalLink /> Open assignment
-        </DropdownMenuItem>
-        <DropdownMenuItem
-          disabled={!row.latestFile}
-          onSelect={() => row.latestFile && void onDownload(row.latestFile.id)}
-        >
-          <Download /> Download latest file
-        </DropdownMenuItem>
-      </DropdownMenuContent>
-    </DropdownMenu>
+          {saving && <Loader2 className="mr-2 size-3.5 animate-spin" />} Assign
+        </Button>
+      </PopoverContent>
+    </Popover>
+  );
+}
+
+function MoveToDeliveryButton({
+  row,
+  onMoveToDelivery,
+}: {
+  row: AssignmentDashboardRow;
+  onMoveToDelivery: (assignmentId: string) => Promise<void>;
+}) {
+  const [saving, setSaving] = useState(false);
+
+  async function move() {
+    if (
+      !window.confirm(
+        `Move "${row.title}" to Delivery? It will disappear from the Assignments list.`,
+      )
+    ) {
+      return;
+    }
+    setSaving(true);
+    try {
+      await onMoveToDelivery(row.id);
+      toast.success("Moved to Delivery");
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : "Failed to move to delivery");
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  return (
+    <Button
+      type="button"
+      variant="outline"
+      size="sm"
+      className="h-8 rounded-full px-2.5 text-xs"
+      disabled={saving}
+      onClick={move}
+    >
+      {saving ? <Loader2 className="size-3.5 animate-spin" /> : <Truck className="size-3.5" />}
+      Move Delivery
+    </Button>
   );
 }

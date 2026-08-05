@@ -49,6 +49,7 @@ import {
   STATUS_LABEL,
 } from "@/lib/format";
 import { uploadStaffFile } from "@/lib/staff";
+import { invalidateAssignmentDashboards } from "@/lib/dashboard-invalidation";
 import {
   getStaffWriterConversation,
   sendStaffWriterMessage,
@@ -128,6 +129,8 @@ function AssignmentDetailPage() {
       toast.success("Status updated");
       qc.invalidateQueries({ queryKey: ["assignment", id] });
       qc.invalidateQueries({ queryKey: ["assignment-timeline", id] });
+      qc.invalidateQueries({ queryKey: ["client-assignments"] });
+      await invalidateAssignmentDashboards(qc);
     } catch (err) {
       toast.error(err instanceof Error ? err.message : "Failed");
     }
@@ -184,6 +187,8 @@ function AssignmentDetailPage() {
     try {
       await doDeleteAssignment({ data: { id } });
       toast.success("Deleted");
+      qc.invalidateQueries({ queryKey: ["client-assignments"] });
+      await invalidateAssignmentDashboards(qc);
       navigate({ to: "/users" });
     } catch (err) {
       toast.error(err instanceof Error ? err.message : "Failed");
@@ -210,12 +215,14 @@ function AssignmentDetailPage() {
     toast.success("Payment recorded");
     refetchPayments();
     qc.invalidateQueries({ queryKey: ["assignment-timeline", id] });
+    await invalidateAssignmentDashboards(qc);
   }
 
   async function removePayment(paymentId: string) {
     if (!confirm("Delete this payment record?")) return;
     await doDeletePayment({ data: { id: paymentId } });
     refetchPayments();
+    await invalidateAssignmentDashboards(qc);
   }
 
   if (!a)

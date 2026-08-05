@@ -12,7 +12,7 @@ export const ACTIVITY_GROUPS = ["message", "payment", "file", "status", "writer"
 export type ReportingPeriod = (typeof REPORTING_PERIODS)[number];
 export type ActivityGroup = (typeof ACTIVITY_GROUPS)[number];
 export type DashboardAssignmentStatus =
-  "pending" | "in_progress" | "draft_ready" | "revision" | "completed" | "cancelled";
+  "pending" | "in_progress" | "draft_ready" | "revision" | "delivered" | "completed" | "cancelled";
 export type DashboardPriority = "low" | "normal" | "high" | "urgent";
 
 export interface DashboardSearch {

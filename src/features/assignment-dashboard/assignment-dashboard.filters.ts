@@ -34,6 +34,7 @@ export const assignmentDashboardFilterSchema = z.object({
 
 export const assignmentDashboardRequestSchema = assignmentDashboardFilterSchema.extend({
   timezoneOffsetMinutes: z.number().int().min(-840).max(840).catch(0),
+  scope: z.enum(["active", "delivered"]).catch("active"),
 });
 
 export function parseAssignmentDashboardSearch(search: Record<string, unknown>) {
