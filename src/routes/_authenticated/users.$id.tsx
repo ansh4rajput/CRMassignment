@@ -2,7 +2,7 @@ import { createFileRoute, Link } from "@tanstack/react-router";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useState } from "react";
 import { useServerFn } from "@tanstack/react-start";
-import { getClient, getClientMessages, sendClientMessage } from "@/lib/clients.functions";
+import { getClient } from "@/lib/clients.functions";
 import { listClientAssignments, createAssignment } from "@/lib/assignments.functions";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -23,10 +23,8 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
-import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { StatusBadge, PriorityBadge } from "@/components/status-badge";
-import { ChatPanel, type ChatMessage } from "@/components/chat-panel";
-import { ArrowLeft, Plus, Copy, Phone, Mail, Loader2, ArrowRight } from "lucide-react";
+import { ArrowLeft, Plus, Copy, Phone, Mail, Loader2, ArrowRight, Pencil } from "lucide-react";
 import { toast } from "sonner";
 import {
   formatDate,
@@ -38,6 +36,8 @@ import {
 } from "@/lib/format";
 import { clientPortalUrl } from "@/lib/staff";
 import { invalidateAssignmentDashboards } from "@/lib/dashboard-invalidation";
+import { UserEditDialog } from "@/components/users/user-edit-dialog";
+import { listActiveWriters } from "@/lib/writerFun/writer-assignments.functions";
 
 export const Route = createFileRoute("/_authenticated/users/$id")({
   head: () => ({ meta: [{ title: "User — Assignment CRM" }] }),
@@ -46,14 +46,11 @@ export const Route = createFileRoute("/_authenticated/users/$id")({
 
 function UserDetailPage() {
   const { id } = Route.useParams();
-  const { user } = Route.useRouteContext();
-  const staffName = user?.name ?? "Staff";
   const qc = useQueryClient();
   const getClientFn = useServerFn(getClient);
   const getClientAssignments = useServerFn(listClientAssignments);
-  const getMessages = useServerFn(getClientMessages);
-  const doSendMessage = useServerFn(sendClientMessage);
   const [open, setOpen] = useState(false);
+  const [isEditOpen, setIsEditOpen] = useState(false);
 
   const { data: client } = useQuery({
     queryKey: ["client", id],
@@ -63,13 +60,6 @@ function UserDetailPage() {
   const { data: assignments = [] } = useQuery({
     queryKey: ["client-assignments", id],
     queryFn: () => getClientAssignments({ data: { clientId: id } }),
-  });
-
-  const { data: messages = [], refetch: refetchMessages } = useQuery({
-    queryKey: ["client-messages", id],
-    queryFn: (): Promise<ChatMessage[]> =>
-      getMessages({ data: { clientId: id } }) as Promise<ChatMessage[]>,
-    refetchInterval: 4000,
   });
 
   return (
@@ -99,16 +89,25 @@ function UserDetailPage() {
                 )}
               </div>
             </div>
-            <Button
-              variant="outline"
-              className="rounded-full"
-              onClick={() => {
-                navigator.clipboard.writeText(clientPortalUrl(client.client_token));
-                toast.success("Portal link copied");
-              }}
-            >
-              <Copy className="mr-1.5 size-4" /> Copy portal link
-            </Button>
+            <div className="flex flex-wrap gap-2">
+              <Button
+                variant="outline"
+                className="rounded-full"
+                onClick={() => setIsEditOpen(true)}
+              >
+                <Pencil className="mr-1.5 size-4" /> Edit user
+              </Button>
+              <Button
+                variant="outline"
+                className="rounded-full"
+                onClick={() => {
+                  navigator.clipboard.writeText(clientPortalUrl(client.client_token));
+                  toast.success("Portal link copied");
+                }}
+              >
+                <Copy className="mr-1.5 size-4" /> Copy portal link
+              </Button>
+            </div>
           </div>
           <div className="mt-4 rounded-xl border border-border bg-muted/40 p-3 font-mono text-xs break-all text-muted-foreground">
             {clientPortalUrl(client.client_token)}
@@ -116,79 +115,59 @@ function UserDetailPage() {
         </div>
       )}
 
-      <Tabs defaultValue="chat">
-        <TabsList className="w-full justify-start overflow-x-auto rounded-full bg-muted p-1 md:w-auto">
-          <TabsTrigger value="chat" className="rounded-full">
-            Chat
-          </TabsTrigger>
-          <TabsTrigger value="assignments" className="rounded-full">
-            Assignments
-          </TabsTrigger>
-        </TabsList>
+      {client && <UserEditDialog user={client} open={isEditOpen} onOpenChange={setIsEditOpen} />}
 
-        <TabsContent value="chat" className="mt-5">
-          <ChatPanel
-            me={{ type: "staff", name: staffName }}
-            send={async (body) => {
-              await doSendMessage({ data: { clientId: id, body } });
-            }}
-            initialMessages={messages}
-            refetch={refetchMessages}
-          />
-        </TabsContent>
+      <section className="space-y-4">
+        <div className="flex items-center justify-between">
+          <h2 className="text-lg font-semibold">Assignments</h2>
+          <Dialog open={open} onOpenChange={setOpen}>
+            <DialogTrigger asChild>
+              <Button className="rounded-full">
+                <Plus className="mr-1.5 size-4" /> Create Assignment
+              </Button>
+            </DialogTrigger>
+            <CreateAssignmentDialog
+              clientId={id}
+              clientName={client?.name ?? ""}
+              onCreated={() => {
+                setOpen(false);
+                qc.invalidateQueries({ queryKey: ["client-assignments", id] });
+                void invalidateAssignmentDashboards(qc);
+              }}
+            />
+          </Dialog>
+        </div>
 
-        <TabsContent value="assignments" className="mt-5 space-y-4">
-          <div className="flex items-center justify-between">
-            <h2 className="text-lg font-semibold">Assignments</h2>
-            <Dialog open={open} onOpenChange={setOpen}>
-              <DialogTrigger asChild>
-                <Button className="rounded-full">
-                  <Plus className="mr-1.5 size-4" /> Create Assignment
-                </Button>
-              </DialogTrigger>
-              <CreateAssignmentDialog
-                clientId={id}
-                clientName={client?.name ?? ""}
-                onCreated={() => {
-                  setOpen(false);
-                  qc.invalidateQueries({ queryKey: ["client-assignments", id] });
-                  void invalidateAssignmentDashboards(qc);
-                }}
-              />
-            </Dialog>
-          </div>
-
-          <div className="card-soft divide-y divide-border overflow-hidden">
-            {assignments.length === 0 && (
-              <div className="p-12 text-center text-sm text-muted-foreground">
-                No assignments yet.
+        <div className="card-soft divide-y divide-border overflow-hidden">
+          {assignments.length === 0 && (
+            <div className="p-12 text-center text-sm text-muted-foreground">
+              No assignments yet.
+            </div>
+          )}
+          {assignments.map((a) => (
+            <Link
+              key={a.id}
+              to="/assignments/$id"
+              params={{ id: a.id }}
+              className="flex items-center justify-between gap-4 px-4 py-4 transition-colors hover:bg-accent/40 md:px-5"
+            >
+              <div className="min-w-0 flex-1">
+                <div className="truncate text-sm font-medium">{a.title}</div>
+                <div className="mt-1 flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
+                  <span>Due {formatDate(a.deadline)}</span>
+                  <span>·</span>
+                  <span>{formatPrice(a.price)}</span>
+                  <PriorityBadge priority={a.priority} />
+                </div>
               </div>
-            )}
-            {assignments.map((a) => (
-              <Link
-                key={a.id}
-                to="/assignments/$id"
-                params={{ id: a.id }}
-                className="flex items-center justify-between gap-4 px-4 py-4 transition-colors hover:bg-accent/40 md:px-5"
-              >
-                <div className="min-w-0 flex-1">
-                  <div className="truncate text-sm font-medium">{a.title}</div>
-                  <div className="mt-1 flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
-                    <span>Due {formatDate(a.deadline)}</span>
-                    <span>·</span>
-                    <span>{formatPrice(a.price)}</span>
-                    <PriorityBadge priority={a.priority} />
-                  </div>
-                </div>
-                <div className="flex items-center gap-3">
-                  <StatusBadge status={a.status} />
-                  <ArrowRight className="size-4 text-muted-foreground" />
-                </div>
-              </Link>
-            ))}
-          </div>
-        </TabsContent>
-      </Tabs>
+              <div className="flex items-center gap-3">
+                <StatusBadge status={a.status} />
+                <ArrowRight className="size-4 text-muted-foreground" />
+              </div>
+            </Link>
+          ))}
+        </div>
+      </section>
     </div>
   );
 }
@@ -210,9 +189,16 @@ function CreateAssignmentDialog({
   const [minimumDeadline, setMinimumDeadline] = useState("");
   const [status, setStatus] = useState("pending");
   const [priority, setPriority] = useState("normal");
-  const [staff, setStaff] = useState("");
+  const [writerId, setWriterId] = useState("none");
+  const [wordCount, setWordCount] = useState("");
+  const [assessmentType, setAssessmentType] = useState("other");
   const [notes, setNotes] = useState("");
   const [loading, setLoading] = useState(false);
+  const listWriters = useServerFn(listActiveWriters);
+  const { data: writers = [] } = useQuery({
+    queryKey: ["active-writers"],
+    queryFn: () => listWriters(),
+  });
 
   useEffect(() => {
     setMinimumDeadline(minimumFutureDateTimeLocal());
@@ -232,7 +218,10 @@ function CreateAssignmentDialog({
           deadline: deadline ? new Date(deadline).toISOString() : null,
           status,
           priority,
-          assignedStaff: staff.trim() || null,
+          assignedStaff: null,
+          writerId: writerId === "none" ? null : writerId,
+          wordCount: wordCount ? Number(wordCount) : null,
+          assessmentType: assessmentType as "dissertation" | "ppt" | "poster" | "other",
           internalNotes: notes.trim() || null,
         },
       });
@@ -329,14 +318,49 @@ function CreateAssignmentDialog({
           </div>
         </div>
         <div className="space-y-2">
-          <Label htmlFor="staff">Assigned staff</Label>
-          <Input
-            id="staff"
-            placeholder="Name"
-            value={staff}
-            onChange={(e) => setStaff(e.target.value)}
-            className="h-11 rounded-xl"
-          />
+          <Label>Writer (optional)</Label>
+          <Select value={writerId} onValueChange={setWriterId}>
+            <SelectTrigger className="h-11 rounded-xl">
+              <SelectValue placeholder="Select a writer" />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value="none">Assign later</SelectItem>
+              {writers.map((writer) => (
+                <SelectItem key={writer.id} value={writer.id}>
+                  {writer.name} · {writer.writer_code}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+        </div>
+        <div className="grid grid-cols-2 gap-3">
+          <div className="space-y-2">
+            <Label htmlFor="word-count">Estimated words (optional)</Label>
+            <Input
+              id="word-count"
+              type="number"
+              min={1}
+              step={1}
+              placeholder="e.g. 5000"
+              value={wordCount}
+              onChange={(e) => setWordCount(e.target.value)}
+              className="h-11 rounded-xl"
+            />
+          </div>
+          <div className="space-y-2">
+            <Label>Assessment type</Label>
+            <Select value={assessmentType} onValueChange={setAssessmentType}>
+              <SelectTrigger className="h-11 rounded-xl">
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="dissertation">Dissertation</SelectItem>
+                <SelectItem value="ppt">PPT</SelectItem>
+                <SelectItem value="poster">Poster</SelectItem>
+                <SelectItem value="other">Other</SelectItem>
+              </SelectContent>
+            </Select>
+          </div>
         </div>
         <div className="space-y-2">
           <Label htmlFor="notes">Internal notes</Label>
