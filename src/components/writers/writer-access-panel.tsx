@@ -91,8 +91,11 @@ export function WriterAccessPanel({ assignmentId }: { assignmentId: string }) {
       toast.error("Select a Writer");
       return;
     }
-    const parsedWordCount = Number(wordCount);
-    if (!Number.isInteger(parsedWordCount) || parsedWordCount <= 0) {
+    const parsedWordCount = wordCount.trim() ? Number(wordCount) : null;
+    if (
+      parsedWordCount !== null &&
+      (!Number.isInteger(parsedWordCount) || parsedWordCount <= 0)
+    ) {
       toast.error("Enter a valid word count");
       return;
     }
@@ -280,7 +283,7 @@ export function WriterAccessPanel({ assignmentId }: { assignmentId: string }) {
           </Select>
         </div>
         <div className="space-y-2">
-          <Label htmlFor="writer-word-count">Word count</Label>
+          <Label htmlFor="writer-word-count">Estimated words (optional)</Label>
           <Input
             id="writer-word-count"
             type="number"
