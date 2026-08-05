@@ -2,7 +2,7 @@ import { useState } from "react";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
-import { ArrowLeft, Copy, KeyRound, Link2, Loader2 } from "lucide-react";
+import { ArrowLeft, Copy, KeyRound, Link2, Loader2, Pencil } from "lucide-react";
 import { toast } from "sonner";
 import {
   getWriterById,
@@ -16,6 +16,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { PriorityBadge, StatusBadge } from "@/components/status-badge";
 import { formatDate } from "@/lib/format";
+import { WriterEditDialog } from "@/components/writers/writer-edit-dialog";
 
 export const Route = createFileRoute("/_authenticated/writers/$id")({
   head: () => ({ meta: [{ title: "Writer — Assignment CRM" }] }),
@@ -32,6 +33,7 @@ function WriterDetailPage() {
   const [newPassword, setNewPassword] = useState("");
   const [newLink, setNewLink] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
+  const [isEditOpen, setIsEditOpen] = useState(false);
 
   const { data: writer, isLoading } = useQuery({
     queryKey: ["writer", id],
@@ -89,32 +91,39 @@ function WriterDetailPage() {
             </div>
           </div>
 
-          <Button
-            variant="outline"
-            className="rounded-full"
-            disabled={saving}
-            onClick={async () => {
-              setSaving(true);
-              try {
-                await changeStatus({
-                  data: {
-                    id,
-                    status: writer.status === "active" ? "disabled" : "active",
-                  },
-                });
-                toast.success(writer.status === "active" ? "Writer disabled" : "Writer enabled");
-                await refresh();
-              } catch (error) {
-                toast.error(error instanceof Error ? error.message : "Failed");
-              } finally {
-                setSaving(false);
-              }
-            }}
-          >
-            {writer.status === "active" ? "Disable writer" : "Enable writer"}
-          </Button>
+          <div className="flex flex-wrap gap-2">
+            <Button variant="outline" className="rounded-full" onClick={() => setIsEditOpen(true)}>
+              <Pencil className="mr-2 size-4" /> Edit writer
+            </Button>
+            <Button
+              variant="outline"
+              className="rounded-full"
+              disabled={saving}
+              onClick={async () => {
+                setSaving(true);
+                try {
+                  await changeStatus({
+                    data: {
+                      id,
+                      status: writer.status === "active" ? "disabled" : "active",
+                    },
+                  });
+                  toast.success(writer.status === "active" ? "Writer disabled" : "Writer enabled");
+                  await refresh();
+                } catch (error) {
+                  toast.error(error instanceof Error ? error.message : "Failed");
+                } finally {
+                  setSaving(false);
+                }
+              }}
+            >
+              {writer.status === "active" ? "Disable writer" : "Enable writer"}
+            </Button>
+          </div>
         </div>
       </div>
+
+      <WriterEditDialog writer={writer} open={isEditOpen} onOpenChange={setIsEditOpen} />
 
       <div className="grid gap-5 lg:grid-cols-2">
         <div className="card-soft space-y-4 p-5">
