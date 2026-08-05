@@ -15,6 +15,9 @@ import {
   ChevronDown,
   ChevronUp,
   Pin,
+  PenTool,
+  UserRound,
+  ShieldCheck,
 } from "lucide-react";
 import { toast } from "sonner";
 import { formatBytes, formatDateTime } from "@/lib/format";
@@ -32,6 +35,11 @@ export type FileItem = {
   uploader_type: string;
   visibility: string;
   created_at: string;
+  submission_type?: "draft" | "revision" | "final" | null;
+  reported_word_count?: number | null;
+  verified_word_count?: number | null;
+  counts_toward_completed_total?: boolean;
+  word_count_verified_at?: string | null;
 };
 
 type Props = {
@@ -41,7 +49,43 @@ type Props = {
   onPreview?: (file: FileItem) => Promise<string>;
   onDelete?: (file: FileItem) => Promise<void>;
   canUpload?: boolean;
+  groupedByUploader?: boolean;
+  uploadLabel?: string;
+  writerChatAttachmentIds?: string[];
+  onVerifyWriterSubmission?: (file: FileItem) => Promise<void>;
 };
+
+type UploaderFilter = "all" | "client" | "writer" | "staff";
+
+const UPLOADER_GROUPS: Array<{
+  type: Exclude<UploaderFilter, "all">;
+  label: string;
+  singular: string;
+  icon: typeof FileIcon;
+  className: string;
+}> = [
+  {
+    type: "writer",
+    label: "Writer Submissions",
+    singular: "Writer submission",
+    icon: PenTool,
+    className: "border-emerald-200 bg-emerald-50/60 text-emerald-800",
+  },
+  {
+    type: "client",
+    label: "Client Uploads",
+    singular: "Client upload",
+    icon: UserRound,
+    className: "border-blue-200 bg-blue-50/60 text-blue-800",
+  },
+  {
+    type: "staff",
+    label: "Admin Files",
+    singular: "Admin file",
+    icon: ShieldCheck,
+    className: "border-violet-200 bg-violet-50/60 text-violet-800",
+  },
+];
 
 type PreviewState = {
   file: FileItem;
@@ -162,6 +206,116 @@ function FileRow({
   );
 }
 
+function GroupedFileRow({
+  file,
+  sourceLabel,
+  onPreview,
+  onDownload,
+  onDelete,
+  onVerifyWriterSubmission,
+}: {
+  file: FileItem;
+  sourceLabel: string;
+  onPreview?: (file: FileItem) => Promise<void>;
+  onDownload: (file: FileItem) => Promise<void>;
+  onDelete?: (file: FileItem) => Promise<void>;
+  onVerifyWriterSubmission?: (file: FileItem) => Promise<void>;
+}) {
+  const Icon = fileIcon(file);
+  return (
+    <div className="flex flex-wrap items-center gap-3 px-4 py-3 sm:flex-nowrap">
+      <div className="grid size-10 shrink-0 place-items-center rounded-xl bg-accent">
+        <Icon className="size-5" />
+      </div>
+      <div className="min-w-0 flex-1">
+        <button
+          type="button"
+          disabled={!onPreview}
+          className="block max-w-full truncate text-left text-sm font-medium enabled:hover:underline"
+          onClick={() => onPreview?.(file)}
+        >
+          {file.file_name}
+        </button>
+        <div className="mt-1 flex flex-wrap items-center gap-1.5 text-xs text-muted-foreground">
+          <span>{formatBytes(file.file_size)}</span>
+          <span>·</span>
+          <span>{file.uploader_name}</span>
+          <span>·</span>
+          <span>{formatDateTime(file.created_at)}</span>
+        </div>
+        {file.uploader_type === "writer" && file.reported_word_count != null && (
+          <div className="mt-1.5 flex flex-wrap items-center gap-1.5 text-xs">
+            <span className="rounded-full bg-muted px-2 py-0.5 capitalize">
+              {file.submission_type ?? "submission"}
+            </span>
+            <span>Reported {file.reported_word_count.toLocaleString()}</span>
+            {file.verified_word_count != null ? (
+              <span className="rounded-full bg-emerald-100 px-2 py-0.5 text-emerald-800">
+                Verified {file.verified_word_count.toLocaleString()}
+                {file.counts_toward_completed_total ? " · official" : ""}
+              </span>
+            ) : (
+              <span className="rounded-full bg-amber-100 px-2 py-0.5 text-amber-800">
+                Awaiting verification
+              </span>
+            )}
+          </div>
+        )}
+      </div>
+      <div className="flex items-center gap-1.5">
+        {file.uploader_type === "writer" &&
+          file.reported_word_count != null &&
+          onVerifyWriterSubmission && (
+            <Button variant="outline" size="sm" onClick={() => onVerifyWriterSubmission(file)}>
+              <ShieldCheck className="size-3.5" /> Verify
+            </Button>
+          )}
+        <span className="hidden rounded-full border border-border bg-muted px-2 py-0.5 text-[10px] font-medium sm:inline-flex">
+          {sourceLabel}
+        </span>
+        <span
+          className={cn(
+            "rounded-full border px-2 py-0.5 text-[10px] font-medium",
+            file.visibility === "shared"
+              ? "border-success/30 bg-success/10 text-success"
+              : "border-amber-300 bg-amber-50 text-amber-700",
+          )}
+        >
+          {file.visibility === "shared" ? "Shared" : "Internal"}
+        </span>
+        {onPreview && (
+          <Button variant="ghost" size="icon" onClick={() => onPreview(file)}>
+            <Eye className="size-4" />
+            <span className="sr-only">Preview {file.file_name}</span>
+          </Button>
+        )}
+        <Button variant="ghost" size="icon" onClick={() => onDownload(file)}>
+          <Download className="size-4" />
+          <span className="sr-only">Download {file.file_name}</span>
+        </Button>
+        {onDelete && (
+          <Button
+            variant="ghost"
+            size="icon"
+            onClick={async () => {
+              if (!confirm(`Delete ${file.file_name}?`)) return;
+              try {
+                await onDelete(file);
+                toast.success("Deleted");
+              } catch (error) {
+                toast.error(error instanceof Error ? error.message : "Failed");
+              }
+            }}
+          >
+            <Trash2 className="size-4 text-destructive" />
+            <span className="sr-only">Delete {file.file_name}</span>
+          </Button>
+        )}
+      </div>
+    </div>
+  );
+}
+
 export function FilesPanel({
   files,
   onUpload,
@@ -169,10 +323,20 @@ export function FilesPanel({
   onPreview,
   onDelete,
   canUpload = true,
+  groupedByUploader = false,
+  uploadLabel = "Drop files or click to browse",
+  writerChatAttachmentIds = [],
+  onVerifyWriterSubmission,
 }: Props) {
   const [uploading, setUploading] = useState(false);
   const [showAll, setShowAll] = useState(false);
   const [preview, setPreview] = useState<PreviewState | null>(null);
+  const [uploaderFilter, setUploaderFilter] = useState<UploaderFilter>("all");
+  const displayedFiles = groupedByUploader
+    ? files.filter(
+        (file) => file.uploader_type !== "writer" || !writerChatAttachmentIds.includes(file.id),
+      )
+    : files;
 
   const onDrop = useCallback(
     async (accepted: File[]) => {
@@ -237,7 +401,38 @@ export function FilesPanel({
   return (
     <>
       <div className="space-y-4">
-        {canUpload && (
+        {groupedByUploader && (
+          <div className="flex gap-2 overflow-x-auto pb-1">
+            <Button
+              type="button"
+              size="sm"
+              variant={uploaderFilter === "all" ? "default" : "outline"}
+              className="shrink-0 rounded-full"
+              onClick={() => setUploaderFilter("all")}
+            >
+              All Files <span className="ml-1 opacity-70">{displayedFiles.length}</span>
+            </Button>
+            {UPLOADER_GROUPS.map((group) => {
+              const count = displayedFiles.filter(
+                (file) => file.uploader_type === group.type,
+              ).length;
+              return (
+                <Button
+                  key={group.type}
+                  type="button"
+                  size="sm"
+                  variant={uploaderFilter === group.type ? "default" : "outline"}
+                  className="shrink-0 rounded-full"
+                  onClick={() => setUploaderFilter(group.type)}
+                >
+                  {group.label} <span className="ml-1 opacity-70">{count}</span>
+                </Button>
+              );
+            })}
+          </div>
+        )}
+
+        {canUpload && (!groupedByUploader || uploaderFilter === "staff") && (
           <div
             {...getRootProps()}
             className={cn(
@@ -255,7 +450,7 @@ export function FilesPanel({
               )}
             </div>
             <p className="mt-3 text-sm font-medium">
-              {isDragActive ? "Drop to upload" : "Drop files or click to browse"}
+              {isDragActive ? "Drop to upload" : uploadLabel}
             </p>
             <p className="mt-1 text-xs text-muted-foreground">
               PDF, DOCX, images, ZIP · up to 50 MB
@@ -263,7 +458,53 @@ export function FilesPanel({
           </div>
         )}
 
-        {files.length === 0 ? (
+        {groupedByUploader ? (
+          <div className="space-y-3">
+            {UPLOADER_GROUPS.filter(
+              (group) => uploaderFilter === "all" || uploaderFilter === group.type,
+            ).map((group) => {
+              const groupFiles = displayedFiles.filter((file) => file.uploader_type === group.type);
+              const GroupIcon = group.icon;
+              return (
+                <section key={group.type} className="card-soft overflow-hidden">
+                  <div
+                    className={cn(
+                      "flex items-center justify-between border-b px-4 py-3",
+                      group.className,
+                    )}
+                  >
+                    <div className="flex items-center gap-2">
+                      <GroupIcon className="size-4" />
+                      <h3 className="text-sm font-semibold">{group.label}</h3>
+                    </div>
+                    <span className="rounded-full bg-background/70 px-2 py-0.5 text-xs font-medium">
+                      {groupFiles.length}
+                    </span>
+                  </div>
+                  {groupFiles.length === 0 ? (
+                    <div className="p-7 text-center text-sm text-muted-foreground">
+                      No {group.label.toLowerCase()} yet.
+                    </div>
+                  ) : (
+                    <div className="divide-y divide-border">
+                      {groupFiles.map((file) => (
+                        <GroupedFileRow
+                          key={file.id}
+                          file={file}
+                          sourceLabel={group.singular}
+                          onPreview={onPreview ? openPreview : undefined}
+                          onDownload={download}
+                          onDelete={onDelete}
+                          onVerifyWriterSubmission={onVerifyWriterSubmission}
+                        />
+                      ))}
+                    </div>
+                  )}
+                </section>
+              );
+            })}
+          </div>
+        ) : files.length === 0 ? (
           <div className="card-soft p-8 text-center text-sm text-muted-foreground">
             No files yet.
           </div>
