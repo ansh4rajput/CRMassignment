@@ -46,15 +46,36 @@ export const getAdminWordCountReport = createServerFn({ method: "GET" })
       .order("assigned_at", { ascending: false });
     if (historyError) throw historyError;
 
+    const { data: completedFiles, error: completedFilesError } = await supabase
+      .from("files")
+      .select("assignment_id, uploaded_by_writer_id, verified_word_count, word_count_verified_at")
+      .eq("uploader_type", "writer")
+      .eq("counts_toward_completed_total", true)
+      .gte("word_count_verified_at", range.start)
+      .lt("word_count_verified_at", range.end);
+    if (completedFilesError) throw completedFilesError;
+
     const historyRows = history ?? [];
-    const assignmentIds = [...new Set(historyRows.map((row) => row.assignment_id))];
-    const writerIds = [...new Set(historyRows.map((row) => row.writer_id))];
+    const assignmentIds = [
+      ...new Set([
+        ...historyRows.map((row) => row.assignment_id),
+        ...(completedFiles ?? []).map((file) => file.assignment_id),
+      ]),
+    ];
+    const writerIds = [
+      ...new Set([
+        ...historyRows.map((row) => row.writer_id),
+        ...(completedFiles ?? [])
+          .map((file) => file.uploaded_by_writer_id)
+          .filter((writerId): writerId is string => Boolean(writerId)),
+      ]),
+    ];
 
     const [assignmentsResult, writersResult] = await Promise.all([
       assignmentIds.length
         ? supabase
             .from("assignments")
-            .select("id, title, client_id, status, assigned_writer_id")
+            .select("id, title, client_id, status, assigned_writer_id, assessment_type")
             .in("id", assignmentIds)
         : Promise.resolve({ data: [], error: null }),
       writerIds.length
@@ -94,6 +115,7 @@ export const getAdminWordCountReport = createServerFn({ method: "GET" })
           assessmentCount: 0,
           completedCount: 0,
           breakdown: emptyBreakdown(),
+          completedWordsByType: emptyBreakdown(),
           assignments: [],
         };
         grouped.set(writer.id, summary);
@@ -115,10 +137,34 @@ export const getAdminWordCountReport = createServerFn({ method: "GET" })
       summary.assignedWords += words;
       summary.assessmentCount += 1;
       summary.breakdown[type] += 1;
-      if (assignment.status === "completed") {
-        summary.completedWords += words;
-        summary.completedCount += 1;
+    }
+
+    for (const file of completedFiles ?? []) {
+      if (!file.uploaded_by_writer_id) continue;
+      const writer = writerMap.get(file.uploaded_by_writer_id);
+      if (!writer) continue;
+      let summary = grouped.get(writer.id);
+      if (!summary) {
+        summary = {
+          writerId: writer.id,
+          writerCode: writer.writer_code,
+          writerName: writer.name,
+          assignedWords: 0,
+          completedWords: 0,
+          assessmentCount: 0,
+          completedCount: 0,
+          breakdown: emptyBreakdown(),
+          completedWordsByType: emptyBreakdown(),
+          assignments: [],
+        };
+        grouped.set(writer.id, summary);
       }
+      const completedWords = Number(file.verified_word_count ?? 0);
+      const assignment = assignmentMap.get(file.assignment_id);
+      const completedType = (assignment?.assessment_type ?? "other") as AssessmentType;
+      summary.completedWords += completedWords;
+      summary.completedWordsByType[completedType] += completedWords;
+      summary.completedCount += 1;
     }
 
     const writers = [...grouped.values()].sort(
@@ -176,6 +222,59 @@ export const updateAssignmentWordCount = createServerFn({ method: "POST" })
       assignment_id: data.assignmentId,
       event_type: "word_count_updated",
       description: `Word count changed from ${previousWords?.toLocaleString() ?? "not set"} to ${data.wordCount.toLocaleString()} words (${data.assessmentType})`,
+      actor_type: "staff",
+      actor_name: staffUser.name,
+      visibility: "internal",
+    });
+    return { ok: true };
+  });
+
+export const verifySubmissionWordCount = createServerFn({ method: "POST" })
+  .validator(
+    z.object({
+      fileId: z.string().uuid(),
+      verifiedWordCount: z.number().int().positive().max(10_000_000),
+    }),
+  )
+  .handler(async ({ data }) => {
+    const { supabase, requireStaffUser } = await serverDeps();
+    const staffUser = await requireStaffUser();
+    const { data: file, error: fileError } = await supabase
+      .from("files")
+      .select("id, assignment_id, file_name, uploader_type, submission_type, reported_word_count")
+      .eq("id", data.fileId)
+      .maybeSingle();
+    if (fileError) throw fileError;
+    if (!file || file.uploader_type !== "writer") {
+      throw new Error("Writer submission not found");
+    }
+
+    const verifiedAt = new Date().toISOString();
+    const isFinalSubmission = file.submission_type === "final";
+    if (isFinalSubmission) {
+      const { error: clearError } = await supabase
+        .from("files")
+        .update({ counts_toward_completed_total: false })
+        .eq("assignment_id", file.assignment_id)
+        .eq("uploader_type", "writer");
+      if (clearError) throw clearError;
+    }
+
+    const { error: updateError } = await supabase
+      .from("files")
+      .update({
+        verified_word_count: data.verifiedWordCount,
+        counts_toward_completed_total: isFinalSubmission,
+        word_count_verified_at: verifiedAt,
+        word_count_verified_by: staffUser.id,
+      })
+      .eq("id", file.id);
+    if (updateError) throw updateError;
+
+    await supabase.from("timeline_events").insert({
+      assignment_id: file.assignment_id,
+      event_type: "submission_word_count_verified",
+      description: `${file.file_name} verified at ${data.verifiedWordCount.toLocaleString()} words${isFinalSubmission ? " and added to completed words" : ""}`,
       actor_type: "staff",
       actor_name: staffUser.name,
       visibility: "internal",
