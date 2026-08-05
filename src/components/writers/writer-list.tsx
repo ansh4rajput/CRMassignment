@@ -1,7 +1,7 @@
 import { Link } from "@tanstack/react-router";
-import { ArrowRight, PenTool } from "lucide-react";
+import { PenTool } from "lucide-react";
 import type { WriterRow } from "@/lib/writerFun/writers.types";
-import { Button } from "@/components/ui/button";
+import { WriterActionsMenu } from "@/components/writers/writer-actions-menu";
 import { formatDate } from "@/lib/format";
 
 function WriterStatus({ status }: { status: WriterRow["status"] }) {
@@ -42,7 +42,7 @@ export function WriterList({ writers }: { writers: WriterRow[] }) {
               <th className="px-5 py-3 text-left">Status</th>
               <th className="px-5 py-3 text-left">Assignments</th>
               <th className="px-5 py-3 text-left">Created</th>
-              <th className="px-5 py-3" />
+              <th className="px-5 py-3 text-right">Actions</th>
             </tr>
           </thead>
           <tbody className="divide-y divide-border">
@@ -63,11 +63,7 @@ export function WriterList({ writers }: { writers: WriterRow[] }) {
                   {formatDate(writer.created_at)}
                 </td>
                 <td className="px-5 py-3.5 text-right">
-                  <Link to="/writers/$id" params={{ id: writer.id }}>
-                    <Button variant="ghost" size="sm">
-                      <ArrowRight className="size-4" />
-                    </Button>
-                  </Link>
+                  <WriterActionsMenu writer={writer} />
                 </td>
               </tr>
             ))}
@@ -87,11 +83,7 @@ export function WriterList({ writers }: { writers: WriterRow[] }) {
                 {writer.writer_code} · {writer.assignment_count} assignments
               </div>
             </Link>
-            <Link to="/writers/$id" params={{ id: writer.id }}>
-              <Button variant="ghost" size="sm">
-                <ArrowRight className="size-4" />
-              </Button>
-            </Link>
+            <WriterActionsMenu writer={writer} />
           </li>
         ))}
       </ul>
