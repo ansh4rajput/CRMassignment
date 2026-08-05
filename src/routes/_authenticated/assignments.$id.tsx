@@ -33,8 +33,14 @@ import {
 } from "@/components/ui/select";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { StatusBadge, PriorityBadge } from "@/components/status-badge";
-import { ChatPanel, type ChatMessage } from "@/components/chat-panel";
+import {
+  ChatPanel,
+  type ChatAttachment,
+  type ChatAttachmentSelection,
+  type ChatMessage,
+} from "@/components/chat-panel";
 import { FilesPanel, type FileItem } from "@/components/files-panel";
+import { ClientFileSharePicker } from "@/components/files/client-file-share-picker";
 import { TimelinePanel } from "@/components/timeline-panel";
 import { WriterAccessPanel } from "@/components/writers/writer-access-panel";
 import { ArrowLeft, Trash2, Loader2, Lock, CalendarClock, Save } from "lucide-react";
@@ -55,6 +61,7 @@ import {
   sendStaffWriterMessage,
   type WriterConversationMessage,
 } from "@/lib/writer-chat.functions";
+import { verifySubmissionWordCount } from "@/lib/word-count.functions";
 
 export const Route = createFileRoute("/_authenticated/assignments/$id")({
   head: () => ({ meta: [{ title: "Assignment — Assignment CRM" }] }),
@@ -78,8 +85,11 @@ function AssignmentDetailPage() {
   const doUpdateNotes = useServerFn(updateAssignmentNotes);
   const doDeleteFile = useServerFn(deleteAssignmentFile);
   const doGetDownloadUrl = useServerFn(getStaffFileDownloadUrl);
+  const doVerifySubmission = useServerFn(verifySubmissionWordCount);
   const getWriterConversation = useServerFn(getStaffWriterConversation);
   const doSendWriterMessage = useServerFn(sendStaffWriterMessage);
+  const [isClientFilePickerOpen, setIsClientFilePickerOpen] = useState(false);
+  const [clientAttachment, setClientAttachment] = useState<ChatAttachmentSelection | null>(null);
 
   const { data: a, refetch: refetchA } = useQuery({
     queryKey: ["assignment", id],
@@ -99,6 +109,9 @@ function AssignmentDetailPage() {
       getWriterConversation({ data: { assignmentId: id } }) as Promise<WriterConversationMessage[]>,
     refetchInterval: 4000,
   });
+  const writerChatAttachmentIds = writerMessages
+    .map((message) => message.file_id)
+    .filter((fileId): fileId is string => Boolean(fileId));
 
   const { data: files = [], refetch: refetchFiles } = useQuery({
     queryKey: ["assignment-files", id],
@@ -136,8 +149,33 @@ function AssignmentDetailPage() {
     }
   }
 
-  async function sendMessage(body: string) {
-    await doSendMessage({ data: { assignmentId: id, body } });
+  async function sendMessage(body: string, fileId?: string) {
+    await doSendMessage({ data: { assignmentId: id, body, fileId: fileId ?? null } });
+    await Promise.all([
+      refetchFiles(),
+      qc.invalidateQueries({ queryKey: ["assignment-timeline", id] }),
+    ]);
+  }
+
+  async function uploadClientChatAttachment(file: File): Promise<ChatAttachment> {
+    const uploaded = (await uploadStaffFile(id, file, "internal")) as {
+      id: string;
+      fileName: string;
+      fileSize: number;
+      mimeType: string | null;
+    };
+    await refetchFiles();
+    return {
+      id: uploaded.id,
+      file_name: uploaded.fileName,
+      file_size: uploaded.fileSize,
+      mime_type: uploaded.mimeType,
+    };
+  }
+
+  async function openClientChatAttachment(attachment: ChatAttachment) {
+    const { url } = await doGetDownloadUrl({ data: { fileId: attachment.id } });
+    window.open(url, "_blank", "noopener,noreferrer");
   }
 
   async function sendWriterMessage(body: string, fileId?: string) {
@@ -208,6 +246,34 @@ function AssignmentDetailPage() {
   async function deleteFile(f: FileItem) {
     await doDeleteFile({ data: { fileId: f.id } });
     refetchFiles();
+  }
+
+  async function verifyWriterSubmission(file: FileItem) {
+    const entered = window.prompt(
+      `Verify the words in ${file.file_name}.${file.submission_type === "final" ? " This final file will become the official completed count for this assignment." : " Drafts and revisions are recorded but do not count as officially completed words."}`,
+      String(file.verified_word_count ?? file.reported_word_count ?? ""),
+    );
+    if (entered == null) return;
+    const verifiedWordCount = Number(entered);
+    if (!Number.isInteger(verifiedWordCount) || verifiedWordCount <= 0) {
+      toast.error("Enter a valid completed word count");
+      return;
+    }
+    try {
+      await doVerifySubmission({ data: { fileId: file.id, verifiedWordCount } });
+      toast.success(
+        file.submission_type === "final"
+          ? "Final word count verified and added to completed words"
+          : "Submission word count verified",
+      );
+      await Promise.all([
+        refetchFiles(),
+        qc.invalidateQueries({ queryKey: ["word-count-report"] }),
+        qc.invalidateQueries({ queryKey: ["assignment-timeline", id] }),
+      ]);
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : "Unable to verify word count");
+    }
   }
 
   async function addPayment(amount: number, note: string) {
@@ -330,7 +396,25 @@ function AssignmentDetailPage() {
             send={sendMessage}
             initialMessages={messages}
             refetch={refetchMessages}
+            uploadAttachment={uploadClientChatAttachment}
+            onOpenAttachment={openClientChatAttachment}
+            attachmentSelection={clientAttachment}
+            onAttachmentSelectionChange={setClientAttachment}
+            onRequestAttachment={() => setIsClientFilePickerOpen(true)}
             onSetWriterVisibility={setMessageWriterVisibility}
+          />
+          <ClientFileSharePicker
+            open={isClientFilePickerOpen}
+            onOpenChange={setIsClientFilePickerOpen}
+            files={files.filter(
+              (file) =>
+                file.uploader_type !== "writer" || !writerChatAttachmentIds.includes(file.id),
+            )}
+            onSelect={setClientAttachment}
+            onPreview={async (file) => {
+              const { url } = await doGetDownloadUrl({ data: { fileId: file.id } });
+              window.open(url, "_blank", "noopener,noreferrer");
+            }}
           />
         </TabsContent>
 
@@ -360,6 +444,9 @@ function AssignmentDetailPage() {
           <FilesPanel
             files={files}
             canUpload
+            groupedByUploader
+            uploadLabel="Upload an admin file"
+            writerChatAttachmentIds={writerChatAttachmentIds}
             onUpload={async (file) => {
               await uploadStaffFile(id, file);
               refetchFiles();
@@ -367,6 +454,7 @@ function AssignmentDetailPage() {
             onPreview={async (f) => (await doGetDownloadUrl({ data: { fileId: f.id } })).url}
             onDownload={async (f) => (await doGetDownloadUrl({ data: { fileId: f.id } })).url}
             onDelete={deleteFile}
+            onVerifyWriterSubmission={verifyWriterSubmission}
           />
         </TabsContent>
 
