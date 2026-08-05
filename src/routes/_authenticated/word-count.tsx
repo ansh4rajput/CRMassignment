@@ -294,9 +294,7 @@ function filterWriter(writer: WriterWordCountSummary, type: AssessmentType) {
   return {
     ...writer,
     assignedWords: assignments.reduce((sum, item) => sum + item.wordCount, 0),
-    completedWords: assignments
-      .filter((item) => item.status === "completed")
-      .reduce((sum, item) => sum + item.wordCount, 0),
+    completedWords: writer.completedWordsByType[type],
     assessmentCount: assignments.length,
     completedCount: assignments.filter((item) => item.status === "completed").length,
     breakdown: {
