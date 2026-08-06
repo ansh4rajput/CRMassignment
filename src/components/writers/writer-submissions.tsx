@@ -1,11 +1,13 @@
 import { useRef, useState } from "react";
-import { Download, Eye, FileText, Loader2, Upload } from "lucide-react";
+import { Download, Eye, FileText, ImagePlus, Loader2, Upload, X } from "lucide-react";
 import { toast } from "sonner";
 import type { FileRow } from "@/lib/assignments.functions";
 import { Button } from "@/components/ui/button";
+import { Checkbox } from "@/components/ui/checkbox";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { Textarea } from "@/components/ui/textarea";
 import {
   Select,
   SelectContent,
@@ -24,6 +26,10 @@ type WriterSubmissionsProps = {
     file: File,
     submissionType: SubmissionType,
     reportedWordCount: number,
+    promptChecked: boolean,
+    aiContentRemoved: boolean,
+    justification: string,
+    marksScreenshot: Blob,
   ) => Promise<void>;
   onPreview: (file: FileRow) => Promise<void>;
   onDownload: (fileId: string, fileName: string) => Promise<void>;
@@ -42,6 +48,11 @@ export function WriterSubmissions({
   const [pendingFile, setPendingFile] = useState<File | null>(null);
   const [submissionType, setSubmissionType] = useState<SubmissionType>("draft");
   const [reportedWordCount, setReportedWordCount] = useState("");
+  const [promptChecked, setPromptChecked] = useState(false);
+  const [aiContentRemoved, setAiContentRemoved] = useState(false);
+  const [justification, setJustification] = useState("");
+  const [marksScreenshot, setMarksScreenshot] = useState<Blob | null>(null);
+  const [marksScreenshotUrl, setMarksScreenshotUrl] = useState<string | null>(null);
 
   function selectFile(file: File | undefined) {
     if (!file) return;
@@ -50,7 +61,41 @@ export function WriterSubmissions({
     setPendingFile(file);
     setSubmissionType("draft");
     setReportedWordCount("");
+    setPromptChecked(false);
+    setAiContentRemoved(false);
+    setJustification("");
+    clearScreenshot();
   }
+
+  function clearScreenshot() {
+    setMarksScreenshot(null);
+    setMarksScreenshotUrl((prev) => {
+      if (prev) URL.revokeObjectURL(prev);
+      return null;
+    });
+  }
+
+  function handlePasteScreenshot(event: React.ClipboardEvent<HTMLDivElement>) {
+    const item = Array.from(event.clipboardData.items).find((i) => i.type.startsWith("image/"));
+    const file = item?.getAsFile();
+    if (!file) {
+      toast.error("Copy an image to your clipboard first, then paste it here.");
+      return;
+    }
+    event.preventDefault();
+    clearScreenshot();
+    setMarksScreenshot(file);
+    setMarksScreenshotUrl(URL.createObjectURL(file));
+  }
+
+  const canSubmit =
+    Boolean(pendingFile) &&
+    Number.isInteger(Number(reportedWordCount)) &&
+    Number(reportedWordCount) > 0 &&
+    promptChecked &&
+    aiContentRemoved &&
+    justification.trim().length > 0 &&
+    Boolean(marksScreenshot);
 
   async function submitPendingFile() {
     const words = Number(reportedWordCount);
@@ -58,9 +103,30 @@ export function WriterSubmissions({
       toast.error("Enter the word count contained in this file.");
       return;
     }
+    if (!promptChecked || !aiContentRemoved) {
+      toast.error("Confirm both checkboxes before submitting.");
+      return;
+    }
+    if (!justification.trim()) {
+      toast.error("Add a short justification.");
+      return;
+    }
+    if (!marksScreenshot) {
+      toast.error("Paste a screenshot of the marks.");
+      return;
+    }
     try {
-      await onUpload(pendingFile, submissionType, words);
+      await onUpload(
+        pendingFile,
+        submissionType,
+        words,
+        promptChecked,
+        aiContentRemoved,
+        justification.trim(),
+        marksScreenshot,
+      );
       setPendingFile(null);
+      clearScreenshot();
     } catch {
       // The parent displays the upload error.
     }
@@ -208,7 +274,71 @@ export function WriterSubmissions({
                 This remains writer-reported until an administrator verifies it.
               </p>
             </div>
-            <Button className="w-full" disabled={uploading} onClick={submitPendingFile}>
+
+            <div className="space-y-2 rounded-xl border border-border p-3">
+              <label className="flex items-start gap-2 text-sm">
+                <Checkbox
+                  checked={promptChecked}
+                  onCheckedChange={(checked) => setPromptChecked(checked === true)}
+                  className="mt-0.5"
+                />
+                This file has been checked against the prompt
+              </label>
+              <label className="flex items-start gap-2 text-sm">
+                <Checkbox
+                  checked={aiContentRemoved}
+                  onCheckedChange={(checked) => setAiContentRemoved(checked === true)}
+                  className="mt-0.5"
+                />
+                AI-generated content has been checked and removed
+              </label>
+            </div>
+
+            <div className="space-y-2">
+              <Label>Marks screenshot</Label>
+              <div
+                tabIndex={0}
+                onPaste={handlePasteScreenshot}
+                className="flex flex-col items-center gap-2 rounded-xl border-2 border-dashed border-border p-4 text-center text-sm text-muted-foreground focus:outline-none focus:ring-1 focus:ring-ring"
+              >
+                {marksScreenshotUrl ? (
+                  <div className="relative">
+                    <img
+                      src={marksScreenshotUrl}
+                      alt="Pasted marks screenshot"
+                      className="max-h-40 rounded-lg border border-border"
+                    />
+                    <Button
+                      type="button"
+                      variant="secondary"
+                      size="icon"
+                      className="absolute -right-2 -top-2 size-6 rounded-full"
+                      onClick={clearScreenshot}
+                    >
+                      <X className="size-3.5" />
+                    </Button>
+                  </div>
+                ) : (
+                  <>
+                    <ImagePlus className="size-5" />
+                    Click here and paste (Ctrl+V) your marks screenshot
+                  </>
+                )}
+              </div>
+            </div>
+
+            <div className="space-y-2">
+              <Label htmlFor="justification">Justification</Label>
+              <Textarea
+                id="justification"
+                rows={2}
+                placeholder="Briefly justify the marks/results"
+                value={justification}
+                onChange={(event) => setJustification(event.target.value)}
+              />
+            </div>
+
+            <Button className="w-full" disabled={uploading || !canSubmit} onClick={submitPendingFile}>
               {uploading && <Loader2 className="size-4 animate-spin" />} Upload submission
             </Button>
           </div>
