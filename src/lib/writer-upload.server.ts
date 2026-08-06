@@ -12,12 +12,19 @@ const baseSchema = z.object({
   mimeType: z.string().max(250).nullable(),
   submissionType: z.enum(["draft", "revision", "final"]).optional(),
   reportedWordCount: z.number().int().positive().max(10_000_000).optional(),
+  promptChecked: z.boolean().optional(),
+  aiContentRemoved: z.boolean().optional(),
+  justification: z.string().trim().max(2000).optional(),
 });
 const requestSchema = z.discriminatedUnion("action", [
   baseSchema.extend({ action: z.literal("prepare") }),
   baseSchema.extend({
     action: z.literal("finalize"),
     storagePath: z.string().min(1).max(1200),
+    screenshotStoragePath: z.string().min(1).max(1200).optional(),
+    screenshotFileName: z.string().trim().min(1).max(500).optional(),
+    screenshotFileSize: z.number().int().positive().max(MAX_FILE_SIZE).optional(),
+    screenshotMimeType: z.string().max(250).nullable().optional(),
   }),
 ]);
 
@@ -57,7 +64,7 @@ async function requireWriterAccess(writerToken: string, assignmentId: string) {
 }
 
 export async function handleWriterDirectUpload(request: Request, mode: UploadMode) {
-  let storagePathToClean: string | null = null;
+  const pathsToClean: string[] = [];
   try {
     const parsed = requestSchema.safeParse(await request.json());
     if (!parsed.success) {
@@ -74,6 +81,17 @@ export async function handleWriterDirectUpload(request: Request, mode: UploadMod
           status: 400,
         });
       }
+      if (!input.promptChecked || !input.aiContentRemoved) {
+        return new Response("Confirm the prompt check and AI-content check before submitting", {
+          status: 400,
+        });
+      }
+      if (!input.justification) {
+        return new Response("Add a short justification for this submission", { status: 400 });
+      }
+      if (!input.screenshotStoragePath) {
+        return new Response("Paste a screenshot of the marks before submitting", { status: 400 });
+      }
     }
 
     if (input.action === "prepare") {
@@ -84,6 +102,9 @@ export async function handleWriterDirectUpload(request: Request, mode: UploadMod
     const expectedPrefix = `${input.assignmentId}/writer/`;
     if (!input.storagePath.startsWith(expectedPrefix)) {
       return new Response("Invalid upload path", { status: 400 });
+    }
+    if (input.screenshotStoragePath && !input.screenshotStoragePath.startsWith(expectedPrefix)) {
+      return new Response("Invalid screenshot upload path", { status: 400 });
     }
 
     const { data: existing, error: existingError } = await supabase
@@ -97,11 +118,11 @@ export async function handleWriterDirectUpload(request: Request, mode: UploadMod
 
     const info = await storage.getFileInfo(input.storagePath);
     if (info.size != null && info.size !== input.fileSize) {
-      storagePathToClean = input.storagePath;
+      pathsToClean.push(input.storagePath);
       throw new Error("Uploaded file size does not match the selected file");
     }
 
-    storagePathToClean = input.storagePath;
+    pathsToClean.push(input.storagePath);
     const { data: fileRow, error: fileError } = await supabase
       .from("files")
       .insert({
@@ -116,11 +137,33 @@ export async function handleWriterDirectUpload(request: Request, mode: UploadMod
         visibility: "internal",
         submission_type: mode === "submission" ? input.submissionType : null,
         reported_word_count: mode === "submission" ? input.reportedWordCount : null,
+        prompt_checked: mode === "submission" ? input.promptChecked : null,
+        ai_content_removed: mode === "submission" ? input.aiContentRemoved : null,
+        justification: mode === "submission" ? input.justification : null,
       })
       .select(mode === "submission" ? "*" : "id, file_name, file_size, mime_type")
       .single();
     if (fileError) throw fileError;
-    storagePathToClean = null;
+    const fileId = (fileRow as unknown as { id: string }).id;
+
+    if (mode === "submission" && input.screenshotStoragePath) {
+      pathsToClean.push(input.screenshotStoragePath);
+      const screenshotInfo = await storage.getFileInfo(input.screenshotStoragePath);
+      const { error: screenshotError } = await supabase.from("files").insert({
+        assignment_id: input.assignmentId,
+        uploader_type: "writer",
+        uploader_name: writer.name,
+        uploaded_by_writer_id: writer.id,
+        file_name: input.screenshotFileName ?? "marks-screenshot.png",
+        storage_path: input.screenshotStoragePath,
+        file_size: input.screenshotFileSize ?? screenshotInfo.size ?? 0,
+        mime_type: input.screenshotMimeType || screenshotInfo.contentType,
+        visibility: "internal",
+        related_submission_id: fileId,
+      });
+      if (screenshotError) throw screenshotError;
+    }
+    pathsToClean.length = 0;
 
     await supabase.from("timeline_events").insert({
       assignment_id: input.assignmentId,
@@ -135,8 +178,8 @@ export async function handleWriterDirectUpload(request: Request, mode: UploadMod
     });
     return Response.json(mode === "submission" ? { ok: true, file: fileRow } : fileRow);
   } catch (error) {
-    if (storagePathToClean) {
-      await storage.deleteFiles([storagePathToClean]).catch(() => undefined);
+    if (pathsToClean.length > 0) {
+      await storage.deleteFiles(pathsToClean).catch(() => undefined);
     }
     console.error(`Writer ${mode} upload failed:`, error);
     return new Response(errorMessage(error), { status: 500 });
