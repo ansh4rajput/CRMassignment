@@ -101,6 +101,10 @@ function WriterAssignmentPage() {
     file: File,
     submissionType: "draft" | "revision" | "final",
     reportedWordCount: number,
+    promptChecked: boolean,
+    aiContentRemoved: boolean,
+    justification: string,
+    marksScreenshot: Blob,
   ) {
     setUploading(true);
 
@@ -112,6 +116,10 @@ function WriterAssignmentPage() {
         file,
         submissionType,
         reportedWordCount,
+        promptChecked,
+        aiContentRemoved,
+        justification,
+        marksScreenshot,
       });
 
       toast.success("Assignment submitted successfully");
