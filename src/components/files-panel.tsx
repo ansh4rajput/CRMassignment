@@ -40,6 +40,10 @@ export type FileItem = {
   verified_word_count?: number | null;
   counts_toward_completed_total?: boolean;
   word_count_verified_at?: string | null;
+  prompt_checked?: boolean | null;
+  ai_content_removed?: boolean | null;
+  justification?: string | null;
+  related_submission_id?: string | null;
 };
 
 type Props = {
@@ -209,6 +213,7 @@ function FileRow({
 function GroupedFileRow({
   file,
   sourceLabel,
+  screenshot,
   onPreview,
   onDownload,
   onDelete,
@@ -216,12 +221,15 @@ function GroupedFileRow({
 }: {
   file: FileItem;
   sourceLabel: string;
+  screenshot?: FileItem;
   onPreview?: (file: FileItem) => Promise<void>;
   onDownload: (file: FileItem) => Promise<void>;
   onDelete?: (file: FileItem) => Promise<void>;
   onVerifyWriterSubmission?: (file: FileItem) => Promise<void>;
 }) {
   const Icon = fileIcon(file);
+  const [justificationExpanded, setJustificationExpanded] = useState(false);
+  const isSubmission = file.uploader_type === "writer" && file.submission_type != null;
   return (
     <div className="flex flex-wrap items-center gap-3 px-4 py-3 sm:flex-nowrap">
       <div className="grid size-10 shrink-0 place-items-center rounded-xl bg-accent">
@@ -260,6 +268,57 @@ function GroupedFileRow({
               </span>
             )}
           </div>
+        )}
+        {isSubmission && (
+          <div className="mt-1.5 flex flex-wrap items-center gap-1.5 text-xs">
+            <span
+              className={cn(
+                "rounded-full px-2 py-0.5",
+                file.prompt_checked
+                  ? "bg-emerald-100 text-emerald-800"
+                  : "bg-muted text-muted-foreground",
+              )}
+            >
+              {file.prompt_checked ? "✓" : "✗"} Prompt checked
+            </span>
+            <span
+              className={cn(
+                "rounded-full px-2 py-0.5",
+                file.ai_content_removed
+                  ? "bg-emerald-100 text-emerald-800"
+                  : "bg-muted text-muted-foreground",
+              )}
+            >
+              {file.ai_content_removed ? "✓" : "✗"} AI removed
+            </span>
+            {screenshot && onPreview && (
+              <button
+                type="button"
+                className="flex items-center gap-1 rounded-full border border-border px-2 py-0.5 text-muted-foreground hover:text-foreground"
+                onClick={() => onPreview(screenshot)}
+                title="View marks screenshot"
+              >
+                <ImageIcon className="size-3.5" /> Marks screenshot
+              </button>
+            )}
+          </div>
+        )}
+        {isSubmission && file.justification && (
+          <p
+            className={cn(
+              "mt-1.5 text-xs text-muted-foreground",
+              !justificationExpanded && "line-clamp-2",
+            )}
+          >
+            <button
+              type="button"
+              className="mr-1 font-medium text-foreground hover:underline"
+              onClick={() => setJustificationExpanded((v) => !v)}
+            >
+              Justification:
+            </button>
+            {file.justification}
+          </p>
         )}
       </div>
       <div className="flex items-center gap-1.5">
@@ -332,11 +391,17 @@ export function FilesPanel({
   const [showAll, setShowAll] = useState(false);
   const [preview, setPreview] = useState<PreviewState | null>(null);
   const [uploaderFilter, setUploaderFilter] = useState<UploaderFilter>("all");
+
+  const screenshotBySubmissionId = new Map<string, FileItem>();
+  for (const file of files) {
+    if (file.related_submission_id) screenshotBySubmissionId.set(file.related_submission_id, file);
+  }
+  const visibleFiles = files.filter((file) => !file.related_submission_id);
   const displayedFiles = groupedByUploader
-    ? files.filter(
+    ? visibleFiles.filter(
         (file) => file.uploader_type !== "writer" || !writerChatAttachmentIds.includes(file.id),
       )
-    : files;
+    : visibleFiles;
 
   const onDrop = useCallback(
     async (accepted: File[]) => {
@@ -492,6 +557,7 @@ export function FilesPanel({
                           key={file.id}
                           file={file}
                           sourceLabel={group.singular}
+                          screenshot={screenshotBySubmissionId.get(file.id)}
                           onPreview={onPreview ? openPreview : undefined}
                           onDownload={download}
                           onDelete={onDelete}
@@ -504,13 +570,13 @@ export function FilesPanel({
               );
             })}
           </div>
-        ) : files.length === 0 ? (
+        ) : visibleFiles.length === 0 ? (
           <div className="card-soft p-8 text-center text-sm text-muted-foreground">
             No files yet.
           </div>
         ) : (
           (() => {
-            const [latest, ...rest] = files;
+            const [latest, ...rest] = visibleFiles;
             const LatestIcon = fileIcon(latest);
             return (
               <div className="space-y-3">
