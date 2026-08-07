@@ -18,11 +18,13 @@ import {
   recordPayment,
   deletePayment,
   updateAssignmentDeadline,
+  updateClientChatWriterVisibility,
   type PaymentRow,
 } from "@/lib/assignments.functions";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
 import { Input } from "@/components/ui/input";
+import { Switch } from "@/components/ui/switch";
 import { Label } from "@/components/ui/label";
 import {
   Select,
@@ -83,6 +85,7 @@ function AssignmentDetailPage() {
   const doSendMessage = useServerFn(sendStaffMessage);
   const doDeleteAssignment = useServerFn(deleteAssignmentFn);
   const doUpdateNotes = useServerFn(updateAssignmentNotes);
+  const doUpdateChatVisibility = useServerFn(updateClientChatWriterVisibility);
   const doDeleteFile = useServerFn(deleteAssignmentFile);
   const doGetDownloadUrl = useServerFn(getStaffFileDownloadUrl);
   const doVerifySubmission = useServerFn(verifySubmissionWordCount);
@@ -248,6 +251,16 @@ function AssignmentDetailPage() {
     refetchA();
   }
 
+  async function toggleClientChatVisibility(visible: boolean) {
+    try {
+      await doUpdateChatVisibility({ data: { id, visible } });
+      toast.success(visible ? "Chat is now visible to the writer" : "Chat is now hidden from the writer");
+      refetchA();
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : "Failed");
+    }
+  }
+
   async function deleteFile(f: FileItem) {
     await doDeleteFile({ data: { fileId: f.id } });
     refetchFiles();
@@ -396,6 +409,16 @@ function AssignmentDetailPage() {
         </TabsContent>
 
         <TabsContent value="chat" className="mt-5">
+          <div className="mb-3 flex items-center justify-end gap-2 text-sm">
+            <label htmlFor="client-chat-visible-to-writer" className="text-muted-foreground">
+              Show chat to writer
+            </label>
+            <Switch
+              id="client-chat-visible-to-writer"
+              checked={a?.client_chat_visible_to_writer ?? true}
+              onCheckedChange={toggleClientChatVisibility}
+            />
+          </div>
           <ChatPanel
             me={{ type: "staff", name: staffName }}
             send={sendMessage}
