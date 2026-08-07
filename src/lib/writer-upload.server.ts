@@ -4,6 +4,7 @@ import * as storage from "@/lib/storage.server";
 import * as writerAuth from "@/lib/writerFun/writer-auth.server";
 
 const MAX_FILE_SIZE = 50 * 1024 * 1024;
+const MARKS_MAX_FILE_SIZE = 10 * 1024 * 1024;
 const baseSchema = z.object({
   assignmentId: z.string().uuid(),
   writerToken: z.string().min(20),
@@ -16,15 +17,18 @@ const baseSchema = z.object({
   aiContentRemoved: z.boolean().optional(),
   justification: z.string().trim().max(2000).optional(),
 });
+const screenshotSchema = z.object({
+  storagePath: z.string().min(1).max(1200),
+  fileName: z.string().trim().min(1).max(500),
+  fileSize: z.number().int().positive().max(MARKS_MAX_FILE_SIZE),
+  mimeType: z.string().max(250).nullable(),
+});
 const requestSchema = z.discriminatedUnion("action", [
   baseSchema.extend({ action: z.literal("prepare") }),
   baseSchema.extend({
     action: z.literal("finalize"),
     storagePath: z.string().min(1).max(1200),
-    screenshotStoragePath: z.string().min(1).max(1200).optional(),
-    screenshotFileName: z.string().trim().min(1).max(500).optional(),
-    screenshotFileSize: z.number().int().positive().max(MAX_FILE_SIZE).optional(),
-    screenshotMimeType: z.string().max(250).nullable().optional(),
+    screenshots: z.array(screenshotSchema).optional(),
   }),
 ]);
 
@@ -81,16 +85,13 @@ export async function handleWriterDirectUpload(request: Request, mode: UploadMod
           status: 400,
         });
       }
-      if (!input.promptChecked || !input.aiContentRemoved) {
-        return new Response("Confirm the prompt check and AI-content check before submitting", {
+      if (input.promptChecked === undefined || input.aiContentRemoved === undefined) {
+        return new Response("Answer both prompt-check and AI-check questions before submitting", {
           status: 400,
         });
       }
-      if (!input.justification) {
-        return new Response("Add a short justification for this submission", { status: 400 });
-      }
-      if (!input.screenshotStoragePath) {
-        return new Response("Paste a screenshot of the marks before submitting", { status: 400 });
+      if (!input.screenshots || input.screenshots.length === 0) {
+        return new Response("Attach at least one marks file before submitting", { status: 400 });
       }
     }
 
@@ -103,7 +104,7 @@ export async function handleWriterDirectUpload(request: Request, mode: UploadMod
     if (!input.storagePath.startsWith(expectedPrefix)) {
       return new Response("Invalid upload path", { status: 400 });
     }
-    if (input.screenshotStoragePath && !input.screenshotStoragePath.startsWith(expectedPrefix)) {
+    if (input.screenshots?.some((s) => !s.storagePath.startsWith(expectedPrefix))) {
       return new Response("Invalid screenshot upload path", { status: 400 });
     }
 
@@ -146,22 +147,24 @@ export async function handleWriterDirectUpload(request: Request, mode: UploadMod
     if (fileError) throw fileError;
     const fileId = (fileRow as unknown as { id: string }).id;
 
-    if (mode === "submission" && input.screenshotStoragePath) {
-      pathsToClean.push(input.screenshotStoragePath);
-      const screenshotInfo = await storage.getFileInfo(input.screenshotStoragePath);
-      const { error: screenshotError } = await supabase.from("files").insert({
-        assignment_id: input.assignmentId,
-        uploader_type: "writer",
-        uploader_name: writer.name,
-        uploaded_by_writer_id: writer.id,
-        file_name: input.screenshotFileName ?? "marks-screenshot.png",
-        storage_path: input.screenshotStoragePath,
-        file_size: input.screenshotFileSize ?? screenshotInfo.size ?? 0,
-        mime_type: input.screenshotMimeType || screenshotInfo.contentType,
-        visibility: "internal",
-        related_submission_id: fileId,
-      });
-      if (screenshotError) throw screenshotError;
+    if (mode === "submission" && input.screenshots) {
+      for (const screenshot of input.screenshots) {
+        pathsToClean.push(screenshot.storagePath);
+        const screenshotInfo = await storage.getFileInfo(screenshot.storagePath);
+        const { error: screenshotError } = await supabase.from("files").insert({
+          assignment_id: input.assignmentId,
+          uploader_type: "writer",
+          uploader_name: writer.name,
+          uploaded_by_writer_id: writer.id,
+          file_name: screenshot.fileName,
+          storage_path: screenshot.storagePath,
+          file_size: screenshot.fileSize ?? screenshotInfo.size ?? 0,
+          mime_type: screenshot.mimeType || screenshotInfo.contentType,
+          visibility: "internal",
+          related_submission_id: fileId,
+        });
+        if (screenshotError) throw screenshotError;
+      }
     }
     pathsToClean.length = 0;
 
