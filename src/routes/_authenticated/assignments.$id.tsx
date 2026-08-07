@@ -157,6 +157,11 @@ function AssignmentDetailPage() {
     ]);
   }
 
+  async function shareFileWithClient(file: FileItem, note: string) {
+    await sendMessage(note, file.id);
+    await refetchMessages();
+  }
+
   async function uploadClientChatAttachment(file: File): Promise<ChatAttachment> {
     const uploaded = (await uploadStaffFile(id, file, "internal")) as {
       id: string;
@@ -455,6 +460,7 @@ function AssignmentDetailPage() {
             onDownload={async (f) => (await doGetDownloadUrl({ data: { fileId: f.id } })).url}
             onDelete={deleteFile}
             onVerifyWriterSubmission={verifyWriterSubmission}
+            onShareWithClient={shareFileWithClient}
           />
         </TabsContent>
 
