@@ -372,7 +372,12 @@ function WriterAssignmentPage() {
           </TabsContent>
 
           <TabsContent value="documents" className="mt-5">
-            <WriterDocuments files={data.files} onPreview={previewFile} onDownload={downloadFile} />
+            <WriterDocuments
+              files={data.files}
+              submissions={data.submissions ?? []}
+              onPreview={previewFile}
+              onDownload={downloadFile}
+            />
           </TabsContent>
 
           <TabsContent value="submissions" className="mt-5">
