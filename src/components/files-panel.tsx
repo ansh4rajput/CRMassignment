@@ -213,7 +213,7 @@ function FileRow({
 function GroupedFileRow({
   file,
   sourceLabel,
-  screenshot,
+  screenshots,
   onPreview,
   onDownload,
   onDelete,
@@ -221,7 +221,7 @@ function GroupedFileRow({
 }: {
   file: FileItem;
   sourceLabel: string;
-  screenshot?: FileItem;
+  screenshots?: FileItem[];
   onPreview?: (file: FileItem) => Promise<void>;
   onDownload: (file: FileItem) => Promise<void>;
   onDelete?: (file: FileItem) => Promise<void>;
@@ -291,16 +291,18 @@ function GroupedFileRow({
             >
               {file.ai_content_removed ? "✓" : "✗"} AI removed
             </span>
-            {screenshot && onPreview && (
-              <button
-                type="button"
-                className="flex items-center gap-1 rounded-full border border-border px-2 py-0.5 text-muted-foreground hover:text-foreground"
-                onClick={() => onPreview(screenshot)}
-                title="View marks screenshot"
-              >
-                <ImageIcon className="size-3.5" /> Marks screenshot
-              </button>
-            )}
+            {onPreview &&
+              screenshots?.map((screenshot) => (
+                <button
+                  key={screenshot.id}
+                  type="button"
+                  className="flex items-center gap-1 rounded-full border border-border px-2 py-0.5 text-muted-foreground hover:text-foreground"
+                  onClick={() => onPreview(screenshot)}
+                  title={`View ${screenshot.file_name}`}
+                >
+                  <ImageIcon className="size-3.5" /> Marks file
+                </button>
+              ))}
           </div>
         )}
         {isSubmission && file.justification && (
@@ -392,9 +394,13 @@ export function FilesPanel({
   const [preview, setPreview] = useState<PreviewState | null>(null);
   const [uploaderFilter, setUploaderFilter] = useState<UploaderFilter>("all");
 
-  const screenshotBySubmissionId = new Map<string, FileItem>();
+  const screenshotsBySubmissionId = new Map<string, FileItem[]>();
   for (const file of files) {
-    if (file.related_submission_id) screenshotBySubmissionId.set(file.related_submission_id, file);
+    if (file.related_submission_id) {
+      const existing = screenshotsBySubmissionId.get(file.related_submission_id);
+      if (existing) existing.push(file);
+      else screenshotsBySubmissionId.set(file.related_submission_id, [file]);
+    }
   }
   const visibleFiles = files.filter((file) => !file.related_submission_id);
   const displayedFiles = groupedByUploader
@@ -557,7 +563,7 @@ export function FilesPanel({
                           key={file.id}
                           file={file}
                           sourceLabel={group.singular}
-                          screenshot={screenshotBySubmissionId.get(file.id)}
+                          screenshots={screenshotsBySubmissionId.get(file.id)}
                           onPreview={onPreview ? openPreview : undefined}
                           onDownload={download}
                           onDelete={onDelete}
