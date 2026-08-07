@@ -31,6 +31,7 @@ export interface AssignmentRow {
   progress: number;
   created_at: string;
   updated_at: string;
+  client_chat_visible_to_writer: boolean;
 }
 
 export interface MessageRow {
@@ -408,6 +409,19 @@ export const updateAssignmentNotes = createServerFn({ method: "POST" })
     const { error } = await supabase
       .from("assignments")
       .update({ internal_notes: data.internalNotes })
+      .eq("id", data.id);
+    if (error) throw error;
+    return { ok: true };
+  });
+
+export const updateClientChatWriterVisibility = createServerFn({ method: "POST" })
+  .validator(z.object({ id: z.string(), visible: z.boolean() }))
+  .handler(async ({ data }) => {
+    const { supabase, requireStaffUser } = await serverDeps();
+    await requireStaffUser();
+    const { error } = await supabase
+      .from("assignments")
+      .update({ client_chat_visible_to_writer: data.visible })
       .eq("id", data.id);
     if (error) throw error;
     return { ok: true };
