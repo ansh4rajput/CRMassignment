@@ -104,7 +104,7 @@ function WriterAssignmentPage() {
     promptChecked: boolean,
     aiContentRemoved: boolean,
     justification: string,
-    marksScreenshot: Blob,
+    marksFiles: (File | Blob)[],
   ) {
     setUploading(true);
 
@@ -119,7 +119,7 @@ function WriterAssignmentPage() {
         promptChecked,
         aiContentRemoved,
         justification,
-        marksScreenshot,
+        marksFiles,
       });
 
       toast.success("Assignment submitted successfully");
