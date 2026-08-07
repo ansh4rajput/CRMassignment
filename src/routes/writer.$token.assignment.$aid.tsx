@@ -211,14 +211,15 @@ function WriterAssignmentPage() {
   }
 
   async function previewChatFile(fileId: string) {
-    const file = data?.files.find((item) => item.id === fileId);
+    const attachment = data?.messages.find((message) => message.attachment?.id === fileId)
+      ?.attachment;
 
-    if (!file) {
-      toast.error("This attachment has not been approved for Writer access.");
+    if (!attachment) {
+      toast.error("This attachment is not available.");
       return;
     }
 
-    await previewFile(file);
+    await previewFile(attachment as unknown as FileRow);
   }
 
   async function downloadFile(fileId: string, fileName: string) {
@@ -352,7 +353,11 @@ function WriterAssignmentPage() {
           </TabsList>
 
           <TabsContent value="chat" className="mt-5">
-            <WriterReadonlyChat messages={data.messages} onPreview={previewChatFile} />
+            <WriterReadonlyChat
+              messages={data.messages}
+              onPreview={previewChatFile}
+              onDownload={downloadFile}
+            />
           </TabsContent>
 
           <TabsContent value="admin-chat" className="mt-5">
