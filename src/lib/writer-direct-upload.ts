@@ -1,4 +1,5 @@
 const MAX_FILE_SIZE = 50 * 1024 * 1024;
+const MARKS_MAX_FILE_SIZE = 10 * 1024 * 1024;
 
 type UploadResult = {
   id: string;
@@ -70,11 +71,14 @@ export async function uploadWriterFileDirect(input: {
   promptChecked?: boolean;
   aiContentRemoved?: boolean;
   justification?: string;
-  marksScreenshot?: Blob;
+  marksFiles?: (File | Blob)[];
 }): Promise<UploadResult> {
   if (input.file.size === 0) throw new Error("The selected file is empty");
   if (input.file.size > MAX_FILE_SIZE) {
     throw new Error("File exceeds the 50 MB upload limit");
+  }
+  if (input.marksFiles?.some((f) => f.size > MARKS_MAX_FILE_SIZE)) {
+    throw new Error("Marks file exceeds the 10 MB upload limit");
   }
 
   const storagePath = await prepareAndUpload(
@@ -85,17 +89,28 @@ export async function uploadWriterFileDirect(input: {
     input.file.name,
   );
 
-  let screenshotStoragePath: string | undefined;
-  let screenshotFileName: string | undefined;
-  if (input.marksScreenshot) {
-    screenshotFileName = `marks-screenshot-${Date.now()}.png`;
-    screenshotStoragePath = await prepareAndUpload(
+  const screenshots: Array<{
+    storagePath: string;
+    fileName: string;
+    fileSize: number;
+    mimeType: string | null;
+  }> = [];
+  for (const marksFile of input.marksFiles ?? []) {
+    const fileName =
+      marksFile instanceof File ? marksFile.name : `marks-screenshot-${Date.now()}.png`;
+    const marksStoragePath = await prepareAndUpload(
       input.endpoint,
       input.assignmentId,
       input.writerToken,
-      input.marksScreenshot,
-      screenshotFileName,
+      marksFile,
+      fileName,
     );
+    screenshots.push({
+      storagePath: marksStoragePath,
+      fileName,
+      fileSize: marksFile.size,
+      mimeType: marksFile.type || null,
+    });
   }
 
   const finalizeResponse = await fetch(input.endpoint, {
@@ -114,10 +129,7 @@ export async function uploadWriterFileDirect(input: {
       aiContentRemoved: input.aiContentRemoved,
       justification: input.justification,
       storagePath,
-      screenshotStoragePath,
-      screenshotFileName,
-      screenshotFileSize: input.marksScreenshot?.size,
-      screenshotMimeType: input.marksScreenshot?.type || null,
+      screenshots,
     }),
   });
   if (!finalizeResponse.ok) {
