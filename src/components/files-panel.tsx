@@ -18,11 +18,28 @@ import {
   PenTool,
   UserRound,
   ShieldCheck,
+  Send,
+  CheckCircle2,
+  X,
 } from "lucide-react";
 import { toast } from "sonner";
 import { formatBytes, formatDateTime } from "@/lib/format";
 import { cn } from "@/lib/utils";
-import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
+import { Textarea } from "@/components/ui/textarea";
 import { OfficeFilePreview } from "@/components/office-file-preview";
 
 export type FileItem = {
@@ -57,6 +74,7 @@ type Props = {
   uploadLabel?: string;
   writerChatAttachmentIds?: string[];
   onVerifyWriterSubmission?: (file: FileItem) => Promise<void>;
+  onShareWithClient?: (file: FileItem, note: string) => Promise<void>;
 };
 
 type UploaderFilter = "all" | "client" | "writer" | "staff";
@@ -210,6 +228,37 @@ function FileRow({
   );
 }
 
+function ShareBadgeMenu({ file, onOpenShare }: { file: FileItem; onOpenShare: (file: FileItem) => void }) {
+  const isShared = file.visibility === "shared";
+  return (
+    <DropdownMenu>
+      <DropdownMenuTrigger asChild>
+        <button
+          type="button"
+          className={cn(
+            "rounded-full border px-2 py-0.5 text-[10px] font-medium",
+            isShared
+              ? "border-success/30 bg-success/10 text-success hover:bg-success/20"
+              : "border-amber-300 bg-amber-50 text-amber-700 hover:bg-amber-100",
+          )}
+        >
+          {isShared ? "Shared" : "Internal"}
+        </button>
+      </DropdownMenuTrigger>
+      <DropdownMenuContent align="end">
+        <DropdownMenuItem
+          onSelect={(event) => {
+            event.preventDefault();
+            setTimeout(() => onOpenShare(file), 0);
+          }}
+        >
+          <Send /> {isShared ? "Share again" : "Share to client"}
+        </DropdownMenuItem>
+      </DropdownMenuContent>
+    </DropdownMenu>
+  );
+}
+
 function GroupedFileRow({
   file,
   sourceLabel,
@@ -218,6 +267,7 @@ function GroupedFileRow({
   onDownload,
   onDelete,
   onVerifyWriterSubmission,
+  onOpenShare,
 }: {
   file: FileItem;
   sourceLabel: string;
@@ -226,6 +276,7 @@ function GroupedFileRow({
   onDownload: (file: FileItem) => Promise<void>;
   onDelete?: (file: FileItem) => Promise<void>;
   onVerifyWriterSubmission?: (file: FileItem) => Promise<void>;
+  onOpenShare?: (file: FileItem) => void;
 }) {
   const Icon = fileIcon(file);
   const [justificationExpanded, setJustificationExpanded] = useState(false);
@@ -334,16 +385,17 @@ function GroupedFileRow({
         <span className="hidden rounded-full border border-border bg-muted px-2 py-0.5 text-[10px] font-medium sm:inline-flex">
           {sourceLabel}
         </span>
-        <span
-          className={cn(
-            "rounded-full border px-2 py-0.5 text-[10px] font-medium",
-            file.visibility === "shared"
-              ? "border-success/30 bg-success/10 text-success"
-              : "border-amber-300 bg-amber-50 text-amber-700",
-          )}
-        >
-          {file.visibility === "shared" ? "Shared" : "Internal"}
-        </span>
+        {onOpenShare ? (
+          <ShareBadgeMenu file={file} onOpenShare={onOpenShare} />
+        ) : file.visibility === "shared" ? (
+          <span className="rounded-full border border-success/30 bg-success/10 px-2 py-0.5 text-[10px] font-medium text-success">
+            Shared
+          </span>
+        ) : (
+          <span className="rounded-full border border-amber-300 bg-amber-50 px-2 py-0.5 text-[10px] font-medium text-amber-700">
+            Internal
+          </span>
+        )}
         {onPreview && (
           <Button variant="ghost" size="icon" onClick={() => onPreview(file)}>
             <Eye className="size-4" />
@@ -388,11 +440,31 @@ export function FilesPanel({
   uploadLabel = "Drop files or click to browse",
   writerChatAttachmentIds = [],
   onVerifyWriterSubmission,
+  onShareWithClient,
 }: Props) {
   const [uploading, setUploading] = useState(false);
   const [showAll, setShowAll] = useState(false);
   const [preview, setPreview] = useState<PreviewState | null>(null);
   const [uploaderFilter, setUploaderFilter] = useState<UploaderFilter>("all");
+  const [shareTarget, setShareTarget] = useState<FileItem | null>(null);
+  const [shareNote, setShareNote] = useState("");
+  const [sharing, setSharing] = useState(false);
+  const [shareBanner, setShareBanner] = useState<string | null>(null);
+
+  async function confirmShare() {
+    if (!shareTarget || !onShareWithClient) return;
+    setSharing(true);
+    try {
+      await onShareWithClient(shareTarget, shareNote.trim());
+      setShareBanner("File has been shared with the client successfully.");
+      setShareTarget(null);
+      setShareNote("");
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : "Failed to share with client");
+    } finally {
+      setSharing(false);
+    }
+  }
 
   const screenshotsBySubmissionId = new Map<string, FileItem[]>();
   for (const file of files) {
@@ -503,6 +575,23 @@ export function FilesPanel({
           </div>
         )}
 
+        {shareBanner && (
+          <div className="flex items-center justify-between gap-3 rounded-xl border border-success/30 bg-success/10 px-4 py-2.5 text-sm text-success">
+            <div className="flex items-center gap-2">
+              <CheckCircle2 className="size-4 shrink-0" />
+              {shareBanner}
+            </div>
+            <button
+              type="button"
+              onClick={() => setShareBanner(null)}
+              aria-label="Dismiss"
+              className="shrink-0 text-success/70 hover:text-success"
+            >
+              <X className="size-4" />
+            </button>
+          </div>
+        )}
+
         {canUpload && (!groupedByUploader || uploaderFilter === "staff") && (
           <div
             {...getRootProps()}
@@ -568,6 +657,7 @@ export function FilesPanel({
                           onDownload={download}
                           onDelete={onDelete}
                           onVerifyWriterSubmission={onVerifyWriterSubmission}
+                          onOpenShare={onShareWithClient ? setShareTarget : undefined}
                         />
                       ))}
                     </div>
@@ -696,6 +786,75 @@ export function FilesPanel({
           })()
         )}
       </div>
+
+      <Dialog
+        open={shareTarget !== null}
+        onOpenChange={(open) => {
+          if (!open && !sharing) {
+            setShareTarget(null);
+            setShareNote("");
+          }
+        }}
+      >
+        <DialogContent className="sm:max-w-md">
+          {shareTarget && (
+            <>
+              <DialogHeader>
+                <DialogTitle>Share file to client</DialogTitle>
+                <DialogDescription>You are about to share this file with the client.</DialogDescription>
+              </DialogHeader>
+              <div className="flex items-center gap-3 rounded-xl border border-border bg-muted/40 p-3">
+                <div className="grid size-9 shrink-0 place-items-center rounded-lg bg-accent">
+                  {(() => {
+                    const Icon = fileIcon(shareTarget);
+                    return <Icon className="size-4" />;
+                  })()}
+                </div>
+                <div className="min-w-0 flex-1">
+                  <div className="truncate text-sm font-medium">{shareTarget.file_name}</div>
+                  <div className="mt-0.5 truncate text-xs text-muted-foreground">
+                    {formatBytes(shareTarget.file_size)} · {formatDateTime(shareTarget.created_at)}
+                  </div>
+                </div>
+              </div>
+              <div className="space-y-1.5">
+                <label className="text-sm font-medium">Add a message for the client (optional)</label>
+                <Textarea
+                  rows={3}
+                  maxLength={500}
+                  placeholder="Type your message here..."
+                  value={shareNote}
+                  onChange={(event) => setShareNote(event.target.value)}
+                />
+                <div className="text-right text-xs text-muted-foreground">
+                  {shareNote.length}/500
+                </div>
+              </div>
+              <DialogFooter>
+                <Button
+                  type="button"
+                  variant="outline"
+                  disabled={sharing}
+                  onClick={() => {
+                    setShareTarget(null);
+                    setShareNote("");
+                  }}
+                >
+                  Cancel
+                </Button>
+                <Button type="button" disabled={sharing} onClick={confirmShare}>
+                  {sharing ? (
+                    <Loader2 className="size-4 animate-spin" />
+                  ) : (
+                    <Send className="size-4" />
+                  )}
+                  Share to client
+                </Button>
+              </DialogFooter>
+            </>
+          )}
+        </DialogContent>
+      </Dialog>
 
       <Dialog open={preview !== null} onOpenChange={(open) => !open && setPreview(null)}>
         <DialogContent className="grid h-[92vh] w-[96vw] max-w-6xl grid-rows-[auto_minmax(0,1fr)] gap-0 overflow-hidden p-0 sm:rounded-2xl">
