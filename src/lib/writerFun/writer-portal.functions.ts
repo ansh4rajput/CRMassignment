@@ -376,7 +376,8 @@ export const getWriterPortalAssignment = createServerFn({
             priority,
             word_count,
             assessment_type,
-            updated_at
+            updated_at,
+            client_chat_visible_to_writer
           `,
       )
       .eq("id", data.assignmentId)
@@ -399,18 +400,11 @@ export const getWriterPortalAssignment = createServerFn({
      * 3. Documents approved by the administrator.
      * 4. Files uploaded by this Writer.
      */
-    const [
-      { data: client, error: clientError },
-      { data: messages, error: messageError },
-      { data: access, error: accessError },
-      { data: submissions, error: submissionError },
-    ] = await Promise.all([
-      supabase.from("clients").select("name").eq("id", assignment.client_id).maybeSingle(),
-
-      supabase
-        .from("messages")
-        .select(
-          `
+    const messagesQuery = assignment.client_chat_visible_to_writer
+      ? supabase
+          .from("messages")
+          .select(
+            `
               id,
               assignment_id,
               client_id,
@@ -421,12 +415,23 @@ export const getWriterPortalAssignment = createServerFn({
               visible_to_writer,
               created_at
             `,
-        )
-        .eq("assignment_id", assignment.id)
-        .eq("visible_to_writer", true)
-        .order("created_at", {
-          ascending: true,
-        }),
+          )
+          .eq("assignment_id", assignment.id)
+          .eq("visible_to_writer", true)
+          .order("created_at", {
+            ascending: true,
+          })
+      : Promise.resolve({ data: [], error: null });
+
+    const [
+      { data: client, error: clientError },
+      { data: messages, error: messageError },
+      { data: access, error: accessError },
+      { data: submissions, error: submissionError },
+    ] = await Promise.all([
+      supabase.from("clients").select("name").eq("id", assignment.client_id).maybeSingle(),
+
+      messagesQuery,
 
       supabase
         .from("writer_file_access")
@@ -475,11 +480,26 @@ export const getWriterPortalAssignment = createServerFn({
       throw approvedFilesError;
     }
 
-    /*
-     * Only approved files may appear as attachments inside
-     * the Writer's read-only chat.
-     */
     const approvedFileMap = new Map((approvedFiles ?? []).map((file) => [file.id, file]));
+
+    /*
+     * Files attached to a message the Writer is already allowed to
+     * see (visible_to_writer) are accessible from that chat too,
+     * even if they were never separately approved as a Document.
+     */
+    const chatAttachmentIds = [
+      ...new Set((messages ?? []).map((message) => message.file_id).filter((id): id is string => Boolean(id))),
+    ];
+    const { data: chatFiles, error: chatFilesError } =
+      chatAttachmentIds.length > 0
+        ? await supabase
+            .from("files")
+            .select("*")
+            .in("id", chatAttachmentIds)
+            .eq("assignment_id", assignment.id)
+        : { data: [], error: null };
+    if (chatFilesError) throw chatFilesError;
+    const chatFileMap = new Map((chatFiles ?? []).map((file) => [file.id, file]));
 
     return {
       writer: {
@@ -504,7 +524,9 @@ export const getWriterPortalAssignment = createServerFn({
       },
 
       messages: (messages ?? []).map((message) => {
-        const attachment = message.file_id ? approvedFileMap.get(message.file_id) : null;
+        const attachment = message.file_id
+          ? (approvedFileMap.get(message.file_id) ?? chatFileMap.get(message.file_id))
+          : null;
 
         return {
           ...message,
@@ -552,7 +574,7 @@ export const getWriterFileUrl = createServerFn({
      */
     const { data: assignment, error: assignmentError } = await supabase
       .from("assignments")
-      .select("id")
+      .select("id, client_chat_visible_to_writer")
       .eq("id", data.assignmentId)
       .eq("assigned_writer_id", writer.id)
       .maybeSingle();
@@ -617,7 +639,25 @@ export const getWriterFileUrl = createServerFn({
     const uploadedByCurrentWriter =
       file.uploader_type === "writer" && file.uploaded_by_writer_id === writer.id;
 
-    if (!approvedByAdministrator && !uploadedByCurrentWriter) {
+    /*
+     * Writers may also access files attached to a client-chat message
+     * they're allowed to see, as long as staff haven't hidden the
+     * whole client chat from this writer via the master switch.
+     */
+    let sharedInVisibleChat = false;
+    if (assignment.client_chat_visible_to_writer) {
+      const { data: chatMessage, error: chatMessageError } = await supabase
+        .from("messages")
+        .select("id")
+        .eq("assignment_id", data.assignmentId)
+        .eq("file_id", data.fileId)
+        .eq("visible_to_writer", true)
+        .maybeSingle();
+      if (chatMessageError) throw chatMessageError;
+      sharedInVisibleChat = Boolean(chatMessage);
+    }
+
+    if (!approvedByAdministrator && !uploadedByCurrentWriter && !sharedInVisibleChat) {
       throw new Error("You do not have access to this file");
     }
 

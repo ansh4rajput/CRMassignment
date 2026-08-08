@@ -101,6 +101,10 @@ function WriterAssignmentPage() {
     file: File,
     submissionType: "draft" | "revision" | "final",
     reportedWordCount: number,
+    promptChecked: boolean,
+    aiContentRemoved: boolean,
+    justification: string,
+    marksFiles: (File | Blob)[],
   ) {
     setUploading(true);
 
@@ -112,6 +116,10 @@ function WriterAssignmentPage() {
         file,
         submissionType,
         reportedWordCount,
+        promptChecked,
+        aiContentRemoved,
+        justification,
+        marksFiles,
       });
 
       toast.success("Assignment submitted successfully");
@@ -203,14 +211,15 @@ function WriterAssignmentPage() {
   }
 
   async function previewChatFile(fileId: string) {
-    const file = data?.files.find((item) => item.id === fileId);
+    const attachment = data?.messages.find((message) => message.attachment?.id === fileId)
+      ?.attachment;
 
-    if (!file) {
-      toast.error("This attachment has not been approved for Writer access.");
+    if (!attachment) {
+      toast.error("This attachment is not available.");
       return;
     }
 
-    await previewFile(file);
+    await previewFile(attachment as unknown as FileRow);
   }
 
   async function downloadFile(fileId: string, fileName: string) {
@@ -344,7 +353,11 @@ function WriterAssignmentPage() {
           </TabsList>
 
           <TabsContent value="chat" className="mt-5">
-            <WriterReadonlyChat messages={data.messages} onPreview={previewChatFile} />
+            <WriterReadonlyChat
+              messages={data.messages}
+              onPreview={previewChatFile}
+              onDownload={downloadFile}
+            />
           </TabsContent>
 
           <TabsContent value="admin-chat" className="mt-5">
@@ -359,7 +372,12 @@ function WriterAssignmentPage() {
           </TabsContent>
 
           <TabsContent value="documents" className="mt-5">
-            <WriterDocuments files={data.files} onPreview={previewFile} onDownload={downloadFile} />
+            <WriterDocuments
+              files={data.files}
+              submissions={data.submissions ?? []}
+              onPreview={previewFile}
+              onDownload={downloadFile}
+            />
           </TabsContent>
 
           <TabsContent value="submissions" className="mt-5">

@@ -31,6 +31,7 @@ export interface AssignmentRow {
   progress: number;
   created_at: string;
   updated_at: string;
+  client_chat_visible_to_writer: boolean;
 }
 
 export interface MessageRow {
@@ -265,6 +266,76 @@ export const createAssignment = createServerFn({ method: "POST" })
     return { id: assignment.id };
   });
 
+export const updateAssignment = createServerFn({ method: "POST" })
+  .validator(
+    z.object({
+      id: z.string(),
+      title: z.string().trim().min(1),
+      description: z.string().trim().nullable(),
+      price: z.number().nullable(),
+      deadline: z.string().datetime().nullable(),
+      status: z.string(),
+      priority: z.string(),
+      wordCount: z.number().int().positive().max(10_000_000).nullable(),
+      assessmentType: z.enum(["dissertation", "ppt", "poster", "other"]),
+      internalNotes: z.string().trim().nullable(),
+    }),
+  )
+  .handler(async ({ data }) => {
+    const { supabase, requireStaffUser } = await serverDeps();
+    const staffUser = await requireStaffUser();
+
+    const { data: current, error: currentError } = await supabase
+      .from("assignments")
+      .select("status, word_count")
+      .eq("id", data.id)
+      .maybeSingle();
+    if (currentError) throw currentError;
+    if (!current) throw new Error("Assignment not found");
+
+    const statusChanged = current.status !== data.status;
+    const wordCountChanged = (current.word_count ?? null) !== data.wordCount;
+
+    const { error } = await supabase
+      .from("assignments")
+      .update({
+        title: data.title,
+        description: data.description,
+        price: data.price,
+        deadline: data.deadline,
+        status: data.status,
+        priority: data.priority,
+        word_count: data.wordCount,
+        assessment_type: data.assessmentType,
+        word_count_updated_at: wordCountChanged
+          ? data.wordCount
+            ? new Date().toISOString()
+            : null
+          : undefined,
+        internal_notes: data.internalNotes,
+        progress: STATUS_PROGRESS[data.status] ?? 0,
+      })
+      .eq("id", data.id);
+    if (error) throw error;
+
+    await supabase.from("timeline_events").insert({
+      assignment_id: data.id,
+      event_type: statusChanged
+        ? data.status === "completed"
+          ? "completed"
+          : "status_changed"
+        : "assignment_updated",
+      description: statusChanged
+        ? `Status changed to ${STATUS_LABEL[data.status] ?? data.status}`
+        : `Assignment details updated by ${staffUser.name}`,
+      actor_type: "staff",
+      actor_name: staffUser.name,
+      visibility: statusChanged ? "shared" : "internal",
+    });
+
+    return { ok: true };
+  });
+
 export const updateAssignmentDeadline = createServerFn({ method: "POST" })
   .validator(
     z.object({
@@ -338,6 +409,19 @@ export const updateAssignmentNotes = createServerFn({ method: "POST" })
     const { error } = await supabase
       .from("assignments")
       .update({ internal_notes: data.internalNotes })
+      .eq("id", data.id);
+    if (error) throw error;
+    return { ok: true };
+  });
+
+export const updateClientChatWriterVisibility = createServerFn({ method: "POST" })
+  .validator(z.object({ id: z.string(), visible: z.boolean() }))
+  .handler(async ({ data }) => {
+    const { supabase, requireStaffUser } = await serverDeps();
+    await requireStaffUser();
+    const { error } = await supabase
+      .from("assignments")
+      .update({ client_chat_visible_to_writer: data.visible })
       .eq("id", data.id);
     if (error) throw error;
     return { ok: true };

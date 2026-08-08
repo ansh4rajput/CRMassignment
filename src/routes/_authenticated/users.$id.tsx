@@ -1,9 +1,15 @@
-import { createFileRoute, Link } from "@tanstack/react-router";
+import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useState } from "react";
 import { useServerFn } from "@tanstack/react-start";
 import { getClient } from "@/lib/clients.functions";
-import { listClientAssignments, createAssignment } from "@/lib/assignments.functions";
+import {
+  listClientAssignments,
+  createAssignment,
+  updateAssignment,
+  deleteAssignment,
+  type AssignmentRow,
+} from "@/lib/assignments.functions";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -23,8 +29,36 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "@/components/ui/alert-dialog";
 import { StatusBadge, PriorityBadge } from "@/components/status-badge";
-import { ArrowLeft, Plus, Copy, Phone, Mail, Loader2, ArrowRight, Pencil } from "lucide-react";
+import {
+  ArrowLeft,
+  Plus,
+  Copy,
+  Phone,
+  Mail,
+  Loader2,
+  Pencil,
+  MoreVertical,
+  ExternalLink,
+  Trash2,
+  TriangleAlert,
+} from "lucide-react";
 import { toast } from "sonner";
 import {
   formatDate,
@@ -51,6 +85,7 @@ function UserDetailPage() {
   const getClientAssignments = useServerFn(listClientAssignments);
   const [open, setOpen] = useState(false);
   const [isEditOpen, setIsEditOpen] = useState(false);
+  const [updatingAssignment, setUpdatingAssignment] = useState<AssignmentRow | null>(null);
 
   const { data: client } = useQuery({
     queryKey: ["client", id],
@@ -162,12 +197,130 @@ function UserDetailPage() {
               </div>
               <div className="flex items-center gap-3">
                 <StatusBadge status={a.status} />
-                <ArrowRight className="size-4 text-muted-foreground" />
+                <AssignmentRowMenu
+                  assignment={a}
+                  onUpdate={() => setUpdatingAssignment(a)}
+                  onDeleted={() => {
+                    qc.invalidateQueries({ queryKey: ["client-assignments", id] });
+                    void invalidateAssignmentDashboards(qc);
+                  }}
+                />
               </div>
             </Link>
           ))}
         </div>
       </section>
+
+      {updatingAssignment && (
+        <Dialog open onOpenChange={(open) => !open && setUpdatingAssignment(null)}>
+          <UpdateAssignmentDialog
+            assignment={updatingAssignment}
+            onUpdated={() => {
+              setUpdatingAssignment(null);
+              qc.invalidateQueries({ queryKey: ["client-assignments", id] });
+              void invalidateAssignmentDashboards(qc);
+            }}
+          />
+        </Dialog>
+      )}
+    </div>
+  );
+}
+
+function AssignmentRowMenu({
+  assignment,
+  onUpdate,
+  onDeleted,
+}: {
+  assignment: AssignmentRow;
+  onUpdate: () => void;
+  onDeleted: () => void;
+}) {
+  const navigate = useNavigate();
+  const removeAssignment = useServerFn(deleteAssignment);
+  const [isDeleteOpen, setIsDeleteOpen] = useState(false);
+  const [isDeleting, setIsDeleting] = useState(false);
+
+  async function handleDelete() {
+    setIsDeleting(true);
+    try {
+      await removeAssignment({ data: { id: assignment.id } });
+      setIsDeleteOpen(false);
+      toast.success("Assignment deleted");
+      onDeleted();
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : "Failed to delete assignment");
+    } finally {
+      setIsDeleting(false);
+    }
+  }
+
+  return (
+    <div onClick={(event) => event.stopPropagation()}>
+      <DropdownMenu>
+        <DropdownMenuTrigger asChild>
+          <Button
+            variant="ghost"
+            size="icon"
+            className="size-8"
+            aria-label={`Actions for ${assignment.title}`}
+            onClick={(event) => event.stopPropagation()}
+          >
+            <MoreVertical className="size-4" />
+          </Button>
+        </DropdownMenuTrigger>
+        <DropdownMenuContent align="end" onClick={(event) => event.stopPropagation()}>
+          <DropdownMenuItem
+            onSelect={() =>
+              void navigate({ to: "/assignments/$id", params: { id: assignment.id } })
+            }
+          >
+            <ExternalLink /> Open
+          </DropdownMenuItem>
+          <DropdownMenuItem onSelect={onUpdate}>
+            <Pencil /> Update
+          </DropdownMenuItem>
+          <DropdownMenuItem
+            className="text-destructive focus:text-destructive"
+            onSelect={() => setIsDeleteOpen(true)}
+          >
+            <Trash2 /> Delete
+          </DropdownMenuItem>
+        </DropdownMenuContent>
+      </DropdownMenu>
+
+      <AlertDialog open={isDeleteOpen} onOpenChange={(open) => !isDeleting && setIsDeleteOpen(open)}>
+        <AlertDialogContent
+          className="max-w-sm text-center sm:text-center"
+          onClick={(event) => event.stopPropagation()}
+        >
+          <div className="mx-auto grid size-11 place-items-center rounded-full bg-destructive/10 text-destructive">
+            <TriangleAlert className="size-6" />
+          </div>
+          <AlertDialogHeader className="text-center sm:text-center">
+            <AlertDialogTitle>Delete this assignment?</AlertDialogTitle>
+            <AlertDialogDescription>
+              This cannot be undone. &quot;{assignment.title}&quot;, its chats, payments, timeline,
+              and files will be permanently deleted.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter className="sm:justify-center">
+            <AlertDialogCancel disabled={isDeleting}>Cancel</AlertDialogCancel>
+            <AlertDialogAction
+              className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
+              disabled={isDeleting}
+              onClick={(event) => {
+                event.preventDefault();
+                event.stopPropagation();
+                void handleDelete();
+              }}
+            >
+              {isDeleting && <Loader2 className="mr-2 size-4 animate-spin" />}
+              Yes, delete assignment
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </div>
   );
 }
@@ -376,6 +529,192 @@ function CreateAssignmentDialog({
         <DialogFooter>
           <Button type="submit" disabled={loading} className="h-11 w-full rounded-full">
             {loading && <Loader2 className="mr-2 size-4 animate-spin" />} Create assignment
+          </Button>
+        </DialogFooter>
+      </form>
+    </DialogContent>
+  );
+}
+
+function dateTimeLocalValue(iso: string | null) {
+  if (!iso) return "";
+  const d = new Date(iso);
+  const pad = (n: number) => String(n).padStart(2, "0");
+  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
+}
+
+function UpdateAssignmentDialog({
+  assignment,
+  onUpdated,
+}: {
+  assignment: AssignmentRow;
+  onUpdated: () => void;
+}) {
+  const doUpdateAssignment = useServerFn(updateAssignment);
+  const [title, setTitle] = useState(assignment.title);
+  const [description, setDescription] = useState(assignment.description ?? "");
+  const [price, setPrice] = useState(assignment.price != null ? String(assignment.price) : "");
+  const [deadline, setDeadline] = useState(dateTimeLocalValue(assignment.deadline));
+  const [status, setStatus] = useState(assignment.status);
+  const [priority, setPriority] = useState(assignment.priority);
+  const [wordCount, setWordCount] = useState(
+    assignment.word_count != null ? String(assignment.word_count) : "",
+  );
+  const [assessmentType, setAssessmentType] = useState<string>(assignment.assessment_type);
+  const [notes, setNotes] = useState(assignment.internal_notes ?? "");
+  const [loading, setLoading] = useState(false);
+
+  async function save(e: React.FormEvent) {
+    e.preventDefault();
+    setLoading(true);
+    try {
+      await doUpdateAssignment({
+        data: {
+          id: assignment.id,
+          title: title.trim(),
+          description: description.trim() || null,
+          price: price ? parseFloat(price) : null,
+          deadline: deadline ? new Date(deadline).toISOString() : null,
+          status,
+          priority,
+          wordCount: wordCount ? Number(wordCount) : null,
+          assessmentType: assessmentType as "dissertation" | "ppt" | "poster" | "other",
+          internalNotes: notes.trim() || null,
+        },
+      });
+      toast.success("Assignment updated");
+      onUpdated();
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : "Failed");
+    } finally {
+      setLoading(false);
+    }
+  }
+
+  return (
+    <DialogContent className="max-h-[90vh] overflow-y-auto rounded-2xl sm:max-w-lg">
+      <DialogHeader>
+        <DialogTitle>Update assignment</DialogTitle>
+      </DialogHeader>
+      <form onSubmit={save} className="space-y-4">
+        <div className="space-y-2">
+          <Label htmlFor="update-title">Title</Label>
+          <Input
+            id="update-title"
+            required
+            value={title}
+            onChange={(e) => setTitle(e.target.value)}
+            className="h-11 rounded-xl"
+          />
+        </div>
+        <div className="space-y-2">
+          <Label htmlFor="update-desc">Description</Label>
+          <Textarea
+            id="update-desc"
+            rows={3}
+            value={description}
+            onChange={(e) => setDescription(e.target.value)}
+            className="rounded-xl"
+          />
+        </div>
+        <div className="grid grid-cols-2 gap-3">
+          <div className="space-y-2">
+            <Label htmlFor="update-price">Price</Label>
+            <Input
+              id="update-price"
+              type="number"
+              step="0.01"
+              value={price}
+              onChange={(e) => setPrice(e.target.value)}
+              className="h-11 rounded-xl"
+            />
+          </div>
+          <div className="space-y-2">
+            <Label htmlFor="update-deadline">Deadline</Label>
+            <Input
+              id="update-deadline"
+              type="datetime-local"
+              value={deadline}
+              onChange={(e) => setDeadline(e.target.value)}
+              className="h-11 rounded-xl"
+            />
+          </div>
+        </div>
+        <div className="grid grid-cols-2 gap-3">
+          <div className="space-y-2">
+            <Label>Status</Label>
+            <Select value={status} onValueChange={setStatus}>
+              <SelectTrigger className="h-11 rounded-xl">
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                {ASSIGNMENT_STATUSES.map((s) => (
+                  <SelectItem key={s} value={s}>
+                    {STATUS_LABEL[s]}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          </div>
+          <div className="space-y-2">
+            <Label>Priority</Label>
+            <Select value={priority} onValueChange={setPriority}>
+              <SelectTrigger className="h-11 rounded-xl">
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                {PRIORITIES.map((p) => (
+                  <SelectItem key={p} value={p} className="capitalize">
+                    {p}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          </div>
+        </div>
+        <div className="grid grid-cols-2 gap-3">
+          <div className="space-y-2">
+            <Label htmlFor="update-word-count">Estimated words (optional)</Label>
+            <Input
+              id="update-word-count"
+              type="number"
+              min={1}
+              step={1}
+              placeholder="e.g. 5000"
+              value={wordCount}
+              onChange={(e) => setWordCount(e.target.value)}
+              className="h-11 rounded-xl"
+            />
+          </div>
+          <div className="space-y-2">
+            <Label>Assessment type</Label>
+            <Select value={assessmentType} onValueChange={setAssessmentType}>
+              <SelectTrigger className="h-11 rounded-xl">
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="dissertation">Dissertation</SelectItem>
+                <SelectItem value="ppt">PPT</SelectItem>
+                <SelectItem value="poster">Poster</SelectItem>
+                <SelectItem value="other">Other</SelectItem>
+              </SelectContent>
+            </Select>
+          </div>
+        </div>
+        <div className="space-y-2">
+          <Label htmlFor="update-notes">Internal notes</Label>
+          <Textarea
+            id="update-notes"
+            rows={2}
+            value={notes}
+            onChange={(e) => setNotes(e.target.value)}
+            placeholder="Only staff can see this"
+            className="rounded-xl"
+          />
+        </div>
+        <DialogFooter>
+          <Button type="submit" disabled={loading} className="h-11 w-full rounded-full">
+            {loading && <Loader2 className="mr-2 size-4 animate-spin" />} Save changes
           </Button>
         </DialogFooter>
       </form>

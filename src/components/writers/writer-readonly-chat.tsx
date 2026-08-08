@@ -1,4 +1,4 @@
-import { Eye, FileText } from "lucide-react";
+import { Download, Eye, FileText } from "lucide-react";
 import type { WriterChatMessage } from "@/lib/writerFun/writers.types";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
@@ -7,9 +7,11 @@ import { formatBytes, formatDateTime, groupByDay } from "@/lib/format";
 export function WriterReadonlyChat({
   messages,
   onPreview,
+  onDownload,
 }: {
   messages: WriterChatMessage[];
   onPreview: (fileId: string) => Promise<void>;
+  onDownload: (fileId: string, fileName: string) => Promise<void>;
 }) {
   const groups = groupByDay(messages);
 
@@ -74,14 +76,26 @@ export function WriterReadonlyChat({
                             {formatBytes(message.attachment.file_size)}
                           </div>
                         </div>
-                        <Button
-                          variant="ghost"
-                          size="sm"
-                          onClick={() => onPreview(message.attachment!.id)}
-                        >
-                          <Eye className="size-4" />
-                          <span className="sr-only">Preview</span>
-                        </Button>
+                        <div className="flex shrink-0 gap-1">
+                          <Button
+                            variant="ghost"
+                            size="sm"
+                            onClick={() => onPreview(message.attachment!.id)}
+                          >
+                            <Eye className="size-4" />
+                            <span className="sr-only">Preview</span>
+                          </Button>
+                          <Button
+                            variant="ghost"
+                            size="sm"
+                            onClick={() =>
+                              onDownload(message.attachment!.id, message.attachment!.file_name)
+                            }
+                          >
+                            <Download className="size-4" />
+                            <span className="sr-only">Download</span>
+                          </Button>
+                        </div>
                       </div>
                     )}
                     <div
