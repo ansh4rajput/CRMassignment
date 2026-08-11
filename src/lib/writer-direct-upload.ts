@@ -70,6 +70,8 @@ export async function uploadWriterFileDirect(input: {
   reportedWordCount?: number;
   promptChecked?: boolean;
   aiContentRemoved?: boolean;
+  propertiesRemoved?: boolean;
+  figuresSourced?: boolean;
   justification?: string;
   marksFiles?: (File | Blob)[];
 }): Promise<UploadResult> {
@@ -127,6 +129,8 @@ export async function uploadWriterFileDirect(input: {
       reportedWordCount: input.reportedWordCount,
       promptChecked: input.promptChecked,
       aiContentRemoved: input.aiContentRemoved,
+      propertiesRemoved: input.propertiesRemoved,
+      figuresSourced: input.figuresSourced,
       justification: input.justification,
       storagePath,
       screenshots,
