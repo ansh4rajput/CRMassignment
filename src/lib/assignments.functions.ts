@@ -53,6 +53,7 @@ export interface MessageRow {
   created_at: string;
   delivered_at: string | null;
   read_at: string | null;
+  writer_seen_at?: string | null;
   /** @deprecated use `attachments` */
   attachment?: ChatAttachmentRow | null;
   attachments?: ChatAttachmentRow[];
