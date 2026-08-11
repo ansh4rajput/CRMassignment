@@ -65,9 +65,9 @@ export function UserEditDialog({ user, open, onOpenChange }: UserEditDialogProps
         queryClient.invalidateQueries({ queryKey: ["assignments"] }),
       ]);
       onOpenChange(false);
-      toast.success("User details updated");
+      toast.success("Client details updated");
     } catch (error) {
-      toast.error(error instanceof Error ? error.message : "Failed to update user");
+      toast.error(error instanceof Error ? error.message : "Failed to update client");
     } finally {
       setIsSaving(false);
     }
@@ -77,8 +77,8 @@ export function UserEditDialog({ user, open, onOpenChange }: UserEditDialogProps
     <Dialog open={open} onOpenChange={(nextOpen) => !isSaving && onOpenChange(nextOpen)}>
       <DialogContent className="rounded-2xl sm:max-w-md">
         <DialogHeader>
-          <DialogTitle>Edit user</DialogTitle>
-          <DialogDescription>Update this user&apos;s contact details.</DialogDescription>
+          <DialogTitle>Edit client</DialogTitle>
+          <DialogDescription>Update this client&apos;s contact details.</DialogDescription>
         </DialogHeader>
         <form onSubmit={handleSubmit} className="space-y-4">
           <div className="space-y-2">

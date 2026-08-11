@@ -2,7 +2,12 @@ import { useRef, useState } from "react";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
 import { useQuery } from "@tanstack/react-query";
-import { getClientAssignment, clientSendMessage, clientGetFileUrl } from "@/lib/portal.functions";
+import {
+  getClientAssignment,
+  clientSendMessage,
+  clientGetFileUrl,
+  clientMarkMessagesRead,
+} from "@/lib/portal.functions";
 import { StatusBadge } from "@/components/status-badge";
 import { ChatPanel, type ChatAttachment } from "@/components/chat-panel";
 import { FilesPanel } from "@/components/files-panel";
@@ -27,6 +32,7 @@ function ClientAssignmentPage() {
   const fetchAssignment = useServerFn(getClientAssignment);
   const sendMsg = useServerFn(clientSendMessage);
   const getUrl = useServerFn(clientGetFileUrl);
+  const markRead = useServerFn(clientMarkMessagesRead);
   const [tab, setTab] = useState("chat");
   const [uploading, setUploading] = useState(false);
   const fileInputRef = useRef<HTMLInputElement>(null);
@@ -67,6 +73,27 @@ function ClientAssignmentPage() {
       file_size: uploaded.fileSize,
       mime_type: uploaded.mimeType,
     };
+  }
+
+  async function previewChatAttachment(attachment: ChatAttachment) {
+    const result = await getUrl({ data: { token, fileId: attachment.id } });
+    window.open(result.url, "_blank", "noopener,noreferrer");
+  }
+
+  async function downloadChatAttachment(attachment: ChatAttachment) {
+    const result = await getUrl({ data: { token, fileId: attachment.id } });
+    const anchor = document.createElement("a");
+    anchor.href = result.url;
+    anchor.download = attachment.file_name;
+    anchor.target = "_blank";
+    anchor.rel = "noopener noreferrer";
+    document.body.appendChild(anchor);
+    anchor.click();
+    anchor.remove();
+  }
+
+  async function markMessagesRead(messageIds: string[]) {
+    await markRead({ data: { token, assignmentId: aid, messageIds } });
   }
 
   async function uploadFile(file: File) {
@@ -132,16 +159,15 @@ function ClientAssignmentPage() {
               me={{ type: "client", name: client.name }}
               initialMessages={messages as never}
               refetch={refetch}
-              send={async (body, fileId) => {
+              send={async (body, fileIds) => {
                 await sendMsg({
-                  data: { token, assignmentId: aid, body, fileId: fileId ?? null },
+                  data: { token, assignmentId: aid, body, fileIds: fileIds ?? [] },
                 });
               }}
               uploadAttachment={uploadClientFile}
-              onOpenAttachment={async (attachment) => {
-                const result = await getUrl({ data: { token, fileId: attachment.id } });
-                window.open(result.url, "_blank", "noopener,noreferrer");
-              }}
+              onPreviewAttachment={previewChatAttachment}
+              onDownloadAttachment={downloadChatAttachment}
+              onMessagesRead={markMessagesRead}
             />
 
             <div className="grid grid-cols-2 gap-3">

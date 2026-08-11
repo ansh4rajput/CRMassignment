@@ -2,27 +2,42 @@ import { createFileRoute, Link } from "@tanstack/react-router";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useMemo, useState } from "react";
 import { useServerFn } from "@tanstack/react-start";
-import { listClients, createClient } from "@/lib/clients.functions";
+import { listClients, createClient, deleteClient } from "@/lib/clients.functions";
 import { UserActionsMenu } from "@/components/users/user-actions-menu";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { Checkbox } from "@/components/ui/checkbox";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger, DialogFooter } from "@/components/ui/dialog";
-import { Plus, Search, Copy, Loader2 } from "lucide-react";
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "@/components/ui/alert-dialog";
+import { Plus, Search, Copy, Loader2, Trash2, TriangleAlert, X } from "lucide-react";
 import { toast } from "sonner";
 import { formatDate } from "@/lib/format";
 import { clientPortalUrl } from "@/lib/staff";
 
-export const Route = createFileRoute("/_authenticated/users/")({
-  head: () => ({ meta: [{ title: "Users — Assignment CRM" }] }),
-  component: UsersPage,
+export const Route = createFileRoute("/_authenticated/clients/")({
+  head: () => ({ meta: [{ title: "Clients — Assignment CRM" }] }),
+  component: ClientsPage,
 });
 
-function UsersPage() {
+function ClientsPage() {
   const qc = useQueryClient();
   const getClients = useServerFn(listClients);
+  const doDeleteClient = useServerFn(deleteClient);
   const [q, setQ] = useState("");
   const [open, setOpen] = useState(false);
+  const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set());
+  const [isBulkDeleteOpen, setIsBulkDeleteOpen] = useState(false);
+  const [isBulkDeleting, setIsBulkDeleting] = useState(false);
 
   const { data: clients = [], isLoading } = useQuery({
     queryKey: ["clients-list"],
@@ -40,20 +55,74 @@ function UsersPage() {
     );
   }, [clients, q]);
 
+  const allSelected = filtered.length > 0 && filtered.every((c) => selectedIds.has(c.id));
+  const selectedAssignmentCount = clients
+    .filter((c) => selectedIds.has(c.id))
+    .reduce((sum, c) => sum + (c.assignment_count ?? 0), 0);
+
+  function toggleSelected(id: string) {
+    setSelectedIds((prev) => {
+      const next = new Set(prev);
+      if (next.has(id)) next.delete(id);
+      else next.add(id);
+      return next;
+    });
+  }
+
+  function toggleSelectAll() {
+    setSelectedIds((prev) => {
+      if (allSelected) return new Set();
+      return new Set(filtered.map((c) => c.id));
+    });
+  }
+
+  async function bulkDelete() {
+    setIsBulkDeleting(true);
+    const targets = clients.filter((c) => selectedIds.has(c.id));
+    const succeeded: string[] = [];
+    const failed: { name: string; reason: string }[] = [];
+
+    for (const client of targets) {
+      try {
+        await doDeleteClient({ data: { id: client.id } });
+        succeeded.push(client.name);
+      } catch (err) {
+        failed.push({
+          name: client.name,
+          reason: err instanceof Error ? err.message : "Failed",
+        });
+      }
+    }
+
+    setIsBulkDeleting(false);
+    setIsBulkDeleteOpen(false);
+    setSelectedIds(new Set());
+    qc.invalidateQueries({ queryKey: ["clients-list"] });
+
+    if (failed.length === 0) {
+      toast.success(`Deleted ${succeeded.length} client${succeeded.length === 1 ? "" : "s"}`);
+    } else {
+      const skippedList = failed.map((f) => `${f.name} (${f.reason})`).join(", ");
+      toast.error(
+        `Deleted ${succeeded.length} of ${targets.length}. Skipped: ${skippedList}`,
+      );
+    }
+  }
+
   return (
     <div className="space-y-6">
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div>
-          <h1 className="text-2xl font-semibold tracking-tight md:text-3xl">Users</h1>
+          <h1 className="text-2xl font-semibold tracking-tight md:text-3xl">Clients</h1>
           <p className="mt-1 text-sm text-muted-foreground">Your clients and their portals.</p>
         </div>
         <Dialog open={open} onOpenChange={setOpen}>
           <DialogTrigger asChild>
             <Button className="h-10 rounded-full px-4">
-              <Plus className="mr-1.5 size-4" /> New User
+              <Plus className="mr-1.5 size-4" /> New Client
             </Button>
           </DialogTrigger>
-          <NewUserDialog
+          <NewClientDialog
             onCreated={() => {
               setOpen(false);
               qc.invalidateQueries({ queryKey: ["clients-list"] });
@@ -72,6 +141,24 @@ function UsersPage() {
         />
       </div>
 
+      {selectedIds.size > 0 && (
+        <div className="flex items-center justify-between gap-3 rounded-xl border border-border bg-muted/40 px-4 py-2.5">
+          <span className="text-sm font-medium">{selectedIds.size} selected</span>
+          <div className="flex items-center gap-2">
+            <Button variant="outline" size="sm" onClick={() => setSelectedIds(new Set())}>
+              <X className="size-3.5" /> Clear
+            </Button>
+            <Button
+              variant="destructive"
+              size="sm"
+              onClick={() => setIsBulkDeleteOpen(true)}
+            >
+              <Trash2 className="size-3.5" /> Delete selected
+            </Button>
+          </div>
+        </div>
+      )}
+
       <div className="card-soft overflow-hidden">
         {isLoading ? (
           <div className="grid place-items-center p-12">
@@ -79,7 +166,7 @@ function UsersPage() {
           </div>
         ) : filtered.length === 0 ? (
           <div className="p-12 text-center">
-            <p className="text-sm text-muted-foreground">{q ? "No matches." : "No users yet. Add your first one."}</p>
+            <p className="text-sm text-muted-foreground">{q ? "No matches." : "No clients yet. Add your first one."}</p>
           </div>
         ) : (
           <>
@@ -88,6 +175,9 @@ function UsersPage() {
               <table className="w-full text-sm">
                 <thead className="bg-muted/40 text-xs uppercase tracking-wide text-muted-foreground">
                   <tr>
+                    <th className="w-10 px-5 py-3 text-left">
+                      <Checkbox checked={allSelected} onCheckedChange={toggleSelectAll} aria-label="Select all" />
+                    </th>
                     <th className="px-5 py-3 text-left">Name</th>
                     <th className="px-5 py-3 text-left">Phone</th>
                     <th className="px-5 py-3 text-left">Email</th>
@@ -99,8 +189,15 @@ function UsersPage() {
                 <tbody className="divide-y divide-border">
                   {filtered.map((c) => (
                     <tr key={c.id} className="transition-colors hover:bg-accent/40">
+                      <td className="px-5 py-3.5">
+                        <Checkbox
+                          checked={selectedIds.has(c.id)}
+                          onCheckedChange={() => toggleSelected(c.id)}
+                          aria-label={`Select ${c.name}`}
+                        />
+                      </td>
                       <td className="px-5 py-3.5 font-medium">
-                        <Link to="/users/$id" params={{ id: c.id }}>{c.name}</Link>
+                        <Link to="/clients/$id" params={{ id: c.id }}>{c.name}</Link>
                       </td>
                       <td className="px-5 py-3.5 text-muted-foreground">{c.phone}</td>
                       <td className="px-5 py-3.5 text-muted-foreground">{c.email ?? "—"}</td>
@@ -118,12 +215,19 @@ function UsersPage() {
             <ul className="divide-y divide-border md:hidden">
               {filtered.map((c) => (
                 <li key={c.id} className="flex items-center justify-between gap-3 px-4 py-3.5">
-                  <Link to="/users/$id" params={{ id: c.id }} className="min-w-0 flex-1">
-                    <div className="truncate text-sm font-medium">{c.name}</div>
-                    <div className="mt-0.5 truncate text-xs text-muted-foreground">
-                      {c.phone} · {c.assignment_count} assignments
-                    </div>
-                  </Link>
+                  <div className="flex min-w-0 flex-1 items-center gap-3">
+                    <Checkbox
+                      checked={selectedIds.has(c.id)}
+                      onCheckedChange={() => toggleSelected(c.id)}
+                      aria-label={`Select ${c.name}`}
+                    />
+                    <Link to="/clients/$id" params={{ id: c.id }} className="min-w-0 flex-1">
+                      <div className="truncate text-sm font-medium">{c.name}</div>
+                      <div className="mt-0.5 truncate text-xs text-muted-foreground">
+                        {c.phone} · {c.assignment_count} assignments
+                      </div>
+                    </Link>
+                  </div>
                   <UserActionsMenu user={c} />
                 </li>
               ))}
@@ -131,11 +235,48 @@ function UsersPage() {
           </>
         )}
       </div>
+
+      <AlertDialog open={isBulkDeleteOpen} onOpenChange={(open) => !isBulkDeleting && setIsBulkDeleteOpen(open)}>
+        <AlertDialogContent className="max-w-sm text-center sm:text-center">
+          <div className="mx-auto grid size-11 place-items-center rounded-full bg-destructive/10 text-destructive">
+            <TriangleAlert className="size-6" />
+          </div>
+          <AlertDialogHeader className="text-center sm:text-center">
+            <AlertDialogTitle>Delete {selectedIds.size} client{selectedIds.size === 1 ? "" : "s"}?</AlertDialogTitle>
+            <AlertDialogDescription>
+              This cannot be undone. Each client&apos;s account, portal access, and general chat
+              will be permanently deleted.
+              {selectedAssignmentCount > 0 && (
+                <>
+                  {" "}
+                  This will also delete {selectedAssignmentCount} assignment
+                  {selectedAssignmentCount === 1 ? "" : "s"} and everything attached to them
+                  (payments, chats, and files).
+                </>
+              )}
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter className="sm:justify-center">
+            <AlertDialogCancel disabled={isBulkDeleting}>Cancel</AlertDialogCancel>
+            <AlertDialogAction
+              className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
+              disabled={isBulkDeleting}
+              onClick={(event) => {
+                event.preventDefault();
+                void bulkDelete();
+              }}
+            >
+              {isBulkDeleting && <Loader2 className="mr-2 size-4 animate-spin" />}
+              Yes, delete selected
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </div>
   );
 }
 
-function NewUserDialog({ onCreated }: { onCreated: () => void }) {
+function NewClientDialog({ onCreated }: { onCreated: () => void }) {
   const doCreateClient = useServerFn(createClient);
   const [name, setName] = useState("");
   const [phone, setPhone] = useState("");
@@ -162,7 +303,7 @@ function NewUserDialog({ onCreated }: { onCreated: () => void }) {
   return (
     <DialogContent className="rounded-2xl sm:max-w-md">
       <DialogHeader>
-        <DialogTitle>{createdToken ? "Share the portal link" : "New user"}</DialogTitle>
+        <DialogTitle>{createdToken ? "Share the portal link" : "New client"}</DialogTitle>
       </DialogHeader>
       {createdToken ? (
         <div className="space-y-4">
@@ -200,7 +341,7 @@ function NewUserDialog({ onCreated }: { onCreated: () => void }) {
           </div>
           <DialogFooter>
             <Button type="submit" disabled={loading} className="h-11 w-full rounded-full">
-              {loading && <Loader2 className="mr-2 size-4 animate-spin" />} Create user & generate link
+              {loading && <Loader2 className="mr-2 size-4 animate-spin" />} Create client & generate link
             </Button>
           </DialogFooter>
         </form>

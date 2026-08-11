@@ -3,11 +3,12 @@ import { z } from "zod";
 import type { MessageRow } from "@/lib/assignments.functions";
 
 async function serverDeps() {
-  const [{ supabase }, { requireStaffUser }] = await Promise.all([
+  const [{ supabase }, { requireStaffUser }, storage] = await Promise.all([
     import("@/lib/supabase.server"),
     import("@/lib/auth-middleware.server"),
+    import("@/lib/storage.server"),
   ]);
-  return { supabase, requireStaffUser };
+  return { supabase, requireStaffUser, storage };
 }
 
 export interface ClientRow {
@@ -90,26 +91,40 @@ export const updateClient = createServerFn({ method: "POST" })
       .select("id")
       .maybeSingle();
 
-    if (error) throw new Error(`Failed to update user: ${error.message}`);
-    if (!client) throw new Error("User not found");
+    if (error) throw new Error(`Failed to update client: ${error.message}`);
+    if (!client) throw new Error("Client not found");
     return { ok: true };
   });
 
 export const deleteClient = createServerFn({ method: "POST" })
   .validator(z.object({ id: z.string().uuid() }))
   .handler(async ({ data }) => {
-    const { supabase, requireStaffUser } = await serverDeps();
+    const { supabase, requireStaffUser, storage } = await serverDeps();
     await requireStaffUser();
 
-    const { count, error: assignmentError } = await supabase
+    const { data: assignments, error: assignmentError } = await supabase
       .from("assignments")
-      .select("id", { count: "exact", head: true })
+      .select("id")
       .eq("client_id", data.id);
     if (assignmentError) throw new Error(`Unable to check assignments: ${assignmentError.message}`);
-    if ((count ?? 0) > 0) {
-      throw new Error(
-        `This user has ${count} assignment${count === 1 ? "" : "s"}. Delete those assignments first.`,
-      );
+
+    const assignmentIds = (assignments ?? []).map((a) => a.id);
+
+    if (assignmentIds.length > 0) {
+      const { data: files } = await supabase
+        .from("files")
+        .select("storage_path")
+        .in("assignment_id", assignmentIds);
+
+      const { error: deleteAssignmentsError } = await supabase
+        .from("assignments")
+        .delete()
+        .in("id", assignmentIds);
+      if (deleteAssignmentsError) {
+        throw new Error(`Failed to delete assignments: ${deleteAssignmentsError.message}`);
+      }
+
+      await storage.deleteFiles((files ?? []).map((f) => f.storage_path));
     }
 
     const { data: client, error } = await supabase
@@ -119,8 +134,8 @@ export const deleteClient = createServerFn({ method: "POST" })
       .select("id")
       .maybeSingle();
 
-    if (error) throw new Error(`Failed to delete user: ${error.message}`);
-    if (!client) throw new Error("User not found");
+    if (error) throw new Error(`Failed to delete client: ${error.message}`);
+    if (!client) throw new Error("Client not found");
     return { ok: true };
   });
 

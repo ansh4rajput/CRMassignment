@@ -16,7 +16,10 @@ export type WriterConversationMessage = {
   sender_name: string;
   body: string | null;
   file_id: string | null;
+  delivered_at: string | null;
+  read_at: string | null;
   attachment: WriterConversationAttachment | null;
+  attachments: WriterConversationAttachment[];
   created_at: string;
 };
 
@@ -28,20 +31,43 @@ async function deps() {
   return { supabase, requireStaffUser };
 }
 
-async function attachFiles<T extends { file_id: string | null }>(messages: T[]) {
+async function attachFiles<
+  T extends { id: string; file_id: string | null },
+>(messages: T[]) {
   const { supabase } = await deps();
   const fileIds = messages
     .map((message) => message.file_id)
     .filter((id): id is string => Boolean(id));
-  const { data: files, error } = fileIds.length
-    ? await supabase.from("files").select("id, file_name, file_size, mime_type").in("id", fileIds)
-    : { data: [], error: null };
+  const messageIds = messages.map((m) => m.id);
+  const [{ data: files, error }, { data: junctionRows, error: junctionError }] = await Promise.all([
+    fileIds.length
+      ? supabase.from("files").select("id, file_name, file_size, mime_type").in("id", fileIds)
+      : Promise.resolve({ data: [], error: null }),
+    messageIds.length
+      ? supabase
+          .from("writer_message_files")
+          .select("message_id, files(id, file_name, file_size, mime_type)")
+          .in("message_id", messageIds)
+      : Promise.resolve({ data: [], error: null }),
+  ]);
   if (error) throw error;
+  if (junctionError) throw junctionError;
   const fileMap = new Map((files ?? []).map((file) => [file.id, file]));
-  return messages.map((message) => ({
-    ...message,
-    attachment: message.file_id ? (fileMap.get(message.file_id) ?? null) : null,
-  }));
+  const extraByMessageId = new Map<string, WriterConversationAttachment[]>();
+  for (const row of junctionRows ?? []) {
+    if (!row.files) continue;
+    const list = extraByMessageId.get(row.message_id) ?? [];
+    list.push(row.files as unknown as WriterConversationAttachment);
+    extraByMessageId.set(row.message_id, list);
+  }
+  return messages.map((message) => {
+    const legacy = message.file_id ? (fileMap.get(message.file_id) ?? null) : null;
+    return {
+      ...message,
+      attachment: legacy,
+      attachments: [...(legacy ? [legacy] : []), ...(extraByMessageId.get(message.id) ?? [])],
+    };
+  });
 }
 
 export const getStaffWriterConversation = createServerFn({ method: "GET" })
@@ -51,11 +77,43 @@ export const getStaffWriterConversation = createServerFn({ method: "GET" })
     await requireStaffUser();
     const { data: messages, error } = await supabase
       .from("assignment_writer_messages")
-      .select("id, assignment_id, writer_id, sender_type, sender_name, body, file_id, created_at")
+      .select(
+        "id, assignment_id, writer_id, sender_type, sender_name, body, file_id, delivered_at, read_at, created_at",
+      )
       .eq("assignment_id", data.assignmentId)
       .order("created_at");
     if (error) throw error;
+
+    // Staff is the recipient of writer-sent messages: mark them delivered now that staff has fetched them.
+    const undeliveredIds = (messages ?? [])
+      .filter((m) => m.sender_type === "writer" && !m.delivered_at)
+      .map((m) => m.id);
+    if (undeliveredIds.length > 0) {
+      const now = new Date().toISOString();
+      await supabase.from("assignment_writer_messages").update({ delivered_at: now }).in("id", undeliveredIds);
+      for (const message of messages ?? []) {
+        if (undeliveredIds.includes(message.id)) message.delivered_at = now;
+      }
+    }
+
     return (await attachFiles(messages ?? [])) as WriterConversationMessage[];
+  });
+
+export const markWriterChatMessagesRead = createServerFn({ method: "POST" })
+  .validator(z.object({ assignmentId: z.string().uuid(), messageIds: z.array(z.string().uuid()) }))
+  .handler(async ({ data }) => {
+    const { supabase, requireStaffUser } = await deps();
+    await requireStaffUser();
+    if (data.messageIds.length === 0) return { ok: true };
+    const { error } = await supabase
+      .from("assignment_writer_messages")
+      .update({ read_at: new Date().toISOString() })
+      .eq("assignment_id", data.assignmentId)
+      .eq("sender_type", "writer")
+      .is("read_at", null)
+      .in("id", data.messageIds);
+    if (error) throw error;
+    return { ok: true };
   });
 
 export const sendStaffWriterMessage = createServerFn({ method: "POST" })
@@ -64,9 +122,9 @@ export const sendStaffWriterMessage = createServerFn({ method: "POST" })
       .object({
         assignmentId: z.string().uuid(),
         body: z.string().trim().max(4000),
-        fileId: z.string().uuid().nullable().optional(),
+        fileIds: z.array(z.string().uuid()).default([]),
       })
-      .refine((value) => Boolean(value.body || value.fileId), {
+      .refine((value) => Boolean(value.body) || value.fileIds.length > 0, {
         message: "Write a message or attach a file",
       }),
   )
@@ -83,47 +141,62 @@ export const sendStaffWriterMessage = createServerFn({ method: "POST" })
     if (!assignment.assigned_writer_id)
       throw new Error("Assign a writer before sending a private message");
 
-    if (data.fileId) {
-      const { data: file, error: fileError } = await supabase
+    if (data.fileIds.length > 0) {
+      const { data: files, error: fileError } = await supabase
         .from("files")
         .select("id")
-        .eq("id", data.fileId)
+        .in("id", data.fileIds)
         .eq("assignment_id", data.assignmentId)
-        .eq("uploader_type", "staff")
-        .maybeSingle();
+        .eq("uploader_type", "staff");
       if (fileError) throw fileError;
-      if (!file) throw new Error("Private chat attachment not found");
+      if ((files ?? []).length !== data.fileIds.length) {
+        throw new Error("Private chat attachment not found");
+      }
 
-      const { data: existing, error: accessLookupError } = await supabase
-        .from("writer_file_access")
-        .select("id")
-        .eq("assignment_id", data.assignmentId)
-        .eq("writer_id", assignment.assigned_writer_id)
-        .eq("file_id", data.fileId)
-        .is("revoked_at", null)
-        .maybeSingle();
-      if (accessLookupError) throw accessLookupError;
-      if (!existing) {
-        const { error: accessError } = await supabase.from("writer_file_access").insert({
-          assignment_id: data.assignmentId,
-          writer_id: assignment.assigned_writer_id,
-          file_id: data.fileId,
-          assigned_by_staff_id: staff.id,
-        });
-        if (accessError) throw accessError;
+      for (const fileId of data.fileIds) {
+        const { data: existing, error: accessLookupError } = await supabase
+          .from("writer_file_access")
+          .select("id")
+          .eq("assignment_id", data.assignmentId)
+          .eq("writer_id", assignment.assigned_writer_id)
+          .eq("file_id", fileId)
+          .is("revoked_at", null)
+          .maybeSingle();
+        if (accessLookupError) throw accessLookupError;
+        if (!existing) {
+          const { error: accessError } = await supabase.from("writer_file_access").insert({
+            assignment_id: data.assignmentId,
+            writer_id: assignment.assigned_writer_id,
+            file_id: fileId,
+            assigned_by_staff_id: staff.id,
+          });
+          if (accessError) throw accessError;
+        }
       }
     }
 
-    const { error } = await supabase.from("assignment_writer_messages").insert({
-      assignment_id: data.assignmentId,
-      writer_id: assignment.assigned_writer_id,
-      sender_type: "staff",
-      sender_id: staff.id,
-      sender_name: staff.name,
-      body: data.body || null,
-      file_id: data.fileId ?? null,
-    });
+    const { data: message, error } = await supabase
+      .from("assignment_writer_messages")
+      .insert({
+        assignment_id: data.assignmentId,
+        writer_id: assignment.assigned_writer_id,
+        sender_type: "staff",
+        sender_id: staff.id,
+        sender_name: staff.name,
+        body: data.body || null,
+        file_id: data.fileIds[0] ?? null,
+      })
+      .select("id")
+      .single();
     if (error) throw error;
+
+    if (data.fileIds.length > 1) {
+      const { error: junctionError } = await supabase.from("writer_message_files").insert(
+        data.fileIds.slice(1).map((fileId) => ({ message_id: message.id, file_id: fileId })),
+      );
+      if (junctionError) throw junctionError;
+    }
+
     await supabase.from("timeline_events").insert({
       assignment_id: data.assignmentId,
       event_type: "writer_message",

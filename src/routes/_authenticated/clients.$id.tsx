@@ -73,8 +73,8 @@ import { invalidateAssignmentDashboards } from "@/lib/dashboard-invalidation";
 import { UserEditDialog } from "@/components/users/user-edit-dialog";
 import { listActiveWriters } from "@/lib/writerFun/writer-assignments.functions";
 
-export const Route = createFileRoute("/_authenticated/users/$id")({
-  head: () => ({ meta: [{ title: "User — Assignment CRM" }] }),
+export const Route = createFileRoute("/_authenticated/clients/$id")({
+  head: () => ({ meta: [{ title: "Client — Assignment CRM" }] }),
   component: UserDetailPage,
 });
 
@@ -100,10 +100,10 @@ function UserDetailPage() {
   return (
     <div className="space-y-6">
       <Link
-        to="/users"
+        to="/clients"
         className="inline-flex items-center gap-1.5 text-sm text-muted-foreground hover:text-foreground"
       >
-        <ArrowLeft className="size-4" /> All users
+        <ArrowLeft className="size-4" /> All clients
       </Link>
 
       {client && (
@@ -130,7 +130,7 @@ function UserDetailPage() {
                 className="rounded-full"
                 onClick={() => setIsEditOpen(true)}
               >
-                <Pencil className="mr-1.5 size-4" /> Edit user
+                <Pencil className="mr-1.5 size-4" /> Edit client
               </Button>
               <Button
                 variant="outline"

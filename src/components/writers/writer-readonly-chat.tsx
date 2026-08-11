@@ -58,45 +58,46 @@ export function WriterReadonlyChat({
                     {message.body && (
                       <div className="whitespace-pre-wrap break-words">{message.body}</div>
                     )}
-                    {message.attachment && (
-                      <div
-                        className={cn(
-                          "mt-2 flex items-center gap-3 rounded-xl border p-3",
-                          fromStaff
-                            ? "border-primary-foreground/20 bg-primary-foreground/10"
-                            : "border-border bg-muted/40",
-                        )}
-                      >
-                        <FileText className="size-5 shrink-0" />
-                        <div className="min-w-0 flex-1">
-                          <div className="truncate text-xs font-medium">
-                            {message.attachment.file_name}
+                    {(message.attachments ?? (message.attachment ? [message.attachment] : [])).map(
+                      (attachment) => (
+                        <div
+                          key={attachment.id}
+                          className={cn(
+                            "mt-2 flex items-center gap-3 rounded-xl border p-3",
+                            fromStaff
+                              ? "border-primary-foreground/20 bg-primary-foreground/10"
+                              : "border-border bg-muted/40",
+                          )}
+                        >
+                          <FileText className="size-5 shrink-0" />
+                          <div className="min-w-0 flex-1">
+                            <div className="truncate text-xs font-medium">
+                              {attachment.file_name}
+                            </div>
+                            <div className="text-[10px] opacity-70">
+                              {formatBytes(attachment.file_size)}
+                            </div>
                           </div>
-                          <div className="text-[10px] opacity-70">
-                            {formatBytes(message.attachment.file_size)}
+                          <div className="flex shrink-0 gap-1">
+                            <Button
+                              variant="ghost"
+                              size="sm"
+                              onClick={() => onPreview(attachment.id)}
+                            >
+                              <Eye className="size-4" />
+                              <span className="sr-only">Preview</span>
+                            </Button>
+                            <Button
+                              variant="ghost"
+                              size="sm"
+                              onClick={() => onDownload(attachment.id, attachment.file_name)}
+                            >
+                              <Download className="size-4" />
+                              <span className="sr-only">Download</span>
+                            </Button>
                           </div>
                         </div>
-                        <div className="flex shrink-0 gap-1">
-                          <Button
-                            variant="ghost"
-                            size="sm"
-                            onClick={() => onPreview(message.attachment!.id)}
-                          >
-                            <Eye className="size-4" />
-                            <span className="sr-only">Preview</span>
-                          </Button>
-                          <Button
-                            variant="ghost"
-                            size="sm"
-                            onClick={() =>
-                              onDownload(message.attachment!.id, message.attachment!.file_name)
-                            }
-                          >
-                            <Download className="size-4" />
-                            <span className="sr-only">Download</span>
-                          </Button>
-                        </div>
-                      </div>
+                      ),
                     )}
                     <div
                       className={cn(

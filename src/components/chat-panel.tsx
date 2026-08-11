@@ -1,7 +1,18 @@
 import { useEffect, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
-import { Eye, EyeOff, FileText, Loader2, Paperclip, Send, X } from "lucide-react";
+import {
+  Check,
+  CheckCheck,
+  Download,
+  Eye,
+  EyeOff,
+  FileText,
+  Loader2,
+  Paperclip,
+  Send,
+  X,
+} from "lucide-react";
 import { toast } from "sonner";
 import { cn } from "@/lib/utils";
 import { formatBytes, formatDateTime, groupByDay } from "@/lib/format";
@@ -24,9 +35,23 @@ export type ChatMessage = {
   body: string | null;
   file_id?: string | null;
   visible_to_writer?: boolean;
+  delivered_at?: string | null;
+  read_at?: string | null;
+  /** @deprecated use `attachments` */
   attachment?: ChatAttachment | null;
+  attachments?: ChatAttachment[];
   created_at: string;
 };
+
+function MessageTicks({ message }: { message: ChatMessage }) {
+  if (message.read_at) {
+    return <CheckCheck className="size-3.5 text-sky-400" />;
+  }
+  if (message.delivered_at) {
+    return <CheckCheck className="size-3.5" />;
+  }
+  return <Check className="size-3.5" />;
+}
 
 export function ChatPanel({
   me,
@@ -35,35 +60,37 @@ export function ChatPanel({
   refetch,
   uploadAttachment,
   onSetWriterVisibility,
-  onOpenAttachment,
-  attachmentSelection,
-  onAttachmentSelectionChange,
+  onPreviewAttachment,
+  onDownloadAttachment,
+  attachmentSelections,
+  onAttachmentSelectionsChange,
   onRequestAttachment,
+  onMessagesRead,
 }: {
   me: { type: "staff" | "client" | "writer"; name: string };
-  send: (body: string, fileId?: string) => Promise<void>;
+  send: (body: string, fileIds?: string[]) => Promise<void>;
   initialMessages: ChatMessage[];
   refetch?: () => void;
   uploadAttachment?: (file: File) => Promise<ChatAttachment>;
   onSetWriterVisibility?: (messageId: string, visibleToWriter: boolean) => Promise<void>;
-  onOpenAttachment?: (attachment: ChatAttachment) => Promise<void> | void;
-  attachmentSelection?: ChatAttachmentSelection | null;
-  onAttachmentSelectionChange?: (selection: ChatAttachmentSelection | null) => void;
+  onPreviewAttachment?: (attachment: ChatAttachment) => Promise<void> | void;
+  onDownloadAttachment?: (attachment: ChatAttachment) => Promise<void> | void;
+  attachmentSelections?: ChatAttachmentSelection[];
+  onAttachmentSelectionsChange?: (selections: ChatAttachmentSelection[]) => void;
   onRequestAttachment?: () => void;
+  onMessagesRead?: (messageIds: string[]) => void;
 }) {
   const [messages, setMessages] = useState<ChatMessage[]>(initialMessages);
   const [text, setText] = useState("");
-  const [selectedFile, setSelectedFile] = useState<File | null>(null);
+  const [selectedFiles, setSelectedFiles] = useState<File[]>([]);
   const [sending, setSending] = useState(false);
   const scrollRef = useRef<HTMLDivElement>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
   const [visibilityUpdatingId, setVisibilityUpdatingId] = useState<string | null>(null);
-  const controlledAttachment = onAttachmentSelectionChange !== undefined;
-  const activeSelection = controlledAttachment
-    ? (attachmentSelection ?? null)
-    : selectedFile
-      ? ({ kind: "local", file: selectedFile } satisfies ChatAttachmentSelection)
-      : null;
+  const controlledAttachment = onAttachmentSelectionsChange !== undefined;
+  const activeSelections: ChatAttachmentSelection[] = controlledAttachment
+    ? (attachmentSelections ?? [])
+    : selectedFiles.map((file) => ({ kind: "local", file }) satisfies ChatAttachmentSelection);
 
   useEffect(() => {
     setMessages(initialMessages);
@@ -73,31 +100,92 @@ export function ChatPanel({
     scrollRef.current?.scrollTo({ top: scrollRef.current.scrollHeight, behavior: "smooth" });
   }, [messages]);
 
+  // Read receipts: observe incoming, unread message bubbles and report them once they're actually visible.
+  const pendingReadIds = useRef<Set<string>>(new Set());
+  const readDebounceRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const observerRef = useRef<IntersectionObserver | null>(null);
+
+  useEffect(() => {
+    if (!onMessagesRead) return;
+    const observer = new IntersectionObserver(
+      (entries) => {
+        for (const entry of entries) {
+          if (!entry.isIntersecting) continue;
+          const id = entry.target.getAttribute("data-message-id");
+          if (!id) continue;
+          pendingReadIds.current.add(id);
+          observer.unobserve(entry.target);
+        }
+        if (pendingReadIds.current.size > 0) {
+          if (readDebounceRef.current) clearTimeout(readDebounceRef.current);
+          readDebounceRef.current = setTimeout(() => {
+            const ids = [...pendingReadIds.current];
+            pendingReadIds.current.clear();
+            onMessagesRead(ids);
+          }, 500);
+        }
+      },
+      { threshold: 0.6 },
+    );
+    observerRef.current = observer;
+    return () => {
+      observer.disconnect();
+      if (readDebounceRef.current) clearTimeout(readDebounceRef.current);
+    };
+  }, [onMessagesRead]);
+
+  useEffect(() => {
+    const observer = observerRef.current;
+    const container = scrollRef.current;
+    if (!observer || !container) return;
+    const elements = container.querySelectorAll<HTMLElement>('[data-needs-read="true"]');
+    elements.forEach((el) => observer.observe(el));
+    return () => elements.forEach((el) => observer.unobserve(el));
+  }, [messages]);
+
   async function onSend() {
     const body = text.trim();
-    if (!body && !activeSelection) return;
+    if (!body && activeSelections.length === 0) return;
 
     setSending(true);
     try {
-      let attachment: ChatAttachment | null =
-        activeSelection?.kind === "existing" ? activeSelection.attachment : null;
-      if (activeSelection?.kind === "local") {
-        if (!uploadAttachment) throw new Error("Document upload is unavailable");
-        attachment = await uploadAttachment(activeSelection.file);
+      const attachments: ChatAttachment[] = [];
+      for (const selection of activeSelections) {
+        if (selection.kind === "existing") {
+          attachments.push(selection.attachment);
+        } else {
+          if (!uploadAttachment) throw new Error("Document upload is unavailable");
+          attachments.push(await uploadAttachment(selection.file));
+        }
       }
 
+      const fallbackBody =
+        attachments.length === 0
+          ? ""
+          : attachments.length === 1
+            ? `Shared a document: ${attachments[0].file_name}`
+            : `Shared ${attachments.length} documents`;
+
       await send(
-        body || (attachment ? `Shared a document: ${attachment.file_name}` : ""),
-        attachment?.id,
+        body || fallbackBody,
+        attachments.length > 0 ? attachments.map((a) => a.id) : undefined,
       );
       setText("");
-      setSelectedFile(null);
-      onAttachmentSelectionChange?.(null);
+      setSelectedFiles([]);
+      onAttachmentSelectionsChange?.([]);
       refetch?.();
     } catch (error) {
       toast.error(error instanceof Error ? error.message : "Failed to send");
     } finally {
       setSending(false);
+    }
+  }
+
+  function removeSelection(index: number) {
+    if (controlledAttachment) {
+      onAttachmentSelectionsChange?.(activeSelections.filter((_, i) => i !== index));
+    } else {
+      setSelectedFiles((prev) => prev.filter((_, i) => i !== index));
     }
   }
 
@@ -148,9 +236,14 @@ export function ChatPanel({
               const mine = message.sender_type === me.type;
               const visibleToWriter = message.visible_to_writer !== false;
               const changingVisibility = visibilityUpdatingId === message.id;
+              const attachments =
+                message.attachments ?? (message.attachment ? [message.attachment] : []);
+              const needsRead = !mine && !message.read_at;
               return (
                 <div
                   key={message.id}
+                  data-message-id={message.id}
+                  data-needs-read={needsRead ? "true" : "false"}
                   className={cn("flex", mine ? "justify-end" : "justify-start")}
                 >
                   <div
@@ -172,14 +265,11 @@ export function ChatPanel({
                     {message.body && (
                       <div className="whitespace-pre-wrap break-words">{message.body}</div>
                     )}
-                    {message.attachment && (
-                      <button
-                        type="button"
-                        disabled={!onOpenAttachment}
-                        onClick={() => onOpenAttachment?.(message.attachment!)}
+                    {attachments.map((attachment) => (
+                      <div
+                        key={attachment.id}
                         className={cn(
-                          "mt-2 flex w-full items-center gap-3 rounded-xl border p-3 text-left",
-                          onOpenAttachment && "cursor-pointer hover:bg-black/5",
+                          "mt-2 flex items-center gap-3 rounded-xl border p-3",
                           mine
                             ? "border-primary-foreground/20 bg-primary-foreground/10"
                             : "border-border bg-muted/40",
@@ -188,14 +278,36 @@ export function ChatPanel({
                         <FileText className="size-5 shrink-0" />
                         <div className="min-w-0 flex-1">
                           <div className="truncate text-xs font-medium">
-                            {message.attachment.file_name}
+                            {attachment.file_name}
                           </div>
                           <div className="text-[10px] opacity-70">
-                            {formatBytes(message.attachment.file_size)}
+                            {formatBytes(attachment.file_size)}
                           </div>
                         </div>
-                      </button>
-                    )}
+                        <div className="flex shrink-0 gap-1">
+                          {onPreviewAttachment && (
+                            <button
+                              type="button"
+                              onClick={() => onPreviewAttachment(attachment)}
+                              className="rounded-full p-1.5 hover:bg-black/10"
+                              title="Preview"
+                            >
+                              <Eye className="size-4" />
+                            </button>
+                          )}
+                          {onDownloadAttachment && (
+                            <button
+                              type="button"
+                              onClick={() => onDownloadAttachment(attachment)}
+                              className="rounded-full p-1.5 hover:bg-black/10"
+                              title="Download"
+                            >
+                              <Download className="size-4" />
+                            </button>
+                          )}
+                        </div>
+                      </div>
+                    ))}
                     <div className="mt-1.5 flex flex-wrap items-center justify-end gap-2">
                       {onSetWriterVisibility && (
                         <button
@@ -233,11 +345,12 @@ export function ChatPanel({
 
                       <span
                         className={cn(
-                          "text-[10px]",
+                          "flex items-center gap-1 text-[10px]",
                           mine ? "text-primary-foreground/70" : "text-muted-foreground",
                         )}
                       >
                         {formatDateTime(message.created_at)}
+                        {mine && <MessageTicks message={message} />}
                       </span>
                     </div>
                   </div>
@@ -253,40 +366,41 @@ export function ChatPanel({
           <input
             ref={fileInputRef}
             type="file"
+            multiple
             className="hidden"
             onChange={(event) => {
-              const file = event.target.files?.[0] ?? null;
+              const files = Array.from(event.target.files ?? []);
               event.target.value = "";
-              setSelectedFile(file);
+              setSelectedFiles((prev) => [...prev, ...files]);
             }}
           />
         )}
 
-        {activeSelection && (
-          <div className="mb-2 flex items-center gap-2 rounded-xl border border-border bg-muted/40 px-3 py-2 text-xs">
-            <FileText className="size-4 shrink-0" />
-            <div className="min-w-0 flex-1">
-              <div className="truncate font-medium">
-                {activeSelection.kind === "existing"
-                  ? activeSelection.attachment.file_name
-                  : activeSelection.file.name}
+        {activeSelections.length > 0 && (
+          <div className="mb-2 space-y-1.5">
+            {activeSelections.map((selection, index) => (
+              <div
+                key={index}
+                className="flex items-center gap-2 rounded-xl border border-border bg-muted/40 px-3 py-2 text-xs"
+              >
+                <FileText className="size-4 shrink-0" />
+                <div className="min-w-0 flex-1">
+                  <div className="truncate font-medium">
+                    {selection.kind === "existing" ? selection.attachment.file_name : selection.file.name}
+                  </div>
+                  <div className="text-[10px] text-muted-foreground">
+                    {selection.kind === "existing" ? "Existing assignment file" : "From your computer"}
+                  </div>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => removeSelection(index)}
+                  className="text-muted-foreground hover:text-foreground"
+                >
+                  <X className="size-4" />
+                </button>
               </div>
-              <div className="text-[10px] text-muted-foreground">
-                {activeSelection.kind === "existing"
-                  ? "Existing assignment file"
-                  : "From your computer"}
-              </div>
-            </div>
-            <button
-              type="button"
-              onClick={() => {
-                setSelectedFile(null);
-                onAttachmentSelectionChange?.(null);
-              }}
-              className="text-muted-foreground hover:text-foreground"
-            >
-              <X className="size-4" />
-            </button>
+            ))}
           </div>
         )}
 
@@ -303,7 +417,7 @@ export function ChatPanel({
               }
             >
               <Paperclip className="size-4" />
-              <span className="sr-only">Attach document</span>
+              <span className="sr-only">Attach documents</span>
             </Button>
           )}
           <Textarea
@@ -321,7 +435,7 @@ export function ChatPanel({
           />
           <Button
             onClick={onSend}
-            disabled={sending || (!text.trim() && !activeSelection)}
+            disabled={sending || (!text.trim() && activeSelections.length === 0)}
             size="icon"
             className="size-11 shrink-0 rounded-full"
           >

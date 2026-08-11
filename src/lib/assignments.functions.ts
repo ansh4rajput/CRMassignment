@@ -34,6 +34,13 @@ export interface AssignmentRow {
   client_chat_visible_to_writer: boolean;
 }
 
+export interface ChatAttachmentRow {
+  id: string;
+  file_name: string;
+  file_size: number;
+  mime_type: string | null;
+}
+
 export interface MessageRow {
   id: string;
   assignment_id: string | null;
@@ -44,12 +51,11 @@ export interface MessageRow {
   file_id: string | null;
   visible_to_writer: boolean;
   created_at: string;
-  attachment?: {
-    id: string;
-    file_name: string;
-    file_size: number;
-    mime_type: string | null;
-  } | null;
+  delivered_at: string | null;
+  read_at: string | null;
+  /** @deprecated use `attachments` */
+  attachment?: ChatAttachmentRow | null;
+  attachments?: ChatAttachmentRow[];
 }
 
 export interface TimelineEventRow {
@@ -454,25 +460,73 @@ export const getMessages = createServerFn({ method: "GET" })
       .order("created_at");
     if (error) throw error;
 
-    const fileIds = (messages ?? [])
+    // Staff is the recipient of client-sent messages: mark them delivered now that staff has fetched them.
+    const undeliveredIds = (messages ?? [])
+      .filter((m) => m.sender_type === "client" && !m.delivered_at)
+      .map((m) => m.id);
+    if (undeliveredIds.length > 0) {
+      const now = new Date().toISOString();
+      await supabase.from("messages").update({ delivered_at: now }).in("id", undeliveredIds);
+      for (const message of messages ?? []) {
+        if (undeliveredIds.includes(message.id)) message.delivered_at = now;
+      }
+    }
+
+    const messageIds = (messages ?? []).map((m) => m.id);
+    const legacyFileIds = (messages ?? [])
       .map((message) => message.file_id)
       .filter((fileId): fileId is string => Boolean(fileId));
-    const { data: files } = fileIds.length
-      ? await supabase.from("files").select("id, file_name, file_size, mime_type").in("id", fileIds)
-      : {
-          data: [] as {
-            id: string;
-            file_name: string;
-            file_size: number;
-            mime_type: string | null;
-          }[],
-        };
-    const fileMap = new Map((files ?? []).map((file) => [file.id, file]));
 
-    return (messages ?? []).map((message) => ({
-      ...message,
-      attachment: message.file_id ? (fileMap.get(message.file_id) ?? null) : null,
-    })) as MessageRow[];
+    const [{ data: legacyFiles }, { data: junctionRows }] = await Promise.all([
+      legacyFileIds.length
+        ? supabase.from("files").select("id, file_name, file_size, mime_type").in("id", legacyFileIds)
+        : Promise.resolve({ data: [] as ChatAttachmentRow[] }),
+      messageIds.length
+        ? supabase
+            .from("message_files")
+            .select("message_id, files(id, file_name, file_size, mime_type)")
+            .in("message_id", messageIds)
+        : Promise.resolve({ data: [] as { message_id: string; files: ChatAttachmentRow | null }[] }),
+    ]);
+
+    const legacyFileMap = new Map((legacyFiles ?? []).map((file) => [file.id, file]));
+    const extraByMessageId = new Map<string, ChatAttachmentRow[]>();
+    for (const row of junctionRows ?? []) {
+      if (!row.files) continue;
+      const list = extraByMessageId.get(row.message_id) ?? [];
+      list.push(row.files as unknown as ChatAttachmentRow);
+      extraByMessageId.set(row.message_id, list);
+    }
+
+    return (messages ?? []).map((message) => {
+      const legacy = message.file_id ? legacyFileMap.get(message.file_id) : undefined;
+      const attachments = [
+        ...(legacy ? [legacy] : []),
+        ...(extraByMessageId.get(message.id) ?? []),
+      ];
+      return {
+        ...message,
+        attachment: legacy ?? null,
+        attachments,
+      };
+    }) as MessageRow[];
+  });
+
+export const markClientChatMessagesRead = createServerFn({ method: "POST" })
+  .validator(z.object({ assignmentId: z.string(), messageIds: z.array(z.string().uuid()) }))
+  .handler(async ({ data }) => {
+    const { supabase, requireStaffUser } = await serverDeps();
+    await requireStaffUser();
+    if (data.messageIds.length === 0) return { ok: true };
+    const { error } = await supabase
+      .from("messages")
+      .update({ read_at: new Date().toISOString() })
+      .eq("assignment_id", data.assignmentId)
+      .eq("sender_type", "client")
+      .is("read_at", null)
+      .in("id", data.messageIds);
+    if (error) throw error;
+    return { ok: true };
   });
 
 export const updateMessageWriterVisibility = createServerFn({
@@ -535,9 +589,9 @@ export const sendStaffMessage = createServerFn({ method: "POST" })
       .object({
         assignmentId: z.string().uuid(),
         body: z.string().trim().max(4000).default(""),
-        fileId: z.string().uuid().nullable().optional(),
+        fileIds: z.array(z.string().uuid()).default([]),
       })
-      .refine((value) => value.body.length > 0 || Boolean(value.fileId), {
+      .refine((value) => value.body.length > 0 || value.fileIds.length > 0, {
         message: "Write a message or attach a document",
       }),
   )
@@ -545,51 +599,67 @@ export const sendStaffMessage = createServerFn({ method: "POST" })
     const { supabase, requireStaffUser } = await serverDeps();
     const staffUser = await requireStaffUser();
 
-    let previousVisibility: string | null = null;
+    const previousVisibilities: { id: string; visibility: string }[] = [];
     let sharedFileName: string | null = null;
-    if (data.fileId) {
-      const { data: file, error: fileError } = await supabase
+
+    if (data.fileIds.length > 0) {
+      const { data: files, error: fileError } = await supabase
         .from("files")
         .select("id, file_name, visibility")
-        .eq("id", data.fileId)
-        .eq("assignment_id", data.assignmentId)
-        .maybeSingle();
+        .in("id", data.fileIds)
+        .eq("assignment_id", data.assignmentId);
       if (fileError) throw fileError;
-      if (!file) throw new Error("The selected file does not belong to this assignment");
+      if ((files ?? []).length !== data.fileIds.length) {
+        throw new Error("One or more selected files do not belong to this assignment");
+      }
 
-      previousVisibility = file.visibility;
-      sharedFileName = file.file_name;
-      if (file.visibility !== "shared") {
-        const { error: visibilityError } = await supabase
-          .from("files")
-          .update({ visibility: "shared" })
-          .eq("id", file.id);
-        if (visibilityError) throw visibilityError;
+      sharedFileName = files![0].file_name;
+      for (const file of files!) {
+        previousVisibilities.push({ id: file.id, visibility: file.visibility });
+        if (file.visibility !== "shared") {
+          const { error: visibilityError } = await supabase
+            .from("files")
+            .update({ visibility: "shared" })
+            .eq("id", file.id);
+          if (visibilityError) throw visibilityError;
+        }
       }
     }
 
-    const { error } = await supabase.from("messages").insert({
-      assignment_id: data.assignmentId,
-      sender_type: "staff",
-      sender_name: staffUser.name,
-      body: data.body || null,
-      file_id: data.fileId ?? null,
-    });
+    const { data: message, error } = await supabase
+      .from("messages")
+      .insert({
+        assignment_id: data.assignmentId,
+        sender_type: "staff",
+        sender_name: staffUser.name,
+        body: data.body || null,
+        file_id: data.fileIds[0] ?? null,
+      })
+      .select("id")
+      .single();
     if (error) {
-      if (data.fileId && previousVisibility && previousVisibility !== "shared") {
-        await supabase
-          .from("files")
-          .update({ visibility: previousVisibility })
-          .eq("id", data.fileId);
+      for (const prev of previousVisibilities) {
+        if (prev.visibility !== "shared") {
+          await supabase.from("files").update({ visibility: prev.visibility }).eq("id", prev.id);
+        }
       }
       throw error;
     }
+
+    if (data.fileIds.length > 1) {
+      const { error: junctionError } = await supabase.from("message_files").insert(
+        data.fileIds.slice(1).map((fileId) => ({ message_id: message.id, file_id: fileId })),
+      );
+      if (junctionError) throw junctionError;
+    }
+
     await supabase.from("timeline_events").insert({
       assignment_id: data.assignmentId,
-      event_type: data.fileId ? "file_shared" : "message",
-      description: data.fileId
-        ? `${staffUser.name} shared ${sharedFileName ?? "a file"} with the client`
-        : `${staffUser.name} sent a message`,
+      event_type: data.fileIds.length > 0 ? "file_shared" : "message",
+      description:
+        data.fileIds.length > 0
+          ? `${staffUser.name} shared ${data.fileIds.length > 1 ? `${data.fileIds.length} files` : (sharedFileName ?? "a file")} with the client`
+          : `${staffUser.name} sent a message`,
       actor_type: "staff",
       actor_name: staffUser.name,
       visibility: "shared",
