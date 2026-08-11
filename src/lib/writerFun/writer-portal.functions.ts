@@ -912,7 +912,7 @@ export const updateWriterAssignmentStatus = createServerFn({ method: "POST" })
     await supabase.from("timeline_events").insert({
       assignment_id: data.assignmentId,
       event_type: "status_changed",
-      description: `${writer.name} changed status to ${label}`,
+      description: `${writer.writer_code} changed status to ${label}`,
       actor_type: "writer",
       actor_name: writer.name,
       visibility: "shared",
