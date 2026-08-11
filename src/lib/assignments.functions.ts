@@ -216,7 +216,7 @@ export const createAssignment = createServerFn({ method: "POST" })
     const { data: writer, error: writerError } = data.writerId
       ? await supabase
           .from("writers")
-          .select("id, name, status")
+          .select("id, name, status, writer_code")
           .eq("id", data.writerId)
           .maybeSingle()
       : { data: null, error: null };
@@ -262,7 +262,7 @@ export const createAssignment = createServerFn({ method: "POST" })
       assignment_id: assignment.id,
       event_type: "created",
       description: writer
-        ? `Assignment created for ${data.clientName} and assigned to ${writer.name}${data.wordCount ? ` (${data.wordCount.toLocaleString()} estimated words)` : ""}`
+        ? `Assignment created for ${data.clientName} and assigned to ${writer.writer_code}${data.wordCount ? ` (${data.wordCount.toLocaleString()} estimated words)` : ""}`
         : `Assignment created for ${data.clientName}`,
       actor_type: "staff",
       actor_name: data.assignedStaff || staffUser.name,
