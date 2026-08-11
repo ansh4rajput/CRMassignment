@@ -10,7 +10,6 @@ import type {
 
 type RequestFilters = AssignmentDashboardFilters & {
   timezoneOffsetMinutes: number;
-  scope?: "active" | "delivered";
 };
 type DashboardFile = {
   id: string;
@@ -62,10 +61,7 @@ async function findSearchAssignmentIds(search: string): Promise<string[] | null>
   ].filter((id, index, values) => values.indexOf(id) === index);
 }
 
-async function getSummary(
-  offsetMinutes: number,
-  scope: "active" | "delivered",
-): Promise<AssignmentDashboardSummary> {
+async function getSummary(offsetMinutes: number): Promise<AssignmentDashboardSummary> {
   const ranges = {
     overdue: getPresetRange("overdue", offsetMinutes),
     today: getPresetRange("today", offsetMinutes),
@@ -74,9 +70,11 @@ async function getSummary(
   };
 
   function scopedBase() {
-    const base = supabase.from("assignments").select("id", { count: "exact", head: true });
-    if (scope === "delivered") return base.eq("status", "delivered");
-    return base.neq("status", "completed").neq("status", "cancelled").neq("status", "delivered");
+    return supabase
+      .from("assignments")
+      .select("id", { count: "exact", head: true })
+      .neq("status", "completed")
+      .neq("status", "cancelled");
   }
 
   async function countRange(range: { start?: string; end?: string }) {
@@ -102,10 +100,9 @@ async function getSummary(
 export async function findAssignmentDashboard(
   filters: RequestFilters,
 ): Promise<AssignmentDashboardResult> {
-  const scope = filters.scope ?? "active";
   const [searchIds, summary] = await Promise.all([
     findSearchAssignmentIds(filters.search),
-    getSummary(filters.timezoneOffsetMinutes, scope),
+    getSummary(filters.timezoneOffsetMinutes),
   ]);
 
   if (searchIds?.length === 0) {
@@ -114,12 +111,7 @@ export async function findAssignmentDashboard(
 
   let query = supabase.from("assignments").select("*", { count: "exact" });
   if (searchIds) query = query.in("id", searchIds);
-  if (scope === "delivered") {
-    query = query.eq("status", "delivered");
-  } else {
-    query = query.neq("status", "delivered");
-    if (filters.status) query = query.eq("status", filters.status);
-  }
+  if (filters.status) query = query.eq("status", filters.status);
   if (filters.priority) query = query.eq("priority", filters.priority);
   if (filters.clientId) query = query.eq("client_id", filters.clientId);
   if (filters.writerId) query = query.eq("assigned_writer_id", filters.writerId);
