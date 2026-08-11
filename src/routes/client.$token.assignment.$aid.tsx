@@ -10,6 +10,7 @@ import {
 } from "@/lib/portal.functions";
 import { StatusBadge } from "@/components/status-badge";
 import { ChatPanel, type ChatAttachment } from "@/components/chat-panel";
+import { ChatUnreadBadge } from "@/components/chat-unread-badge";
 import { FilesPanel } from "@/components/files-panel";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { ArrowLeft, Loader2, Clock, Calendar, User, Upload, FileIcon } from "lucide-react";
@@ -53,6 +54,7 @@ function ClientAssignmentPage() {
 
   const { assignment, client, messages, files, timeline } = data;
   const lastEvent = timeline[timeline.length - 1];
+  const chatUnreadCount = messages.filter((m) => m.sender_type === "staff" && !m.read_at).length;
 
   async function uploadClientFile(file: File): Promise<ChatAttachment> {
     const formData = new FormData();
@@ -143,8 +145,9 @@ function ClientAssignmentPage() {
         />
         <Tabs value={tab} onValueChange={setTab}>
           <TabsList className="w-full justify-start rounded-full bg-muted p-1">
-            <TabsTrigger value="chat" className="flex-1 rounded-full">
+            <TabsTrigger value="chat" className="relative flex-1 rounded-full">
               Chat
+              <ChatUnreadBadge count={chatUnreadCount} />
             </TabsTrigger>
             <TabsTrigger value="files" className="flex-1 rounded-full">
               Files
