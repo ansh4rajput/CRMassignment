@@ -24,14 +24,14 @@ import { Route as AuthenticatedDashboardRouteImport } from './routes/_authentica
 import { Route as WriterTokenIndexRouteImport } from './routes/writer.$token.index'
 import { Route as ClientTokenIndexRouteImport } from './routes/client.$token.index'
 import { Route as AuthenticatedWritersIndexRouteImport } from './routes/_authenticated/writers.index'
-import { Route as AuthenticatedUsersIndexRouteImport } from './routes/_authenticated/users.index'
 import { Route as AuthenticatedDeliveryIndexRouteImport } from './routes/_authenticated/delivery.index'
+import { Route as AuthenticatedClientsIndexRouteImport } from './routes/_authenticated/clients.index'
 import { Route as AuthenticatedAssignmentsIndexRouteImport } from './routes/_authenticated/assignments.index'
 import { Route as WriterTokenWordCountRouteImport } from './routes/writer.$token.word-count'
 import { Route as WriterTokenAssignmentsRouteImport } from './routes/writer.$token.assignments'
 import { Route as ClientTokenProfileRouteImport } from './routes/client.$token.profile'
 import { Route as AuthenticatedWritersIdRouteImport } from './routes/_authenticated/writers.$id'
-import { Route as AuthenticatedUsersIdRouteImport } from './routes/_authenticated/users.$id'
+import { Route as AuthenticatedClientsIdRouteImport } from './routes/_authenticated/clients.$id'
 import { Route as AuthenticatedAssignmentsIdRouteImport } from './routes/_authenticated/assignments.$id'
 import { Route as WriterTokenAssignmentAidRouteImport } from './routes/writer.$token.assignment.$aid'
 import { Route as ClientTokenAssignmentAidRouteImport } from './routes/client.$token.assignment.$aid'
@@ -111,15 +111,16 @@ const AuthenticatedWritersIndexRoute =
     path: '/writers/',
     getParentRoute: () => AuthenticatedRouteRoute,
   } as any)
-const AuthenticatedUsersIndexRoute = AuthenticatedUsersIndexRouteImport.update({
-  id: '/users/',
-  path: '/users/',
-  getParentRoute: () => AuthenticatedRouteRoute,
-} as any)
 const AuthenticatedDeliveryIndexRoute =
   AuthenticatedDeliveryIndexRouteImport.update({
     id: '/delivery/',
     path: '/delivery/',
+    getParentRoute: () => AuthenticatedRouteRoute,
+  } as any)
+const AuthenticatedClientsIndexRoute =
+  AuthenticatedClientsIndexRouteImport.update({
+    id: '/clients/',
+    path: '/clients/',
     getParentRoute: () => AuthenticatedRouteRoute,
   } as any)
 const AuthenticatedAssignmentsIndexRoute =
@@ -148,9 +149,9 @@ const AuthenticatedWritersIdRoute = AuthenticatedWritersIdRouteImport.update({
   path: '/writers/$id',
   getParentRoute: () => AuthenticatedRouteRoute,
 } as any)
-const AuthenticatedUsersIdRoute = AuthenticatedUsersIdRouteImport.update({
-  id: '/users/$id',
-  path: '/users/$id',
+const AuthenticatedClientsIdRoute = AuthenticatedClientsIdRouteImport.update({
+  id: '/clients/$id',
+  path: '/clients/$id',
   getParentRoute: () => AuthenticatedRouteRoute,
 } as any)
 const AuthenticatedAssignmentsIdRoute =
@@ -185,14 +186,14 @@ export interface FileRoutesByFullPath {
   '/client/$token': typeof ClientTokenRouteWithChildren
   '/writer/$token': typeof WriterTokenRouteWithChildren
   '/assignments/$id': typeof AuthenticatedAssignmentsIdRoute
-  '/users/$id': typeof AuthenticatedUsersIdRoute
+  '/clients/$id': typeof AuthenticatedClientsIdRoute
   '/writers/$id': typeof AuthenticatedWritersIdRoute
   '/client/$token/profile': typeof ClientTokenProfileRoute
   '/writer/$token/assignments': typeof WriterTokenAssignmentsRoute
   '/writer/$token/word-count': typeof WriterTokenWordCountRoute
   '/assignments/': typeof AuthenticatedAssignmentsIndexRoute
+  '/clients/': typeof AuthenticatedClientsIndexRoute
   '/delivery/': typeof AuthenticatedDeliveryIndexRoute
-  '/users/': typeof AuthenticatedUsersIndexRoute
   '/writers/': typeof AuthenticatedWritersIndexRoute
   '/client/$token/': typeof ClientTokenIndexRoute
   '/writer/$token/': typeof WriterTokenIndexRoute
@@ -210,14 +211,14 @@ export interface FileRoutesByTo {
   '/api/writer-chat-upload': typeof ApiWriterChatUploadRoute
   '/api/writer-upload': typeof ApiWriterUploadRoute
   '/assignments/$id': typeof AuthenticatedAssignmentsIdRoute
-  '/users/$id': typeof AuthenticatedUsersIdRoute
+  '/clients/$id': typeof AuthenticatedClientsIdRoute
   '/writers/$id': typeof AuthenticatedWritersIdRoute
   '/client/$token/profile': typeof ClientTokenProfileRoute
   '/writer/$token/assignments': typeof WriterTokenAssignmentsRoute
   '/writer/$token/word-count': typeof WriterTokenWordCountRoute
   '/assignments': typeof AuthenticatedAssignmentsIndexRoute
+  '/clients': typeof AuthenticatedClientsIndexRoute
   '/delivery': typeof AuthenticatedDeliveryIndexRoute
-  '/users': typeof AuthenticatedUsersIndexRoute
   '/writers': typeof AuthenticatedWritersIndexRoute
   '/client/$token': typeof ClientTokenIndexRoute
   '/writer/$token': typeof WriterTokenIndexRoute
@@ -239,14 +240,14 @@ export interface FileRoutesById {
   '/client/$token': typeof ClientTokenRouteWithChildren
   '/writer/$token': typeof WriterTokenRouteWithChildren
   '/_authenticated/assignments/$id': typeof AuthenticatedAssignmentsIdRoute
-  '/_authenticated/users/$id': typeof AuthenticatedUsersIdRoute
+  '/_authenticated/clients/$id': typeof AuthenticatedClientsIdRoute
   '/_authenticated/writers/$id': typeof AuthenticatedWritersIdRoute
   '/client/$token/profile': typeof ClientTokenProfileRoute
   '/writer/$token/assignments': typeof WriterTokenAssignmentsRoute
   '/writer/$token/word-count': typeof WriterTokenWordCountRoute
   '/_authenticated/assignments/': typeof AuthenticatedAssignmentsIndexRoute
+  '/_authenticated/clients/': typeof AuthenticatedClientsIndexRoute
   '/_authenticated/delivery/': typeof AuthenticatedDeliveryIndexRoute
-  '/_authenticated/users/': typeof AuthenticatedUsersIndexRoute
   '/_authenticated/writers/': typeof AuthenticatedWritersIndexRoute
   '/client/$token/': typeof ClientTokenIndexRoute
   '/writer/$token/': typeof WriterTokenIndexRoute
@@ -268,14 +269,14 @@ export interface FileRouteTypes {
     | '/client/$token'
     | '/writer/$token'
     | '/assignments/$id'
-    | '/users/$id'
+    | '/clients/$id'
     | '/writers/$id'
     | '/client/$token/profile'
     | '/writer/$token/assignments'
     | '/writer/$token/word-count'
     | '/assignments/'
+    | '/clients/'
     | '/delivery/'
-    | '/users/'
     | '/writers/'
     | '/client/$token/'
     | '/writer/$token/'
@@ -293,14 +294,14 @@ export interface FileRouteTypes {
     | '/api/writer-chat-upload'
     | '/api/writer-upload'
     | '/assignments/$id'
-    | '/users/$id'
+    | '/clients/$id'
     | '/writers/$id'
     | '/client/$token/profile'
     | '/writer/$token/assignments'
     | '/writer/$token/word-count'
     | '/assignments'
+    | '/clients'
     | '/delivery'
-    | '/users'
     | '/writers'
     | '/client/$token'
     | '/writer/$token'
@@ -321,14 +322,14 @@ export interface FileRouteTypes {
     | '/client/$token'
     | '/writer/$token'
     | '/_authenticated/assignments/$id'
-    | '/_authenticated/users/$id'
+    | '/_authenticated/clients/$id'
     | '/_authenticated/writers/$id'
     | '/client/$token/profile'
     | '/writer/$token/assignments'
     | '/writer/$token/word-count'
     | '/_authenticated/assignments/'
+    | '/_authenticated/clients/'
     | '/_authenticated/delivery/'
-    | '/_authenticated/users/'
     | '/_authenticated/writers/'
     | '/client/$token/'
     | '/writer/$token/'
@@ -454,18 +455,18 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedWritersIndexRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
     }
-    '/_authenticated/users/': {
-      id: '/_authenticated/users/'
-      path: '/users'
-      fullPath: '/users/'
-      preLoaderRoute: typeof AuthenticatedUsersIndexRouteImport
-      parentRoute: typeof AuthenticatedRouteRoute
-    }
     '/_authenticated/delivery/': {
       id: '/_authenticated/delivery/'
       path: '/delivery'
       fullPath: '/delivery/'
       preLoaderRoute: typeof AuthenticatedDeliveryIndexRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
+    '/_authenticated/clients/': {
+      id: '/_authenticated/clients/'
+      path: '/clients'
+      fullPath: '/clients/'
+      preLoaderRoute: typeof AuthenticatedClientsIndexRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
     }
     '/_authenticated/assignments/': {
@@ -503,11 +504,11 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedWritersIdRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
     }
-    '/_authenticated/users/$id': {
-      id: '/_authenticated/users/$id'
-      path: '/users/$id'
-      fullPath: '/users/$id'
-      preLoaderRoute: typeof AuthenticatedUsersIdRouteImport
+    '/_authenticated/clients/$id': {
+      id: '/_authenticated/clients/$id'
+      path: '/clients/$id'
+      fullPath: '/clients/$id'
+      preLoaderRoute: typeof AuthenticatedClientsIdRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
     }
     '/_authenticated/assignments/$id': {
@@ -540,11 +541,11 @@ interface AuthenticatedRouteRouteChildren {
   AuthenticatedSettingsRoute: typeof AuthenticatedSettingsRoute
   AuthenticatedWordCountRoute: typeof AuthenticatedWordCountRoute
   AuthenticatedAssignmentsIdRoute: typeof AuthenticatedAssignmentsIdRoute
-  AuthenticatedUsersIdRoute: typeof AuthenticatedUsersIdRoute
+  AuthenticatedClientsIdRoute: typeof AuthenticatedClientsIdRoute
   AuthenticatedWritersIdRoute: typeof AuthenticatedWritersIdRoute
   AuthenticatedAssignmentsIndexRoute: typeof AuthenticatedAssignmentsIndexRoute
+  AuthenticatedClientsIndexRoute: typeof AuthenticatedClientsIndexRoute
   AuthenticatedDeliveryIndexRoute: typeof AuthenticatedDeliveryIndexRoute
-  AuthenticatedUsersIndexRoute: typeof AuthenticatedUsersIndexRoute
   AuthenticatedWritersIndexRoute: typeof AuthenticatedWritersIndexRoute
 }
 
@@ -554,11 +555,11 @@ const AuthenticatedRouteRouteChildren: AuthenticatedRouteRouteChildren = {
   AuthenticatedSettingsRoute: AuthenticatedSettingsRoute,
   AuthenticatedWordCountRoute: AuthenticatedWordCountRoute,
   AuthenticatedAssignmentsIdRoute: AuthenticatedAssignmentsIdRoute,
-  AuthenticatedUsersIdRoute: AuthenticatedUsersIdRoute,
+  AuthenticatedClientsIdRoute: AuthenticatedClientsIdRoute,
   AuthenticatedWritersIdRoute: AuthenticatedWritersIdRoute,
   AuthenticatedAssignmentsIndexRoute: AuthenticatedAssignmentsIndexRoute,
+  AuthenticatedClientsIndexRoute: AuthenticatedClientsIndexRoute,
   AuthenticatedDeliveryIndexRoute: AuthenticatedDeliveryIndexRoute,
-  AuthenticatedUsersIndexRoute: AuthenticatedUsersIndexRoute,
   AuthenticatedWritersIndexRoute: AuthenticatedWritersIndexRoute,
 }
 
