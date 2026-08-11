@@ -64,6 +64,7 @@ export interface WriterChatAttachment {
 
 export interface WriterChatMessage extends MessageRow {
   attachment: WriterChatAttachment | null;
+  attachments: WriterChatAttachment[];
 }
 
 export interface WriterPortalHome {
