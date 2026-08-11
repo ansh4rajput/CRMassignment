@@ -222,11 +222,11 @@ function ClientAssignmentPage() {
                   <StatusBadge status={assignment.status} />
                 </div>
                 <div className="mt-3 space-y-2 text-xs">
-                  {assignment.assigned_staff && (
+                  {assignment.writer_code && (
                     <div className="flex items-center gap-2">
                       <User className="size-3.5 shrink-0 text-muted-foreground" />
-                      <span className="text-muted-foreground">Writer:</span>
-                      <span className="font-medium">{assignment.assigned_staff}</span>
+                      <span className="text-muted-foreground">Writer ID:</span>
+                      <span className="font-medium">{assignment.writer_code}</span>
                     </div>
                   )}
                   <div className="flex items-center gap-2">
@@ -281,12 +281,12 @@ function ClientAssignmentPage() {
                     </div>
                   </div>
                 </div>
-                {assignment.assigned_staff && (
+                {assignment.writer_code && (
                   <div className="flex items-center gap-3 pt-3 text-sm">
                     <User className="size-4 shrink-0 text-muted-foreground" />
                     <div>
                       <div className="text-xs text-muted-foreground">Assigned to</div>
-                      <div className="font-medium">{assignment.assigned_staff}</div>
+                      <div className="font-medium">{assignment.writer_code}</div>
                     </div>
                   </div>
                 )}
