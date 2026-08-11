@@ -18,7 +18,7 @@ import type { ReactNode } from "react";
 
 const NAV = [
   { to: "/dashboard", label: "Dashboard", icon: LayoutDashboard },
-  { to: "/users", label: "Users", icon: Users },
+  { to: "/clients", label: "Clients", icon: Users },
   { to: "/writers", label: "Writers", icon: PenTool },
   { to: "/assignments", label: "Assignments", icon: ClipboardList },
   { to: "/delivery", label: "Delivery", icon: Truck },
