@@ -50,9 +50,9 @@ export function UserActionsMenu({ user }: { user: ClientRow }) {
         queryClient.invalidateQueries({ queryKey: ["assignments", "filter-options"] }),
       ]);
       setIsDeleteOpen(false);
-      toast.success("User deleted");
+      toast.success("Client deleted");
     } catch (error) {
-      toast.error(error instanceof Error ? error.message : "Failed to delete user");
+      toast.error(error instanceof Error ? error.message : "Failed to delete client");
     } finally {
       setIsDeleting(false);
     }
@@ -73,12 +73,12 @@ export function UserActionsMenu({ user }: { user: ClientRow }) {
         </DropdownMenuTrigger>
         <DropdownMenuContent align="end" className="w-48">
           <DropdownMenuItem asChild>
-            <Link to="/users/$id" params={{ id: user.id }}>
-              <ExternalLink className="size-4" /> Go to user page
+            <Link to="/clients/$id" params={{ id: user.id }}>
+              <ExternalLink className="size-4" /> Go to client page
             </Link>
           </DropdownMenuItem>
           <DropdownMenuItem onSelect={() => setIsEditOpen(true)}>
-            <Pencil className="size-4" /> Edit user
+            <Pencil className="size-4" /> Edit client
           </DropdownMenuItem>
           <DropdownMenuItem
             onSelect={() => {
@@ -93,7 +93,7 @@ export function UserActionsMenu({ user }: { user: ClientRow }) {
             className="text-destructive focus:text-destructive"
             onSelect={() => setIsDeleteOpen(true)}
           >
-            <Trash2 className="size-4" /> Delete user
+            <Trash2 className="size-4" /> Delete client
           </DropdownMenuItem>
         </DropdownMenuContent>
       </DropdownMenu>
@@ -109,10 +109,18 @@ export function UserActionsMenu({ user }: { user: ClientRow }) {
             <TriangleAlert className="size-6" />
           </div>
           <AlertDialogHeader className="text-center sm:text-center">
-            <AlertDialogTitle>Delete this user?</AlertDialogTitle>
+            <AlertDialogTitle>Delete this client?</AlertDialogTitle>
             <AlertDialogDescription>
               This cannot be undone. {user.name}&apos;s account, portal access, and general chat
-              will be permanently deleted. Users with assignments cannot be deleted.
+              will be permanently deleted.
+              {(user.assignment_count ?? 0) > 0 && (
+                <>
+                  {" "}
+                  This will also delete {user.assignment_count} assignment
+                  {user.assignment_count === 1 ? "" : "s"} and everything attached to them
+                  (payments, chats, and files).
+                </>
+              )}
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter className="sm:justify-center">
@@ -126,7 +134,7 @@ export function UserActionsMenu({ user }: { user: ClientRow }) {
               }}
             >
               {isDeleting && <Loader2 className="mr-2 size-4 animate-spin" />}
-              Yes, delete user
+              Yes, delete client
             </AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>
