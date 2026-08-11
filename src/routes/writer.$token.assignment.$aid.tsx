@@ -1,6 +1,8 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { WriterSubmissions } from "@/components/writers/writer-submissions";
+import { ChatComplianceDialog } from "@/components/writers/chat-compliance-dialog";
+import type { ResolvedComplianceAnswers } from "@/components/writers/compliance-questions";
 import { useQuery } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { ArrowLeft, Calendar, Loader2, WholeWord } from "lucide-react";
@@ -44,6 +46,10 @@ function WriterAssignmentPage() {
   const changeAssignmentStatus = useServerFn(updateWriterAssignmentStatus);
   const [uploading, setUploading] = useState(false);
   const [statusUpdating, setStatusUpdating] = useState(false);
+  const [chatComplianceOpen, setChatComplianceOpen] = useState(false);
+  const [chatCompliancePendingCount, setChatCompliancePendingCount] = useState(0);
+  const chatComplianceResolveRef = useRef<((proceed: boolean) => void) | null>(null);
+  const chatComplianceAnswersRef = useRef<ResolvedComplianceAnswers | null>(null);
 
   const { data, isLoading, error, refetch } = useQuery({
     queryKey: ["writer-assignment", token, aid],
@@ -65,12 +71,38 @@ function WriterAssignmentPage() {
   }
 
   async function uploadChatAttachment(file: File): Promise<ChatAttachment> {
+    const compliance = chatComplianceAnswersRef.current;
     return uploadWriterFileDirect({
       endpoint: "/api/writer-chat-upload",
       assignmentId: aid,
       writerToken: token,
       file,
+      promptChecked: compliance?.promptChecked,
+      aiContentRemoved: compliance?.aiContentRemoved,
+      propertiesRemoved: compliance?.propertiesRemoved,
+      figuresSourced: compliance?.figuresSourced,
     });
+  }
+
+  async function beforeChatSend(localFileCount: number): Promise<boolean> {
+    setChatCompliancePendingCount(localFileCount);
+    setChatComplianceOpen(true);
+    return new Promise<boolean>((resolve) => {
+      chatComplianceResolveRef.current = resolve;
+    });
+  }
+
+  function confirmChatCompliance(answers: ResolvedComplianceAnswers) {
+    chatComplianceAnswersRef.current = answers;
+    setChatComplianceOpen(false);
+    chatComplianceResolveRef.current?.(true);
+    chatComplianceResolveRef.current = null;
+  }
+
+  function cancelChatCompliance() {
+    setChatComplianceOpen(false);
+    chatComplianceResolveRef.current?.(false);
+    chatComplianceResolveRef.current = null;
   }
 
   async function previewChatAttachment(attachment: ChatAttachment) {
@@ -107,8 +139,7 @@ function WriterAssignmentPage() {
     file: File,
     submissionType: "draft" | "revision" | "final",
     reportedWordCount: number,
-    promptChecked: boolean,
-    aiContentRemoved: boolean,
+    compliance: ResolvedComplianceAnswers,
     justification: string,
     marksFiles: (File | Blob)[],
   ) {
@@ -122,8 +153,10 @@ function WriterAssignmentPage() {
         file,
         submissionType,
         reportedWordCount,
-        promptChecked,
-        aiContentRemoved,
+        promptChecked: compliance.promptChecked,
+        aiContentRemoved: compliance.aiContentRemoved,
+        propertiesRemoved: compliance.propertiesRemoved,
+        figuresSourced: compliance.figuresSourced,
         justification,
         marksFiles,
       });
@@ -376,6 +409,7 @@ function WriterAssignmentPage() {
               onPreviewAttachment={previewChatAttachment}
               onDownloadAttachment={(attachment) => downloadFile(attachment.id, attachment.file_name)}
               onMessagesRead={markPrivateChatRead}
+              beforeSend={beforeChatSend}
             />
           </TabsContent>
 
@@ -401,6 +435,13 @@ function WriterAssignmentPage() {
           </TabsContent>
         </Tabs>
       </main>
+
+      <ChatComplianceDialog
+        open={chatComplianceOpen}
+        fileCount={chatCompliancePendingCount}
+        onConfirm={confirmChatCompliance}
+        onCancel={cancelChatCompliance}
+      />
     </div>
   );
 }
