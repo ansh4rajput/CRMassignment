@@ -27,18 +27,9 @@ type Props = {
   onDownload: (fileId: string) => Promise<void>;
   writers?: WriterOption[];
   onQuickAssign?: (assignmentId: string, writerId: string) => Promise<void>;
-  onMoveToDelivery?: (assignmentId: string) => Promise<void>;
-  showMoveToDelivery?: boolean;
 };
 
-export function AssignmentTableRow({
-  row,
-  onDownload,
-  writers,
-  onQuickAssign,
-  onMoveToDelivery,
-  showMoveToDelivery,
-}: Props) {
+export function AssignmentTableRow({ row, onDownload, writers, onQuickAssign }: Props) {
   const navigate = useNavigate();
   const due = deadlineMeta(row.deadline);
   return (
@@ -92,22 +83,13 @@ export function AssignmentTableRow({
           onDownload={onDownload}
           writers={writers}
           onQuickAssign={onQuickAssign}
-          onMoveToDelivery={onMoveToDelivery}
-          showMoveToDelivery={showMoveToDelivery}
         />
       </td>
     </tr>
   );
 }
 
-export function AssignmentMobileCard({
-  row,
-  onDownload,
-  writers,
-  onQuickAssign,
-  onMoveToDelivery,
-  showMoveToDelivery,
-}: Props) {
+export function AssignmentMobileCard({ row, onDownload, writers, onQuickAssign }: Props) {
   const navigate = useNavigate();
   const due = deadlineMeta(row.deadline);
   return (
@@ -128,8 +110,6 @@ export function AssignmentMobileCard({
           onDownload={onDownload}
           writers={writers}
           onQuickAssign={onQuickAssign}
-          onMoveToDelivery={onMoveToDelivery}
-          showMoveToDelivery={showMoveToDelivery}
         />
       </div>
       <div className="flex flex-wrap items-center gap-2">

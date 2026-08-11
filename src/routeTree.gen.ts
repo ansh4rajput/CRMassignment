@@ -24,7 +24,6 @@ import { Route as AuthenticatedDashboardRouteImport } from './routes/_authentica
 import { Route as WriterTokenIndexRouteImport } from './routes/writer.$token.index'
 import { Route as ClientTokenIndexRouteImport } from './routes/client.$token.index'
 import { Route as AuthenticatedWritersIndexRouteImport } from './routes/_authenticated/writers.index'
-import { Route as AuthenticatedDeliveryIndexRouteImport } from './routes/_authenticated/delivery.index'
 import { Route as AuthenticatedClientsIndexRouteImport } from './routes/_authenticated/clients.index'
 import { Route as AuthenticatedAssignmentsIndexRouteImport } from './routes/_authenticated/assignments.index'
 import { Route as WriterTokenWordCountRouteImport } from './routes/writer.$token.word-count'
@@ -111,12 +110,6 @@ const AuthenticatedWritersIndexRoute =
     path: '/writers/',
     getParentRoute: () => AuthenticatedRouteRoute,
   } as any)
-const AuthenticatedDeliveryIndexRoute =
-  AuthenticatedDeliveryIndexRouteImport.update({
-    id: '/delivery/',
-    path: '/delivery/',
-    getParentRoute: () => AuthenticatedRouteRoute,
-  } as any)
 const AuthenticatedClientsIndexRoute =
   AuthenticatedClientsIndexRouteImport.update({
     id: '/clients/',
@@ -193,7 +186,6 @@ export interface FileRoutesByFullPath {
   '/writer/$token/word-count': typeof WriterTokenWordCountRoute
   '/assignments/': typeof AuthenticatedAssignmentsIndexRoute
   '/clients/': typeof AuthenticatedClientsIndexRoute
-  '/delivery/': typeof AuthenticatedDeliveryIndexRoute
   '/writers/': typeof AuthenticatedWritersIndexRoute
   '/client/$token/': typeof ClientTokenIndexRoute
   '/writer/$token/': typeof WriterTokenIndexRoute
@@ -218,7 +210,6 @@ export interface FileRoutesByTo {
   '/writer/$token/word-count': typeof WriterTokenWordCountRoute
   '/assignments': typeof AuthenticatedAssignmentsIndexRoute
   '/clients': typeof AuthenticatedClientsIndexRoute
-  '/delivery': typeof AuthenticatedDeliveryIndexRoute
   '/writers': typeof AuthenticatedWritersIndexRoute
   '/client/$token': typeof ClientTokenIndexRoute
   '/writer/$token': typeof WriterTokenIndexRoute
@@ -247,7 +238,6 @@ export interface FileRoutesById {
   '/writer/$token/word-count': typeof WriterTokenWordCountRoute
   '/_authenticated/assignments/': typeof AuthenticatedAssignmentsIndexRoute
   '/_authenticated/clients/': typeof AuthenticatedClientsIndexRoute
-  '/_authenticated/delivery/': typeof AuthenticatedDeliveryIndexRoute
   '/_authenticated/writers/': typeof AuthenticatedWritersIndexRoute
   '/client/$token/': typeof ClientTokenIndexRoute
   '/writer/$token/': typeof WriterTokenIndexRoute
@@ -276,7 +266,6 @@ export interface FileRouteTypes {
     | '/writer/$token/word-count'
     | '/assignments/'
     | '/clients/'
-    | '/delivery/'
     | '/writers/'
     | '/client/$token/'
     | '/writer/$token/'
@@ -301,7 +290,6 @@ export interface FileRouteTypes {
     | '/writer/$token/word-count'
     | '/assignments'
     | '/clients'
-    | '/delivery'
     | '/writers'
     | '/client/$token'
     | '/writer/$token'
@@ -329,7 +317,6 @@ export interface FileRouteTypes {
     | '/writer/$token/word-count'
     | '/_authenticated/assignments/'
     | '/_authenticated/clients/'
-    | '/_authenticated/delivery/'
     | '/_authenticated/writers/'
     | '/client/$token/'
     | '/writer/$token/'
@@ -455,13 +442,6 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedWritersIndexRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
     }
-    '/_authenticated/delivery/': {
-      id: '/_authenticated/delivery/'
-      path: '/delivery'
-      fullPath: '/delivery/'
-      preLoaderRoute: typeof AuthenticatedDeliveryIndexRouteImport
-      parentRoute: typeof AuthenticatedRouteRoute
-    }
     '/_authenticated/clients/': {
       id: '/_authenticated/clients/'
       path: '/clients'
@@ -545,7 +525,6 @@ interface AuthenticatedRouteRouteChildren {
   AuthenticatedWritersIdRoute: typeof AuthenticatedWritersIdRoute
   AuthenticatedAssignmentsIndexRoute: typeof AuthenticatedAssignmentsIndexRoute
   AuthenticatedClientsIndexRoute: typeof AuthenticatedClientsIndexRoute
-  AuthenticatedDeliveryIndexRoute: typeof AuthenticatedDeliveryIndexRoute
   AuthenticatedWritersIndexRoute: typeof AuthenticatedWritersIndexRoute
 }
 
@@ -559,7 +538,6 @@ const AuthenticatedRouteRouteChildren: AuthenticatedRouteRouteChildren = {
   AuthenticatedWritersIdRoute: AuthenticatedWritersIdRoute,
   AuthenticatedAssignmentsIndexRoute: AuthenticatedAssignmentsIndexRoute,
   AuthenticatedClientsIndexRoute: AuthenticatedClientsIndexRoute,
-  AuthenticatedDeliveryIndexRoute: AuthenticatedDeliveryIndexRoute,
   AuthenticatedWritersIndexRoute: AuthenticatedWritersIndexRoute,
 }
 

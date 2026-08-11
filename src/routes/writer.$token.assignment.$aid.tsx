@@ -1,6 +1,8 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { WriterSubmissions } from "@/components/writers/writer-submissions";
+import { ChatComplianceDialog } from "@/components/writers/chat-compliance-dialog";
+import type { ResolvedComplianceAnswers } from "@/components/writers/compliance-questions";
 import { useQuery } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { ArrowLeft, Calendar, Loader2, WholeWord } from "lucide-react";
@@ -12,9 +14,11 @@ import {
   sendWriterPrivateMessage,
   updateWriterAssignmentStatus,
   writerMarkMessagesRead,
+  writerMarkClientChatSeen,
 } from "@/lib/writerFun/writer-portal.functions";
 import { WriterReadonlyChat } from "@/components/writers/writer-readonly-chat";
 import { ChatPanel, type ChatAttachment, type ChatMessage } from "@/components/chat-panel";
+import { ChatUnreadBadge } from "@/components/chat-unread-badge";
 import { WriterDocuments } from "@/components/writers/writer-documents";
 import { PriorityBadge, StatusBadge } from "@/components/status-badge";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
@@ -41,9 +45,14 @@ function WriterAssignmentPage() {
   const getPrivateConversation = useServerFn(getWriterPrivateConversation);
   const sendPrivateMessage = useServerFn(sendWriterPrivateMessage);
   const markPrivateRead = useServerFn(writerMarkMessagesRead);
+  const markClientChatSeenFn = useServerFn(writerMarkClientChatSeen);
   const changeAssignmentStatus = useServerFn(updateWriterAssignmentStatus);
   const [uploading, setUploading] = useState(false);
   const [statusUpdating, setStatusUpdating] = useState(false);
+  const [chatComplianceOpen, setChatComplianceOpen] = useState(false);
+  const [chatCompliancePendingCount, setChatCompliancePendingCount] = useState(0);
+  const chatComplianceResolveRef = useRef<((proceed: boolean) => void) | null>(null);
+  const chatComplianceAnswersRef = useRef<ResolvedComplianceAnswers | null>(null);
 
   const { data, isLoading, error, refetch } = useQuery({
     queryKey: ["writer-assignment", token, aid],
@@ -65,12 +74,38 @@ function WriterAssignmentPage() {
   }
 
   async function uploadChatAttachment(file: File): Promise<ChatAttachment> {
+    const compliance = chatComplianceAnswersRef.current;
     return uploadWriterFileDirect({
       endpoint: "/api/writer-chat-upload",
       assignmentId: aid,
       writerToken: token,
       file,
+      promptChecked: compliance?.promptChecked,
+      aiContentRemoved: compliance?.aiContentRemoved,
+      propertiesRemoved: compliance?.propertiesRemoved,
+      figuresSourced: compliance?.figuresSourced,
     });
+  }
+
+  async function beforeChatSend(localFileCount: number): Promise<boolean> {
+    setChatCompliancePendingCount(localFileCount);
+    setChatComplianceOpen(true);
+    return new Promise<boolean>((resolve) => {
+      chatComplianceResolveRef.current = resolve;
+    });
+  }
+
+  function confirmChatCompliance(answers: ResolvedComplianceAnswers) {
+    chatComplianceAnswersRef.current = answers;
+    setChatComplianceOpen(false);
+    chatComplianceResolveRef.current?.(true);
+    chatComplianceResolveRef.current = null;
+  }
+
+  function cancelChatCompliance() {
+    setChatComplianceOpen(false);
+    chatComplianceResolveRef.current?.(false);
+    chatComplianceResolveRef.current = null;
   }
 
   async function previewChatAttachment(attachment: ChatAttachment) {
@@ -86,6 +121,10 @@ function WriterAssignmentPage() {
 
   async function markPrivateChatRead(messageIds: string[]) {
     await markPrivateRead({ data: { token, assignmentId: aid, messageIds } });
+  }
+
+  async function markClientChatSeen(messageIds: string[]) {
+    await markClientChatSeenFn({ data: { token, assignmentId: aid, messageIds } });
   }
 
   async function updateWriterStatus(status: "in_progress" | "draft_ready") {
@@ -107,8 +146,7 @@ function WriterAssignmentPage() {
     file: File,
     submissionType: "draft" | "revision" | "final",
     reportedWordCount: number,
-    promptChecked: boolean,
-    aiContentRemoved: boolean,
+    compliance: ResolvedComplianceAnswers,
     justification: string,
     marksFiles: (File | Blob)[],
   ) {
@@ -122,8 +160,10 @@ function WriterAssignmentPage() {
         file,
         submissionType,
         reportedWordCount,
-        promptChecked,
-        aiContentRemoved,
+        promptChecked: compliance.promptChecked,
+        aiContentRemoved: compliance.aiContentRemoved,
+        propertiesRemoved: compliance.propertiesRemoved,
+        figuresSourced: compliance.figuresSourced,
         justification,
         marksFiles,
       });
@@ -272,6 +312,11 @@ function WriterAssignmentPage() {
     );
   }
 
+  const adminChatUnreadCount = privateMessages.filter(
+    (m) => m.sender_type === "staff" && !m.read_at,
+  ).length;
+  const clientRequirementsUnreadCount = data.messages.filter((m) => !m.writer_seen_at).length;
+
   return (
     <div className="min-h-screen bg-background pb-12">
       <header className="border-b border-border bg-background/80 backdrop-blur">
@@ -344,11 +389,13 @@ function WriterAssignmentPage() {
 
         <Tabs defaultValue="chat">
           <TabsList className="grid h-auto w-full grid-cols-2 rounded-2xl bg-muted p-1 sm:grid-cols-4">
-            <TabsTrigger value="chat" className="rounded-full">
+            <TabsTrigger value="chat" className="relative rounded-full">
               Client Requirements
+              <ChatUnreadBadge count={clientRequirementsUnreadCount} />
             </TabsTrigger>
-            <TabsTrigger value="admin-chat" className="rounded-full">
+            <TabsTrigger value="admin-chat" className="relative rounded-full">
               Admin Chat
+              <ChatUnreadBadge count={adminChatUnreadCount} />
             </TabsTrigger>
             <TabsTrigger value="documents" className="rounded-full">
               Documents
@@ -363,6 +410,7 @@ function WriterAssignmentPage() {
               messages={data.messages}
               onPreview={previewChatFile}
               onDownload={downloadFile}
+              onMessagesSeen={markClientChatSeen}
             />
           </TabsContent>
 
@@ -376,6 +424,7 @@ function WriterAssignmentPage() {
               onPreviewAttachment={previewChatAttachment}
               onDownloadAttachment={(attachment) => downloadFile(attachment.id, attachment.file_name)}
               onMessagesRead={markPrivateChatRead}
+              beforeSend={beforeChatSend}
             />
           </TabsContent>
 
@@ -401,6 +450,13 @@ function WriterAssignmentPage() {
           </TabsContent>
         </Tabs>
       </main>
+
+      <ChatComplianceDialog
+        open={chatComplianceOpen}
+        fileCount={chatCompliancePendingCount}
+        onConfirm={confirmChatCompliance}
+        onCancel={cancelChatCompliance}
+      />
     </div>
   );
 }

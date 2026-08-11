@@ -59,6 +59,8 @@ export type FileItem = {
   word_count_verified_at?: string | null;
   prompt_checked?: boolean | null;
   ai_content_removed?: boolean | null;
+  properties_removed?: boolean | null;
+  figures_sourced?: boolean | null;
   justification?: string | null;
   related_submission_id?: string | null;
 };
@@ -281,6 +283,12 @@ function GroupedFileRow({
   const Icon = fileIcon(file);
   const [justificationExpanded, setJustificationExpanded] = useState(false);
   const isSubmission = file.uploader_type === "writer" && file.submission_type != null;
+  const hasCompliance =
+    file.uploader_type === "writer" &&
+    (file.prompt_checked != null ||
+      file.ai_content_removed != null ||
+      file.properties_removed != null ||
+      file.figures_sourced != null);
   return (
     <div className="flex flex-wrap items-center gap-3 px-4 py-3 sm:flex-nowrap">
       <div className="grid size-10 shrink-0 place-items-center rounded-xl bg-accent">
@@ -320,7 +328,7 @@ function GroupedFileRow({
             )}
           </div>
         )}
-        {isSubmission && (
+        {hasCompliance && (
           <div className="mt-1.5 flex flex-wrap items-center gap-1.5 text-xs">
             <span
               className={cn(
@@ -341,6 +349,26 @@ function GroupedFileRow({
               )}
             >
               {file.ai_content_removed ? "✓" : "✗"} AI removed
+            </span>
+            <span
+              className={cn(
+                "rounded-full px-2 py-0.5",
+                file.properties_removed
+                  ? "bg-emerald-100 text-emerald-800"
+                  : "bg-muted text-muted-foreground",
+              )}
+            >
+              {file.properties_removed ? "✓" : "✗"} Properties removed
+            </span>
+            <span
+              className={cn(
+                "rounded-full px-2 py-0.5",
+                file.figures_sourced
+                  ? "bg-emerald-100 text-emerald-800"
+                  : "bg-muted text-muted-foreground",
+              )}
+            >
+              {file.figures_sourced ? "✓" : "✗"} Figures sourced
             </span>
             {onPreview &&
               screenshots?.map((screenshot) => (

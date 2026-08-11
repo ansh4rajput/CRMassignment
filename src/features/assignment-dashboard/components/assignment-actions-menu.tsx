@@ -6,7 +6,6 @@ import {
   MoreVertical,
   Trash2,
   TriangleAlert,
-  Truck,
   UserPlus,
 } from "lucide-react";
 import { useNavigate } from "@tanstack/react-router";
@@ -48,15 +47,11 @@ export function AssignmentActionsMenu({
   onDownload,
   writers,
   onQuickAssign,
-  onMoveToDelivery,
-  showMoveToDelivery,
 }: {
   row: AssignmentDashboardRow;
   onDownload: (fileId: string) => Promise<void>;
   writers?: WriterOption[];
   onQuickAssign?: (assignmentId: string, writerId: string) => Promise<void>;
-  onMoveToDelivery?: (assignmentId: string) => Promise<void>;
-  showMoveToDelivery?: boolean;
 }) {
   const navigate = useNavigate();
   const queryClient = useQueryClient();
@@ -89,9 +84,6 @@ export function AssignmentActionsMenu({
       >
         {onQuickAssign && (
           <AssignPopover row={row} writers={writers ?? []} onQuickAssign={onQuickAssign} />
-        )}
-        {showMoveToDelivery && onMoveToDelivery && (
-          <MoveToDeliveryButton row={row} onMoveToDelivery={onMoveToDelivery} />
         )}
         <DropdownMenu>
           <DropdownMenuTrigger asChild>
@@ -225,48 +217,5 @@ function AssignPopover({
         </Button>
       </PopoverContent>
     </Popover>
-  );
-}
-
-function MoveToDeliveryButton({
-  row,
-  onMoveToDelivery,
-}: {
-  row: AssignmentDashboardRow;
-  onMoveToDelivery: (assignmentId: string) => Promise<void>;
-}) {
-  const [saving, setSaving] = useState(false);
-
-  async function move() {
-    if (
-      !window.confirm(
-        `Move "${row.title}" to Delivery? It will disappear from the Assignments list.`,
-      )
-    ) {
-      return;
-    }
-    setSaving(true);
-    try {
-      await onMoveToDelivery(row.id);
-      toast.success("Moved to Delivery");
-    } catch (error) {
-      toast.error(error instanceof Error ? error.message : "Failed to move to delivery");
-    } finally {
-      setSaving(false);
-    }
-  }
-
-  return (
-    <Button
-      type="button"
-      variant="outline"
-      size="sm"
-      className="h-8 rounded-full px-2.5 text-xs"
-      disabled={saving}
-      onClick={move}
-    >
-      {saving ? <Loader2 className="size-3.5 animate-spin" /> : <Truck className="size-3.5" />}
-      Move Delivery
-    </Button>
   );
 }

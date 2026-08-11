@@ -31,8 +31,6 @@ type Props = {
   onYearChange: (year: number | null) => void;
   onMonthChange: (month: number | null) => void;
   onClear: () => void;
-  hideStatusFilter?: boolean;
-  excludeStatus?: string;
 };
 
 const MONTHS = [
@@ -60,8 +58,6 @@ export function AssignmentFilterBar({
   onYearChange,
   onMonthChange,
   onClear,
-  hideStatusFilter,
-  excludeStatus,
 }: Props) {
   const [search, setSearch] = useState(filters.search);
   const [from, setFrom] = useState(filters.from ?? "");
@@ -204,28 +200,26 @@ export function AssignmentFilterBar({
           </SelectContent>
         </Select>
 
-        {!hideStatusFilter && (
-          <Select
-            value={filters.status ?? "all"}
-            onValueChange={(value) =>
-              onUpdate({
-                status: value === "all" ? null : (value as AssignmentDashboardStatus),
-              })
-            }
-          >
-            <SelectTrigger className="h-11 rounded-xl">
-              <SelectValue placeholder="All statuses" />
-            </SelectTrigger>
-            <SelectContent>
-              <SelectItem value="all">All statuses</SelectItem>
-              {ASSIGNMENT_STATUSES.filter((status) => status !== excludeStatus).map((status) => (
-                <SelectItem key={status} value={status}>
-                  {STATUS_LABEL[status]}
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
-        )}
+        <Select
+          value={filters.status ?? "all"}
+          onValueChange={(value) =>
+            onUpdate({
+              status: value === "all" ? null : (value as AssignmentDashboardStatus),
+            })
+          }
+        >
+          <SelectTrigger className="h-11 rounded-xl">
+            <SelectValue placeholder="All statuses" />
+          </SelectTrigger>
+          <SelectContent>
+            <SelectItem value="all">All statuses</SelectItem>
+            {ASSIGNMENT_STATUSES.map((status) => (
+              <SelectItem key={status} value={status}>
+                {STATUS_LABEL[status]}
+              </SelectItem>
+            ))}
+          </SelectContent>
+        </Select>
 
         <Button variant="outline" className="h-11 rounded-xl" onClick={onClear}>
           <RotateCcw className="size-4" /> Clear

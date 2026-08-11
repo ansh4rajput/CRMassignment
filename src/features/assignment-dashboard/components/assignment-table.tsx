@@ -19,8 +19,6 @@ export function AssignmentTable({
   onDownload,
   writers,
   onQuickAssign,
-  onMoveToDelivery,
-  showMoveToDelivery,
 }: {
   rows: AssignmentDashboardRow[];
   total: number;
@@ -29,8 +27,6 @@ export function AssignmentTable({
   onDownload: (fileId: string) => Promise<void>;
   writers?: WriterOption[];
   onQuickAssign?: (assignmentId: string, writerId: string) => Promise<void>;
-  onMoveToDelivery?: (assignmentId: string) => Promise<void>;
-  showMoveToDelivery?: boolean;
 }) {
   return (
     <>
@@ -76,8 +72,6 @@ export function AssignmentTable({
                 onDownload={onDownload}
                 writers={writers}
                 onQuickAssign={onQuickAssign}
-                onMoveToDelivery={onMoveToDelivery}
-                showMoveToDelivery={showMoveToDelivery}
               />
             ))}
           </tbody>
@@ -92,8 +86,6 @@ export function AssignmentTable({
             onDownload={onDownload}
             writers={writers}
             onQuickAssign={onQuickAssign}
-            onMoveToDelivery={onMoveToDelivery}
-            showMoveToDelivery={showMoveToDelivery}
           />
         ))}
       </div>

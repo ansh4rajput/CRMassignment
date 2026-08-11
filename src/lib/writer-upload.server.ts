@@ -15,6 +15,8 @@ const baseSchema = z.object({
   reportedWordCount: z.number().int().positive().max(10_000_000).optional(),
   promptChecked: z.boolean().optional(),
   aiContentRemoved: z.boolean().optional(),
+  propertiesRemoved: z.boolean().optional(),
+  figuresSourced: z.boolean().optional(),
   justification: z.string().trim().max(2000).optional(),
 });
 const screenshotSchema = z.object({
@@ -79,20 +81,32 @@ export async function handleWriterDirectUpload(request: Request, mode: UploadMod
     const input = parsed.data;
     const writer = await requireWriterAccess(input.writerToken, input.assignmentId);
 
+    const complianceAnswered =
+      input.promptChecked !== undefined &&
+      input.aiContentRemoved !== undefined &&
+      input.propertiesRemoved !== undefined &&
+      input.figuresSourced !== undefined;
+
     if (mode === "submission" && input.action === "finalize") {
       if (!input.submissionType || !input.reportedWordCount) {
         return new Response("Select a submission type and enter the file word count", {
           status: 400,
         });
       }
-      if (input.promptChecked === undefined || input.aiContentRemoved === undefined) {
-        return new Response("Answer both prompt-check and AI-check questions before submitting", {
+      if (!complianceAnswered) {
+        return new Response("Answer all compliance questions before submitting", {
           status: 400,
         });
       }
       if (!input.screenshots || input.screenshots.length === 0) {
         return new Response("Attach at least one marks file before submitting", { status: 400 });
       }
+    }
+
+    if (mode === "chat" && input.action === "finalize" && !complianceAnswered) {
+      return new Response("Answer all compliance questions before attaching this file", {
+        status: 400,
+      });
     }
 
     if (input.action === "prepare") {
@@ -138,8 +152,10 @@ export async function handleWriterDirectUpload(request: Request, mode: UploadMod
         visibility: "internal",
         submission_type: mode === "submission" ? input.submissionType : null,
         reported_word_count: mode === "submission" ? input.reportedWordCount : null,
-        prompt_checked: mode === "submission" ? input.promptChecked : null,
-        ai_content_removed: mode === "submission" ? input.aiContentRemoved : null,
+        prompt_checked: input.promptChecked ?? null,
+        ai_content_removed: input.aiContentRemoved ?? null,
+        properties_removed: input.propertiesRemoved ?? null,
+        figures_sourced: input.figuresSourced ?? null,
         justification: mode === "submission" ? input.justification : null,
       })
       .select(mode === "submission" ? "*" : "id, file_name, file_size, mime_type")

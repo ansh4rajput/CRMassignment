@@ -415,6 +415,7 @@ export const getWriterPortalAssignment = createServerFn({
               visible_to_writer,
               delivered_at,
               read_at,
+              writer_seen_at,
               created_at
             `,
           )
@@ -798,6 +799,35 @@ export const writerMarkMessagesRead = createServerFn({ method: "POST" })
     return { ok: true };
   });
 
+export const writerMarkClientChatSeen = createServerFn({ method: "POST" })
+  .validator(
+    z.object({
+      token: z.string().min(20),
+      assignmentId: z.string().uuid(),
+      messageIds: z.array(z.string().uuid()),
+    }),
+  )
+  .handler(async ({ data }) => {
+    const writer = await requireWriterPortalAccess(data.token);
+    const { supabase } = await serverDeps();
+    if (data.messageIds.length === 0) return { ok: true };
+    const { data: assignment } = await supabase
+      .from("assignments")
+      .select("id")
+      .eq("id", data.assignmentId)
+      .eq("assigned_writer_id", writer.id)
+      .maybeSingle();
+    if (!assignment) throw new Error("Assignment not found or no longer assigned to you");
+    const { error } = await supabase
+      .from("messages")
+      .update({ writer_seen_at: new Date().toISOString() })
+      .eq("assignment_id", data.assignmentId)
+      .is("writer_seen_at", null)
+      .in("id", data.messageIds);
+    if (error) throw error;
+    return { ok: true };
+  });
+
 export const sendWriterPrivateMessage = createServerFn({ method: "POST" })
   .validator(
     z
@@ -912,7 +942,7 @@ export const updateWriterAssignmentStatus = createServerFn({ method: "POST" })
     await supabase.from("timeline_events").insert({
       assignment_id: data.assignmentId,
       event_type: "status_changed",
-      description: `${writer.name} changed status to ${label}`,
+      description: `${writer.writer_code} changed status to ${label}`,
       actor_type: "writer",
       actor_name: writer.name,
       visibility: "shared",

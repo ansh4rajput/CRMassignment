@@ -10,6 +10,7 @@ import {
 } from "@/lib/portal.functions";
 import { StatusBadge } from "@/components/status-badge";
 import { ChatPanel, type ChatAttachment } from "@/components/chat-panel";
+import { ChatUnreadBadge } from "@/components/chat-unread-badge";
 import { FilesPanel } from "@/components/files-panel";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { ArrowLeft, Loader2, Clock, Calendar, User, Upload, FileIcon } from "lucide-react";
@@ -53,6 +54,7 @@ function ClientAssignmentPage() {
 
   const { assignment, client, messages, files, timeline } = data;
   const lastEvent = timeline[timeline.length - 1];
+  const chatUnreadCount = messages.filter((m) => m.sender_type === "staff" && !m.read_at).length;
 
   async function uploadClientFile(file: File): Promise<ChatAttachment> {
     const formData = new FormData();
@@ -143,8 +145,9 @@ function ClientAssignmentPage() {
         />
         <Tabs value={tab} onValueChange={setTab}>
           <TabsList className="w-full justify-start rounded-full bg-muted p-1">
-            <TabsTrigger value="chat" className="flex-1 rounded-full">
+            <TabsTrigger value="chat" className="relative flex-1 rounded-full">
               Chat
+              <ChatUnreadBadge count={chatUnreadCount} />
             </TabsTrigger>
             <TabsTrigger value="files" className="flex-1 rounded-full">
               Files
@@ -222,11 +225,11 @@ function ClientAssignmentPage() {
                   <StatusBadge status={assignment.status} />
                 </div>
                 <div className="mt-3 space-y-2 text-xs">
-                  {assignment.assigned_staff && (
+                  {assignment.writer_code && (
                     <div className="flex items-center gap-2">
                       <User className="size-3.5 shrink-0 text-muted-foreground" />
-                      <span className="text-muted-foreground">Writer:</span>
-                      <span className="font-medium">{assignment.assigned_staff}</span>
+                      <span className="text-muted-foreground">Writer ID:</span>
+                      <span className="font-medium">{assignment.writer_code}</span>
                     </div>
                   )}
                   <div className="flex items-center gap-2">
@@ -281,12 +284,12 @@ function ClientAssignmentPage() {
                     </div>
                   </div>
                 </div>
-                {assignment.assigned_staff && (
+                {assignment.writer_code && (
                   <div className="flex items-center gap-3 pt-3 text-sm">
                     <User className="size-4 shrink-0 text-muted-foreground" />
                     <div>
                       <div className="text-xs text-muted-foreground">Assigned to</div>
-                      <div className="font-medium">{assignment.assigned_staff}</div>
+                      <div className="font-medium">{assignment.writer_code}</div>
                     </div>
                   </div>
                 )}

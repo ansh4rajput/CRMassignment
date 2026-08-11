@@ -6,8 +6,13 @@ import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
 import { Textarea } from "@/components/ui/textarea";
+import {
+  ComplianceQuestions,
+  emptyComplianceAnswers,
+  isComplianceComplete,
+  type ResolvedComplianceAnswers,
+} from "@/components/writers/compliance-questions";
 import {
   Select,
   SelectContent,
@@ -31,8 +36,7 @@ type WriterSubmissionsProps = {
     file: File,
     submissionType: SubmissionType,
     reportedWordCount: number,
-    promptChecked: boolean,
-    aiContentRemoved: boolean,
+    compliance: ResolvedComplianceAnswers,
     justification: string,
     marksFiles: (File | Blob)[],
   ) => Promise<void>;
@@ -55,8 +59,7 @@ export function WriterSubmissions({
   const [pendingFile, setPendingFile] = useState<File | null>(null);
   const [submissionType, setSubmissionType] = useState<SubmissionType>("draft");
   const [reportedWordCount, setReportedWordCount] = useState("");
-  const [promptChecked, setPromptChecked] = useState<boolean | null>(null);
-  const [aiContentRemoved, setAiContentRemoved] = useState<boolean | null>(null);
+  const [compliance, setCompliance] = useState(emptyComplianceAnswers);
   const [justification, setJustification] = useState("");
   const [marksFiles, setMarksFiles] = useState<MarksFile[]>([]);
 
@@ -67,8 +70,7 @@ export function WriterSubmissions({
     setPendingFile(file);
     setSubmissionType("draft");
     setReportedWordCount("");
-    setPromptChecked(null);
-    setAiContentRemoved(null);
+    setCompliance(emptyComplianceAnswers);
     setJustification("");
     clearAllMarksFiles();
   }
@@ -112,8 +114,7 @@ export function WriterSubmissions({
     Boolean(pendingFile) &&
     Number.isInteger(Number(reportedWordCount)) &&
     Number(reportedWordCount) > 0 &&
-    promptChecked !== null &&
-    aiContentRemoved !== null &&
+    isComplianceComplete(compliance) &&
     marksFiles.length > 0;
 
   async function submitPendingFile() {
@@ -122,8 +123,8 @@ export function WriterSubmissions({
       toast.error("Enter the word count contained in this file.");
       return;
     }
-    if (promptChecked === null || aiContentRemoved === null) {
-      toast.error("Answer both questions before submitting.");
+    if (!isComplianceComplete(compliance)) {
+      toast.error("Answer all compliance questions before submitting.");
       return;
     }
     if (marksFiles.length === 0) {
@@ -135,8 +136,12 @@ export function WriterSubmissions({
         pendingFile,
         submissionType,
         words,
-        promptChecked,
-        aiContentRemoved,
+        {
+          promptChecked: compliance.promptChecked!,
+          aiContentRemoved: compliance.aiContentRemoved!,
+          propertiesRemoved: compliance.propertiesRemoved!,
+          figuresSourced: compliance.figuresSourced!,
+        },
         justification.trim(),
         marksFiles.map((m) => m.file),
       );
@@ -290,47 +295,7 @@ export function WriterSubmissions({
               </p>
             </div>
 
-            <div className="space-y-3 rounded-xl border border-border p-3">
-              <div className="space-y-1.5">
-                <p className="text-sm font-medium">
-                  Has this file been checked against the prompt?
-                </p>
-                <RadioGroup
-                  value={promptChecked === null ? undefined : promptChecked ? "yes" : "no"}
-                  onValueChange={(value) => setPromptChecked(value === "yes")}
-                  className="gap-1.5"
-                >
-                  <label className="flex items-start gap-2 text-sm">
-                    <RadioGroupItem value="yes" className="mt-0.5" />
-                    This file has been checked against the prompt
-                  </label>
-                  <label className="flex items-start gap-2 text-sm">
-                    <RadioGroupItem value="no" className="mt-0.5" />
-                    This file has not been checked against the prompt
-                  </label>
-                </RadioGroup>
-              </div>
-
-              <div className="space-y-1.5">
-                <p className="text-sm font-medium">
-                  Has AI-generated content been checked and removed?
-                </p>
-                <RadioGroup
-                  value={aiContentRemoved === null ? undefined : aiContentRemoved ? "yes" : "no"}
-                  onValueChange={(value) => setAiContentRemoved(value === "yes")}
-                  className="gap-1.5"
-                >
-                  <label className="flex items-start gap-2 text-sm">
-                    <RadioGroupItem value="yes" className="mt-0.5" />
-                    AI-generated content has been removed
-                  </label>
-                  <label className="flex items-start gap-2 text-sm">
-                    <RadioGroupItem value="no" className="mt-0.5" />
-                    AI-generated content has not been removed
-                  </label>
-                </RadioGroup>
-              </div>
-            </div>
+            <ComplianceQuestions answers={compliance} onChange={setCompliance} />
 
             <div className="space-y-2">
               <Label>Marks files</Label>

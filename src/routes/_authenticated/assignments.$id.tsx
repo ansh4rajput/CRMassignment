@@ -43,6 +43,7 @@ import {
   type ChatMessage,
 } from "@/components/chat-panel";
 import { FilesPanel, type FileItem } from "@/components/files-panel";
+import { ChatUnreadBadge } from "@/components/chat-unread-badge";
 import { ClientFileSharePicker } from "@/components/files/client-file-share-picker";
 import { TimelinePanel } from "@/components/timeline-panel";
 import { WriterAccessPanel } from "@/components/writers/writer-access-panel";
@@ -119,6 +120,12 @@ function AssignmentDetailPage() {
   const writerChatAttachmentIds = writerMessages.flatMap((message) =>
     (message.attachments ?? (message.attachment ? [message.attachment] : [])).map((a) => a.id),
   );
+  const clientChatUnreadCount = messages.filter(
+    (m) => m.sender_type === "client" && !m.read_at,
+  ).length;
+  const writerChatUnreadCount = writerMessages.filter(
+    (m) => m.sender_type === "writer" && !m.read_at,
+  ).length;
 
   const { data: files = [], refetch: refetchFiles } = useQuery({
     queryKey: ["assignment-files", id],
@@ -410,11 +417,13 @@ function AssignmentDetailPage() {
           <TabsTrigger value="overview" className="rounded-full">
             Overview
           </TabsTrigger>
-          <TabsTrigger value="chat" className="rounded-full">
+          <TabsTrigger value="chat" className="relative rounded-full">
             Client Chat
+            <ChatUnreadBadge count={clientChatUnreadCount} />
           </TabsTrigger>
-          <TabsTrigger value="writer-chat" className="rounded-full">
+          <TabsTrigger value="writer-chat" className="relative rounded-full">
             Writer Chat
+            <ChatUnreadBadge count={writerChatUnreadCount} />
           </TabsTrigger>
           <TabsTrigger value="files" className="rounded-full">
             Files

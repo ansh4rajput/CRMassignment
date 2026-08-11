@@ -8,7 +8,6 @@ import {
   LogOut,
   GraduationCap,
   WholeWord,
-  Truck,
 } from "lucide-react";
 import { useServerFn } from "@tanstack/react-start";
 import { logout } from "@/lib/staff-auth.functions";
@@ -21,7 +20,6 @@ const NAV = [
   { to: "/clients", label: "Clients", icon: Users },
   { to: "/writers", label: "Writers", icon: PenTool },
   { to: "/assignments", label: "Assignments", icon: ClipboardList },
-  { to: "/delivery", label: "Delivery", icon: Truck },
   { to: "/word-count", label: "Word Count", icon: WholeWord },
   { to: "/settings", label: "Settings", icon: SettingsIcon },
 ] as const;

@@ -12,21 +12,12 @@ import type {
 } from "./admin-dashboard.types";
 
 const CLOSED_STATUSES = new Set(["completed", "cancelled"]);
-// Assignments that have left the active work pipeline: delivered to the
-// client, completed, or cancelled. Operational widgets (active count,
-// due-today/overdue, needs-attention, workload) should only surface
-// assignments still being actively worked, so they exclude this set —
-// delivered items get their own "Delivery" bucket instead.
-const OUT_OF_PIPELINE_STATUSES = new Set(["completed", "cancelled", "delivered"]);
-const STATUS_ORDER = [
-  "pending",
-  "in_progress",
-  "draft_ready",
-  "revision",
-  "delivered",
-  "completed",
-  "cancelled",
-];
+// Assignments that have left the active work pipeline: completed or
+// cancelled. Operational widgets (active count, due-today/overdue,
+// needs-attention, workload) should only surface assignments still
+// being actively worked, so they exclude this set.
+const OUT_OF_PIPELINE_STATUSES = new Set(["completed", "cancelled"]);
+const STATUS_ORDER = ["pending", "in_progress", "draft_ready", "revision", "completed", "cancelled"];
 const PRIORITY_SCORE: Record<string, number> = { urgent: 4, high: 3, normal: 2, low: 1 };
 
 type AssignmentRecord = {
@@ -182,7 +173,6 @@ export async function findNeedsAttention(input: {
     )
     .neq("status", "completed")
     .neq("status", "cancelled")
-    .neq("status", "delivered")
     .limit(200);
   if (error) throw error;
   const assignments = data ?? [];
@@ -287,8 +277,7 @@ export async function findDashboardDeadlines(input: {
       "id, client_id, title, deadline, status, priority, assigned_writer_id, created_at, updated_at",
     );
   if (input.deadlineStatus) query = query.eq("status", input.deadlineStatus);
-  else
-    query = query.neq("status", "completed").neq("status", "cancelled").neq("status", "delivered");
+  else query = query.neq("status", "completed").neq("status", "cancelled");
   if (input.deadlinePriority) query = query.eq("priority", input.deadlinePriority);
   if (input.deadlineClientId) query = query.eq("client_id", input.deadlineClientId);
   if (input.deadlineWriterId === "unassigned") query = query.is("assigned_writer_id", null);
@@ -547,8 +536,7 @@ export async function findDashboardWorkload(input: {
       .select("assigned_writer_id, deadline, status")
       .not("assigned_writer_id", "is", null)
       .neq("status", "completed")
-      .neq("status", "cancelled")
-      .neq("status", "delivered"),
+      .neq("status", "cancelled"),
   ]);
   if (writersResult.error) throw writersResult.error;
   if (assignmentsResult.error) throw assignmentsResult.error;

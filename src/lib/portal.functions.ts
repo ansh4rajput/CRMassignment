@@ -60,21 +60,30 @@ export const getClientAssignment = createServerFn({ method: "GET" })
   .validator(z.object({ token: z.string(), assignmentId: z.string() }))
   .handler(async ({ data }) => {
     const { supabase, client, assignment } = await requireAssignment(data.token, data.assignmentId);
-    const [{ data: messages }, { data: files }, { data: timeline }] = await Promise.all([
-      supabase.from("messages").select("*").eq("assignment_id", assignment.id).order("created_at"),
-      supabase
-        .from("files")
-        .select("*")
-        .eq("assignment_id", assignment.id)
-        .eq("visibility", "shared")
-        .order("created_at", { ascending: false }),
-      supabase
-        .from("timeline_events")
-        .select("*")
-        .eq("assignment_id", assignment.id)
-        .eq("visibility", "shared")
-        .order("created_at"),
-    ]);
+    const [{ data: messages }, { data: files }, { data: timeline }, { data: assignedWriter }] =
+      await Promise.all([
+        supabase.from("messages").select("*").eq("assignment_id", assignment.id).order("created_at"),
+        supabase
+          .from("files")
+          .select("*")
+          .eq("assignment_id", assignment.id)
+          .eq("visibility", "shared")
+          .order("created_at", { ascending: false }),
+        supabase
+          .from("timeline_events")
+          .select("*")
+          .eq("assignment_id", assignment.id)
+          .eq("visibility", "shared")
+          .order("created_at"),
+        assignment.assigned_writer_id
+          ? supabase
+              .from("writers")
+              .select("writer_code")
+              .eq("id", assignment.assigned_writer_id)
+              .maybeSingle()
+          : Promise.resolve({ data: null as { writer_code: string } | null }),
+      ]);
+    const writerCode = assignedWriter?.writer_code ?? null;
 
     // Client is the recipient of staff-sent messages: mark them delivered now that the client has fetched them.
     const undeliveredIds = (messages ?? [])
@@ -89,7 +98,11 @@ export const getClientAssignment = createServerFn({ method: "GET" })
     }
 
     const [assignmentWithPayments] = await withPaymentTotals(supabase, [assignment]);
-    const visibleFiles = (files ?? []) as FileRow[];
+    const { assigned_staff: _hiddenWriterName, ...assignmentWithoutWriterName } =
+      assignmentWithPayments;
+    const visibleFiles = (files ?? []).map((file) =>
+      file.uploader_type === "writer" ? { ...file, uploader_name: writerCode ?? "Writer" } : file,
+    ) as FileRow[];
     const fileMap = new Map(visibleFiles.map((file) => [file.id, file]));
 
     const messageIds = (messages ?? []).map((m) => m.id);
@@ -110,7 +123,7 @@ export const getClientAssignment = createServerFn({ method: "GET" })
 
     return {
       client,
-      assignment: assignmentWithPayments,
+      assignment: { ...assignmentWithoutWriterName, writer_code: writerCode },
       messages: (messages ?? []).map((message) => {
         const legacy = message.file_id ? fileMap.get(message.file_id) : undefined;
         const legacyAttachment = legacy

@@ -66,6 +66,7 @@ export function ChatPanel({
   onAttachmentSelectionsChange,
   onRequestAttachment,
   onMessagesRead,
+  beforeSend,
 }: {
   me: { type: "staff" | "client" | "writer"; name: string };
   send: (body: string, fileIds?: string[]) => Promise<void>;
@@ -79,6 +80,8 @@ export function ChatPanel({
   onAttachmentSelectionsChange?: (selections: ChatAttachmentSelection[]) => void;
   onRequestAttachment?: () => void;
   onMessagesRead?: (messageIds: string[]) => void;
+  /** Called before uploading any locally-selected files in a send batch; abort the send if it resolves false. */
+  beforeSend?: (localFileCount: number) => Promise<boolean>;
 }) {
   const [messages, setMessages] = useState<ChatMessage[]>(initialMessages);
   const [text, setText] = useState("");
@@ -146,6 +149,12 @@ export function ChatPanel({
   async function onSend() {
     const body = text.trim();
     if (!body && activeSelections.length === 0) return;
+
+    const localFileCount = activeSelections.filter((selection) => selection.kind === "local").length;
+    if (localFileCount > 0 && beforeSend) {
+      const proceed = await beforeSend(localFileCount);
+      if (!proceed) return;
+    }
 
     setSending(true);
     try {

@@ -1,3 +1,4 @@
+import { useEffect, useRef } from "react";
 import { Download, Eye, FileText } from "lucide-react";
 import type { WriterChatMessage } from "@/lib/writerFun/writers.types";
 import { Button } from "@/components/ui/button";
@@ -8,15 +9,61 @@ export function WriterReadonlyChat({
   messages,
   onPreview,
   onDownload,
+  onMessagesSeen,
 }: {
   messages: WriterChatMessage[];
   onPreview: (fileId: string) => Promise<void>;
   onDownload: (fileId: string, fileName: string) => Promise<void>;
+  onMessagesSeen?: (messageIds: string[]) => void;
 }) {
   const groups = groupByDay(messages);
+  const scrollRef = useRef<HTMLDivElement>(null);
+
+  const pendingSeenIds = useRef<Set<string>>(new Set());
+  const seenDebounceRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const observerRef = useRef<IntersectionObserver | null>(null);
+
+  useEffect(() => {
+    if (!onMessagesSeen) return;
+    const observer = new IntersectionObserver(
+      (entries) => {
+        for (const entry of entries) {
+          if (!entry.isIntersecting) continue;
+          const id = entry.target.getAttribute("data-message-id");
+          if (!id) continue;
+          pendingSeenIds.current.add(id);
+          observer.unobserve(entry.target);
+        }
+        if (pendingSeenIds.current.size > 0) {
+          if (seenDebounceRef.current) clearTimeout(seenDebounceRef.current);
+          seenDebounceRef.current = setTimeout(() => {
+            const ids = [...pendingSeenIds.current];
+            pendingSeenIds.current.clear();
+            onMessagesSeen(ids);
+          }, 500);
+        }
+      },
+      { threshold: 0.6 },
+    );
+    observerRef.current = observer;
+    return () => {
+      observer.disconnect();
+      if (seenDebounceRef.current) clearTimeout(seenDebounceRef.current);
+    };
+  }, [onMessagesSeen]);
+
+  useEffect(() => {
+    const observer = observerRef.current;
+    const container = scrollRef.current;
+    if (!observer || !container) return;
+    const elements = container.querySelectorAll<HTMLElement>('[data-needs-seen="true"]');
+    elements.forEach((el) => observer.observe(el));
+    return () => elements.forEach((el) => observer.unobserve(el));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [messages]);
 
   return (
-    <div className="card-soft h-[65vh] overflow-y-auto bg-muted/20 px-4 py-4 md:px-6">
+    <div ref={scrollRef} className="card-soft h-[65vh] overflow-y-auto bg-muted/20 px-4 py-4 md:px-6">
       {messages.length === 0 && (
         <div className="grid h-full place-items-center text-sm text-muted-foreground">
           No chat messages yet.
@@ -37,6 +84,8 @@ export function WriterReadonlyChat({
               return (
                 <div
                   key={message.id}
+                  data-message-id={message.id}
+                  data-needs-seen={!message.writer_seen_at ? "true" : "false"}
                   className={cn("flex", fromStaff ? "justify-end" : "justify-start")}
                 >
                   <div
