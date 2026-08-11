@@ -14,9 +14,11 @@ import {
   sendWriterPrivateMessage,
   updateWriterAssignmentStatus,
   writerMarkMessagesRead,
+  writerMarkClientChatSeen,
 } from "@/lib/writerFun/writer-portal.functions";
 import { WriterReadonlyChat } from "@/components/writers/writer-readonly-chat";
 import { ChatPanel, type ChatAttachment, type ChatMessage } from "@/components/chat-panel";
+import { ChatUnreadBadge } from "@/components/chat-unread-badge";
 import { WriterDocuments } from "@/components/writers/writer-documents";
 import { PriorityBadge, StatusBadge } from "@/components/status-badge";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
@@ -43,6 +45,7 @@ function WriterAssignmentPage() {
   const getPrivateConversation = useServerFn(getWriterPrivateConversation);
   const sendPrivateMessage = useServerFn(sendWriterPrivateMessage);
   const markPrivateRead = useServerFn(writerMarkMessagesRead);
+  const markClientChatSeenFn = useServerFn(writerMarkClientChatSeen);
   const changeAssignmentStatus = useServerFn(updateWriterAssignmentStatus);
   const [uploading, setUploading] = useState(false);
   const [statusUpdating, setStatusUpdating] = useState(false);
@@ -118,6 +121,10 @@ function WriterAssignmentPage() {
 
   async function markPrivateChatRead(messageIds: string[]) {
     await markPrivateRead({ data: { token, assignmentId: aid, messageIds } });
+  }
+
+  async function markClientChatSeen(messageIds: string[]) {
+    await markClientChatSeenFn({ data: { token, assignmentId: aid, messageIds } });
   }
 
   async function updateWriterStatus(status: "in_progress" | "draft_ready") {
@@ -305,6 +312,11 @@ function WriterAssignmentPage() {
     );
   }
 
+  const adminChatUnreadCount = privateMessages.filter(
+    (m) => m.sender_type === "staff" && !m.read_at,
+  ).length;
+  const clientRequirementsUnreadCount = data.messages.filter((m) => !m.writer_seen_at).length;
+
   return (
     <div className="min-h-screen bg-background pb-12">
       <header className="border-b border-border bg-background/80 backdrop-blur">
@@ -377,11 +389,13 @@ function WriterAssignmentPage() {
 
         <Tabs defaultValue="chat">
           <TabsList className="grid h-auto w-full grid-cols-2 rounded-2xl bg-muted p-1 sm:grid-cols-4">
-            <TabsTrigger value="chat" className="rounded-full">
+            <TabsTrigger value="chat" className="relative rounded-full">
               Client Requirements
+              <ChatUnreadBadge count={clientRequirementsUnreadCount} />
             </TabsTrigger>
-            <TabsTrigger value="admin-chat" className="rounded-full">
+            <TabsTrigger value="admin-chat" className="relative rounded-full">
               Admin Chat
+              <ChatUnreadBadge count={adminChatUnreadCount} />
             </TabsTrigger>
             <TabsTrigger value="documents" className="rounded-full">
               Documents
@@ -396,6 +410,7 @@ function WriterAssignmentPage() {
               messages={data.messages}
               onPreview={previewChatFile}
               onDownload={downloadFile}
+              onMessagesSeen={markClientChatSeen}
             />
           </TabsContent>
 
