@@ -19,6 +19,7 @@ import {
   deletePayment,
   updateAssignmentDeadline,
   updateClientChatWriterVisibility,
+  markClientChatMessagesRead,
   type PaymentRow,
 } from "@/lib/assignments.functions";
 import { Button } from "@/components/ui/button";
@@ -61,6 +62,7 @@ import { invalidateAssignmentDashboards } from "@/lib/dashboard-invalidation";
 import {
   getStaffWriterConversation,
   sendStaffWriterMessage,
+  markWriterChatMessagesRead,
   type WriterConversationMessage,
 } from "@/lib/writer-chat.functions";
 import { verifySubmissionWordCount } from "@/lib/word-count.functions";
@@ -91,8 +93,10 @@ function AssignmentDetailPage() {
   const doVerifySubmission = useServerFn(verifySubmissionWordCount);
   const getWriterConversation = useServerFn(getStaffWriterConversation);
   const doSendWriterMessage = useServerFn(sendStaffWriterMessage);
+  const doMarkClientChatRead = useServerFn(markClientChatMessagesRead);
+  const doMarkWriterChatRead = useServerFn(markWriterChatMessagesRead);
   const [isClientFilePickerOpen, setIsClientFilePickerOpen] = useState(false);
-  const [clientAttachment, setClientAttachment] = useState<ChatAttachmentSelection | null>(null);
+  const [clientAttachments, setClientAttachments] = useState<ChatAttachmentSelection[]>([]);
 
   const { data: a, refetch: refetchA } = useQuery({
     queryKey: ["assignment", id],
@@ -112,9 +116,9 @@ function AssignmentDetailPage() {
       getWriterConversation({ data: { assignmentId: id } }) as Promise<WriterConversationMessage[]>,
     refetchInterval: 4000,
   });
-  const writerChatAttachmentIds = writerMessages
-    .map((message) => message.file_id)
-    .filter((fileId): fileId is string => Boolean(fileId));
+  const writerChatAttachmentIds = writerMessages.flatMap((message) =>
+    (message.attachments ?? (message.attachment ? [message.attachment] : [])).map((a) => a.id),
+  );
 
   const { data: files = [], refetch: refetchFiles } = useQuery({
     queryKey: ["assignment-files", id],
@@ -152,8 +156,8 @@ function AssignmentDetailPage() {
     }
   }
 
-  async function sendMessage(body: string, fileId?: string) {
-    await doSendMessage({ data: { assignmentId: id, body, fileId: fileId ?? null } });
+  async function sendMessage(body: string, fileIds?: string[]) {
+    await doSendMessage({ data: { assignmentId: id, body, fileIds: fileIds ?? [] } });
     await Promise.all([
       refetchFiles(),
       qc.invalidateQueries({ queryKey: ["assignment-timeline", id] }),
@@ -161,7 +165,7 @@ function AssignmentDetailPage() {
   }
 
   async function shareFileWithClient(file: FileItem, note: string) {
-    await sendMessage(note, file.id);
+    await sendMessage(note, [file.id]);
     await refetchMessages();
   }
 
@@ -181,13 +185,29 @@ function AssignmentDetailPage() {
     };
   }
 
-  async function openClientChatAttachment(attachment: ChatAttachment) {
+  async function previewClientChatAttachment(attachment: ChatAttachment) {
     const { url } = await doGetDownloadUrl({ data: { fileId: attachment.id } });
     window.open(url, "_blank", "noopener,noreferrer");
   }
 
-  async function sendWriterMessage(body: string, fileId?: string) {
-    await doSendWriterMessage({ data: { assignmentId: id, body, fileId: fileId ?? null } });
+  async function downloadClientChatAttachment(attachment: ChatAttachment) {
+    const { url } = await doGetDownloadUrl({ data: { fileId: attachment.id } });
+    const anchor = document.createElement("a");
+    anchor.href = url;
+    anchor.download = attachment.file_name;
+    anchor.target = "_blank";
+    anchor.rel = "noopener noreferrer";
+    document.body.appendChild(anchor);
+    anchor.click();
+    anchor.remove();
+  }
+
+  async function markClientChatRead(messageIds: string[]) {
+    await doMarkClientChatRead({ data: { assignmentId: id, messageIds } });
+  }
+
+  async function sendWriterMessage(body: string, fileIds?: string[]) {
+    await doSendWriterMessage({ data: { assignmentId: id, body, fileIds: fileIds ?? [] } });
     qc.invalidateQueries({ queryKey: ["assignment-timeline", id] });
   }
 
@@ -207,9 +227,25 @@ function AssignmentDetailPage() {
     };
   }
 
-  async function openWriterChatAttachment(fileId: string) {
-    const { url } = await doGetDownloadUrl({ data: { fileId } });
+  async function previewWriterChatAttachment(attachment: ChatAttachment) {
+    const { url } = await doGetDownloadUrl({ data: { fileId: attachment.id } });
     window.open(url, "_blank", "noopener,noreferrer");
+  }
+
+  async function downloadWriterChatAttachment(attachment: ChatAttachment) {
+    const { url } = await doGetDownloadUrl({ data: { fileId: attachment.id } });
+    const anchor = document.createElement("a");
+    anchor.href = url;
+    anchor.download = attachment.file_name;
+    anchor.target = "_blank";
+    anchor.rel = "noopener noreferrer";
+    document.body.appendChild(anchor);
+    anchor.click();
+    anchor.remove();
+  }
+
+  async function markWriterChatRead(messageIds: string[]) {
+    await doMarkWriterChatRead({ data: { assignmentId: id, messageIds } });
   }
 
   async function setMessageWriterVisibility(messageId: string, visibleToWriter: boolean) {
@@ -235,7 +271,7 @@ function AssignmentDetailPage() {
       toast.success("Deleted");
       qc.invalidateQueries({ queryKey: ["client-assignments"] });
       await invalidateAssignmentDashboards(qc);
-      navigate({ to: "/users" });
+      navigate({ to: "/clients" });
     } catch (err) {
       toast.error(err instanceof Error ? err.message : "Failed");
     }
@@ -322,7 +358,7 @@ function AssignmentDetailPage() {
   return (
     <div className="space-y-6">
       <Link
-        to="/users/$id"
+        to="/clients/$id"
         params={{ id: client?.id ?? "" }}
         className="inline-flex items-center gap-1.5 text-sm text-muted-foreground hover:text-foreground"
       >
@@ -425,11 +461,13 @@ function AssignmentDetailPage() {
             initialMessages={messages}
             refetch={refetchMessages}
             uploadAttachment={uploadClientChatAttachment}
-            onOpenAttachment={openClientChatAttachment}
-            attachmentSelection={clientAttachment}
-            onAttachmentSelectionChange={setClientAttachment}
+            onPreviewAttachment={previewClientChatAttachment}
+            onDownloadAttachment={downloadClientChatAttachment}
+            attachmentSelections={clientAttachments}
+            onAttachmentSelectionsChange={setClientAttachments}
             onRequestAttachment={() => setIsClientFilePickerOpen(true)}
             onSetWriterVisibility={setMessageWriterVisibility}
+            onMessagesRead={markClientChatRead}
           />
           <ClientFileSharePicker
             open={isClientFilePickerOpen}
@@ -438,7 +476,7 @@ function AssignmentDetailPage() {
               (file) =>
                 file.uploader_type !== "writer" || !writerChatAttachmentIds.includes(file.id),
             )}
-            onSelect={setClientAttachment}
+            onSelect={(selection) => setClientAttachments((prev) => [...prev, selection])}
             onPreview={async (file) => {
               const { url } = await doGetDownloadUrl({ data: { fileId: file.id } });
               window.open(url, "_blank", "noopener,noreferrer");
@@ -454,7 +492,9 @@ function AssignmentDetailPage() {
               initialMessages={writerMessages}
               refetch={refetchWriterMessages}
               uploadAttachment={uploadWriterChatAttachment}
-              onOpenAttachment={(attachment) => openWriterChatAttachment(attachment.id)}
+              onPreviewAttachment={previewWriterChatAttachment}
+              onDownloadAttachment={downloadWriterChatAttachment}
+              onMessagesRead={markWriterChatRead}
             />
           ) : (
             <div className="card-soft grid min-h-56 place-items-center p-8 text-center">
