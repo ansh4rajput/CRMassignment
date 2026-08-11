@@ -413,6 +413,8 @@ export const getWriterPortalAssignment = createServerFn({
               body,
               file_id,
               visible_to_writer,
+              delivered_at,
+              read_at,
               created_at
             `,
           )
@@ -501,6 +503,31 @@ export const getWriterPortalAssignment = createServerFn({
     if (chatFilesError) throw chatFilesError;
     const chatFileMap = new Map((chatFiles ?? []).map((file) => [file.id, file]));
 
+    /*
+     * Additional attachments (beyond the legacy singular file_id) live in
+     * message_files. Same access rule as above: any file attached to a
+     * visible-to-writer message is accessible from that chat.
+     */
+    const messageIds = (messages ?? []).map((m) => m.id);
+    const { data: extraJunctionRows, error: extraJunctionError } =
+      messageIds.length > 0
+        ? await supabase
+            .from("message_files")
+            .select("message_id, files(id, file_name, file_size, mime_type)")
+            .in("message_id", messageIds)
+        : { data: [], error: null };
+    if (extraJunctionError) throw extraJunctionError;
+    const extraByMessageId = new Map<
+      string,
+      { id: string; file_name: string; file_size: number; mime_type: string | null }[]
+    >();
+    for (const row of extraJunctionRows ?? []) {
+      if (!row.files) continue;
+      const list = extraByMessageId.get(row.message_id) ?? [];
+      list.push(row.files as unknown as { id: string; file_name: string; file_size: number; mime_type: string | null });
+      extraByMessageId.set(row.message_id, list);
+    }
+
     return {
       writer: {
         id: writer.id,
@@ -527,18 +554,22 @@ export const getWriterPortalAssignment = createServerFn({
         const attachment = message.file_id
           ? (approvedFileMap.get(message.file_id) ?? chatFileMap.get(message.file_id))
           : null;
+        const legacyAttachment = attachment
+          ? {
+              id: attachment.id,
+              file_name: attachment.file_name,
+              file_size: attachment.file_size,
+              mime_type: attachment.mime_type,
+            }
+          : null;
 
         return {
           ...message,
-
-          attachment: attachment
-            ? {
-                id: attachment.id,
-                file_name: attachment.file_name,
-                file_size: attachment.file_size,
-                mime_type: attachment.mime_type,
-              }
-            : null,
+          attachment: legacyAttachment,
+          attachments: [
+            ...(legacyAttachment ? [legacyAttachment] : []),
+            ...(extraByMessageId.get(message.id) ?? []),
+          ],
         };
       }),
 
@@ -683,25 +714,88 @@ export const getWriterPrivateConversation = createServerFn({ method: "GET" })
 
     const { data: messages, error } = await supabase
       .from("assignment_writer_messages")
-      .select("id, assignment_id, writer_id, sender_type, sender_name, body, file_id, created_at")
+      .select(
+        "id, assignment_id, writer_id, sender_type, sender_name, body, file_id, delivered_at, read_at, created_at",
+      )
       .eq("assignment_id", data.assignmentId)
       .eq("writer_id", writer.id)
       .order("created_at");
     if (error) throw error;
 
+    // Writer is the recipient of staff-sent messages: mark them delivered now that the writer has fetched them.
+    const undeliveredIds = (messages ?? [])
+      .filter((m) => m.sender_type === "staff" && !m.delivered_at)
+      .map((m) => m.id);
+    if (undeliveredIds.length > 0) {
+      const now = new Date().toISOString();
+      await supabase.from("assignment_writer_messages").update({ delivered_at: now }).in("id", undeliveredIds);
+      for (const message of messages ?? []) {
+        if (undeliveredIds.includes(message.id)) message.delivered_at = now;
+      }
+    }
+
+    const messageIds = (messages ?? []).map((m) => m.id);
     const fileIds = (messages ?? [])
       .map((message) => message.file_id)
       .filter((id): id is string => Boolean(id));
-    const { data: files, error: fileError } = fileIds.length
-      ? await supabase.from("files").select("id, file_name, file_size, mime_type").in("id", fileIds)
-      : { data: [], error: null };
+    const [{ data: files, error: fileError }, { data: junctionRows, error: junctionError }] =
+      await Promise.all([
+        fileIds.length
+          ? supabase.from("files").select("id, file_name, file_size, mime_type").in("id", fileIds)
+          : Promise.resolve({ data: [], error: null }),
+        messageIds.length
+          ? supabase
+              .from("writer_message_files")
+              .select("message_id, files(id, file_name, file_size, mime_type)")
+              .in("message_id", messageIds)
+          : Promise.resolve({ data: [], error: null }),
+      ]);
     if (fileError) throw fileError;
+    if (junctionError) throw junctionError;
     const fileMap = new Map((files ?? []).map((file) => [file.id, file]));
+    const extraByMessageId = new Map<
+      string,
+      { id: string; file_name: string; file_size: number; mime_type: string | null }[]
+    >();
+    for (const row of junctionRows ?? []) {
+      if (!row.files) continue;
+      const list = extraByMessageId.get(row.message_id) ?? [];
+      list.push(row.files as unknown as { id: string; file_name: string; file_size: number; mime_type: string | null });
+      extraByMessageId.set(row.message_id, list);
+    }
 
-    return (messages ?? []).map((message) => ({
-      ...message,
-      attachment: message.file_id ? (fileMap.get(message.file_id) ?? null) : null,
-    }));
+    return (messages ?? []).map((message) => {
+      const legacy = message.file_id ? (fileMap.get(message.file_id) ?? null) : null;
+      return {
+        ...message,
+        attachment: legacy,
+        attachments: [...(legacy ? [legacy] : []), ...(extraByMessageId.get(message.id) ?? [])],
+      };
+    });
+  });
+
+export const writerMarkMessagesRead = createServerFn({ method: "POST" })
+  .validator(
+    z.object({
+      token: z.string().min(20),
+      assignmentId: z.string().uuid(),
+      messageIds: z.array(z.string().uuid()),
+    }),
+  )
+  .handler(async ({ data }) => {
+    const writer = await requireWriterPortalAccess(data.token);
+    const { supabase } = await serverDeps();
+    if (data.messageIds.length === 0) return { ok: true };
+    const { error } = await supabase
+      .from("assignment_writer_messages")
+      .update({ read_at: new Date().toISOString() })
+      .eq("assignment_id", data.assignmentId)
+      .eq("writer_id", writer.id)
+      .eq("sender_type", "staff")
+      .is("read_at", null)
+      .in("id", data.messageIds);
+    if (error) throw error;
+    return { ok: true };
   });
 
 export const sendWriterPrivateMessage = createServerFn({ method: "POST" })
@@ -711,9 +805,9 @@ export const sendWriterPrivateMessage = createServerFn({ method: "POST" })
         token: z.string().min(20),
         assignmentId: z.string().uuid(),
         body: z.string().trim().max(4000),
-        fileId: z.string().uuid().nullable().optional(),
+        fileIds: z.array(z.string().uuid()).default([]),
       })
-      .refine((value) => Boolean(value.body || value.fileId), {
+      .refine((value) => Boolean(value.body) || value.fileIds.length > 0, {
         message: "Write a message or attach a file",
       }),
   )
@@ -729,29 +823,42 @@ export const sendWriterPrivateMessage = createServerFn({ method: "POST" })
     if (assignmentError) throw assignmentError;
     if (!assignment) throw new Error("Assignment not found or no longer assigned to you");
 
-    if (data.fileId) {
-      const { data: file, error: fileError } = await supabase
+    if (data.fileIds.length > 0) {
+      const { data: files, error: fileError } = await supabase
         .from("files")
         .select("id")
-        .eq("id", data.fileId)
+        .in("id", data.fileIds)
         .eq("assignment_id", data.assignmentId)
         .eq("uploader_type", "writer")
-        .eq("uploaded_by_writer_id", writer.id)
-        .maybeSingle();
+        .eq("uploaded_by_writer_id", writer.id);
       if (fileError) throw fileError;
-      if (!file) throw new Error("Private chat attachment not found");
+      if ((files ?? []).length !== data.fileIds.length) {
+        throw new Error("Private chat attachment not found");
+      }
     }
 
-    const { error } = await supabase.from("assignment_writer_messages").insert({
-      assignment_id: data.assignmentId,
-      writer_id: writer.id,
-      sender_type: "writer",
-      sender_id: writer.id,
-      sender_name: writer.name,
-      body: data.body || null,
-      file_id: data.fileId ?? null,
-    });
+    const { data: message, error } = await supabase
+      .from("assignment_writer_messages")
+      .insert({
+        assignment_id: data.assignmentId,
+        writer_id: writer.id,
+        sender_type: "writer",
+        sender_id: writer.id,
+        sender_name: writer.name,
+        body: data.body || null,
+        file_id: data.fileIds[0] ?? null,
+      })
+      .select("id")
+      .single();
     if (error) throw error;
+
+    if (data.fileIds.length > 1) {
+      const { error: junctionError } = await supabase.from("writer_message_files").insert(
+        data.fileIds.slice(1).map((fileId) => ({ message_id: message.id, file_id: fileId })),
+      );
+      if (junctionError) throw junctionError;
+    }
+
     await supabase.from("timeline_events").insert({
       assignment_id: data.assignmentId,
       event_type: "writer_message",
