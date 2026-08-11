@@ -11,6 +11,7 @@ import {
   getWriterPortalAssignment,
   sendWriterPrivateMessage,
   updateWriterAssignmentStatus,
+  writerMarkMessagesRead,
 } from "@/lib/writerFun/writer-portal.functions";
 import { WriterReadonlyChat } from "@/components/writers/writer-readonly-chat";
 import { ChatPanel, type ChatAttachment, type ChatMessage } from "@/components/chat-panel";
@@ -39,6 +40,7 @@ function WriterAssignmentPage() {
   const getFileUrl = useServerFn(getWriterFileUrl);
   const getPrivateConversation = useServerFn(getWriterPrivateConversation);
   const sendPrivateMessage = useServerFn(sendWriterPrivateMessage);
+  const markPrivateRead = useServerFn(writerMarkMessagesRead);
   const changeAssignmentStatus = useServerFn(updateWriterAssignmentStatus);
   const [uploading, setUploading] = useState(false);
   const [statusUpdating, setStatusUpdating] = useState(false);
@@ -56,9 +58,9 @@ function WriterAssignmentPage() {
     refetchInterval: 4000,
   });
 
-  async function sendWriterMessage(body: string, fileId?: string) {
+  async function sendWriterMessage(body: string, fileIds?: string[]) {
     await sendPrivateMessage({
-      data: { token, assignmentId: aid, body, fileId: fileId ?? null },
+      data: { token, assignmentId: aid, body, fileIds: fileIds ?? [] },
     });
   }
 
@@ -71,7 +73,7 @@ function WriterAssignmentPage() {
     });
   }
 
-  async function openChatAttachment(attachment: ChatAttachment) {
+  async function previewChatAttachment(attachment: ChatAttachment) {
     try {
       const result = await getFileUrl({
         data: { token, assignmentId: aid, fileId: attachment.id },
@@ -80,6 +82,10 @@ function WriterAssignmentPage() {
     } catch (fileError) {
       toast.error(fileError instanceof Error ? fileError.message : "Unable to open attachment");
     }
+  }
+
+  async function markPrivateChatRead(messageIds: string[]) {
+    await markPrivateRead({ data: { token, assignmentId: aid, messageIds } });
   }
 
   async function updateWriterStatus(status: "in_progress" | "draft_ready") {
@@ -367,7 +373,9 @@ function WriterAssignmentPage() {
               initialMessages={privateMessages}
               refetch={refetchPrivateMessages}
               uploadAttachment={uploadChatAttachment}
-              onOpenAttachment={openChatAttachment}
+              onPreviewAttachment={previewChatAttachment}
+              onDownloadAttachment={(attachment) => downloadFile(attachment.id, attachment.file_name)}
+              onMessagesRead={markPrivateChatRead}
             />
           </TabsContent>
 
