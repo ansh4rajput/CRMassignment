@@ -1,4 +1,5 @@
 import { createServerFn } from "@tanstack/react-start";
+import { z } from "zod";
 import {
   activityRequestSchema,
   deadlineRequestSchema,
@@ -21,6 +22,14 @@ export const getAdminDashboardOverview = createServerFn({ method: "GET" })
     const { requireStaffUser, repository } = await deps();
     await requireStaffUser();
     return repository.findDashboardOverview(data);
+  });
+
+export const globalSearch = createServerFn({ method: "GET" })
+  .validator(z.object({ query: z.string().trim().min(1).max(120) }))
+  .handler(async ({ data }) => {
+    const { requireStaffUser, repository } = await deps();
+    await requireStaffUser();
+    return repository.findGlobalSearchResults(data.query);
   });
 
 export const getAdminDashboardAttention = createServerFn({ method: "GET" })

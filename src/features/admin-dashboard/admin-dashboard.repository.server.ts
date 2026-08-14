@@ -11,6 +11,58 @@ import type {
   WriterWorkloadItem,
 } from "./admin-dashboard.types";
 
+export type GlobalSearchResults = {
+  assignments: Array<{ id: string; title: string; status: string; clientName: string }>;
+  clients: Array<{ id: string; name: string; phone: string }>;
+  writers: Array<{ id: string; name: string; writerCode: string }>;
+};
+
+export async function findGlobalSearchResults(query: string): Promise<GlobalSearchResults> {
+  const pattern = `%${query}%`;
+
+  const [assignmentsResult, clientsResult, writersByNameResult, writersByCodeResult] =
+    await Promise.all([
+      supabase
+        .from("assignments")
+        .select("id, title, status, clients(name)")
+        .ilike("title", pattern)
+        .order("created_at", { ascending: false })
+        .limit(5),
+      supabase
+        .from("clients")
+        .select("id, name, phone")
+        .or(`name.ilike.${pattern},phone.ilike.${pattern},email.ilike.${pattern}`)
+        .limit(5),
+      supabase.from("writers").select("id, name, writer_code").ilike("name", pattern).limit(5),
+      supabase.from("writers").select("id, name, writer_code").ilike("writer_code", pattern).limit(5),
+    ]);
+
+  if (assignmentsResult.error) throw assignmentsResult.error;
+  if (clientsResult.error) throw clientsResult.error;
+  if (writersByNameResult.error) throw writersByNameResult.error;
+  if (writersByCodeResult.error) throw writersByCodeResult.error;
+
+  const writerMap = new Map(
+    [...(writersByNameResult.data ?? []), ...(writersByCodeResult.data ?? [])].map((w) => [
+      w.id,
+      w,
+    ]),
+  );
+
+  return {
+    assignments: (assignmentsResult.data ?? []).map((a) => ({
+      id: a.id,
+      title: a.title,
+      status: a.status,
+      clientName: (a.clients as unknown as { name: string } | null)?.name ?? "Unknown client",
+    })),
+    clients: (clientsResult.data ?? []).map((c) => ({ id: c.id, name: c.name, phone: c.phone })),
+    writers: [...writerMap.values()]
+      .slice(0, 5)
+      .map((w) => ({ id: w.id, name: w.name, writerCode: w.writer_code })),
+  };
+}
+
 const CLOSED_STATUSES = new Set(["completed", "cancelled"]);
 // Assignments that have left the active work pipeline: completed or
 // cancelled. Operational widgets (active count, due-today/overdue,
