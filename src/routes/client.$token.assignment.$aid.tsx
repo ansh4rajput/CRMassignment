@@ -79,7 +79,7 @@ function ClientAssignmentPage() {
 
   async function previewChatAttachment(attachment: ChatAttachment) {
     const result = await getUrl({ data: { token, fileId: attachment.id } });
-    window.open(result.url, "_blank", "noopener,noreferrer");
+    return result.url;
   }
 
   async function downloadChatAttachment(attachment: ChatAttachment) {

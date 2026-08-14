@@ -1,9 +1,11 @@
 import { useEffect, useRef } from "react";
 import { Download, Eye, FileText } from "lucide-react";
-import type { WriterChatMessage } from "@/lib/writerFun/writers.types";
+import type { WriterChatAttachment, WriterChatMessage } from "@/lib/writerFun/writers.types";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import { formatBytes, formatDateTime, groupByDay } from "@/lib/format";
+import { useFilePreview } from "@/hooks/use-file-preview";
+import { FilePreviewDialog } from "@/components/file-preview-dialog";
 
 export function WriterReadonlyChat({
   messages,
@@ -12,12 +14,13 @@ export function WriterReadonlyChat({
   onMessagesSeen,
 }: {
   messages: WriterChatMessage[];
-  onPreview: (fileId: string) => Promise<void>;
+  onPreview: (attachment: WriterChatAttachment) => Promise<string>;
   onDownload: (fileId: string, fileName: string) => Promise<void>;
   onMessagesSeen?: (messageIds: string[]) => void;
 }) {
   const groups = groupByDay(messages);
   const scrollRef = useRef<HTMLDivElement>(null);
+  const { preview, openPreview, closePreview } = useFilePreview<WriterChatAttachment>(onPreview);
 
   const pendingSeenIds = useRef<Set<string>>(new Set());
   const seenDebounceRef = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -131,7 +134,7 @@ export function WriterReadonlyChat({
                             <Button
                               variant="ghost"
                               size="sm"
-                              onClick={() => onPreview(attachment.id)}
+                              onClick={() => openPreview(attachment)}
                             >
                               <Eye className="size-4" />
                               <span className="sr-only">Preview</span>
@@ -163,6 +166,13 @@ export function WriterReadonlyChat({
           </div>
         ))}
       </div>
+
+      <FilePreviewDialog
+        preview={preview}
+        onClose={closePreview}
+        onRetry={openPreview}
+        onDownload={(attachment) => onDownload(attachment.id, attachment.file_name)}
+      />
     </div>
   );
 }

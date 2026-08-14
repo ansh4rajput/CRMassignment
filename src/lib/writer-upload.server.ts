@@ -195,6 +195,19 @@ export async function handleWriterDirectUpload(request: Request, mode: UploadMod
       actor_name: writer.name,
       visibility: "internal",
     });
+
+    if (mode === "submission") {
+      await supabase.from("assignment_writer_messages").insert({
+        assignment_id: input.assignmentId,
+        writer_id: writer.id,
+        sender_type: "writer",
+        sender_id: writer.id,
+        sender_name: writer.name,
+        body: `Submitted a ${input.submissionType ?? "file"}: ${input.fileName}`,
+        file_id: fileId,
+      });
+    }
+
     return Response.json(mode === "submission" ? { ok: true, file: fileRow } : fileRow);
   } catch (error) {
     if (pathsToClean.length > 0) {

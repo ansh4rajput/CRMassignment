@@ -16,13 +16,30 @@ import {
 import { toast } from "sonner";
 import { cn } from "@/lib/utils";
 import { formatBytes, formatDateTime, groupByDay } from "@/lib/format";
+import { useFilePreview } from "@/hooks/use-file-preview";
+import { FilePreviewDialog } from "@/components/file-preview-dialog";
 
 export type ChatAttachment = {
   id: string;
   file_name: string;
   file_size: number;
   mime_type: string | null;
+  prompt_checked?: boolean | null;
+  ai_content_removed?: boolean | null;
+  properties_removed?: boolean | null;
+  figures_sourced?: boolean | null;
 };
+
+function complianceBadges(attachment: ChatAttachment) {
+  const items: Array<{ label: string; ok: boolean | null | undefined }> = [
+    { label: "Prompt checked", ok: attachment.prompt_checked },
+    { label: "AI removed", ok: attachment.ai_content_removed },
+    { label: "Properties removed", ok: attachment.properties_removed },
+    { label: "Figures sourced", ok: attachment.figures_sourced },
+  ];
+  if (items.every((item) => item.ok == null)) return null;
+  return items;
+}
 
 export type ChatAttachmentSelection =
   { kind: "existing"; attachment: ChatAttachment } | { kind: "local"; file: File };
@@ -74,7 +91,7 @@ export function ChatPanel({
   refetch?: () => void;
   uploadAttachment?: (file: File) => Promise<ChatAttachment>;
   onSetWriterVisibility?: (messageId: string, visibleToWriter: boolean) => Promise<void>;
-  onPreviewAttachment?: (attachment: ChatAttachment) => Promise<void> | void;
+  onPreviewAttachment?: (attachment: ChatAttachment) => Promise<string>;
   onDownloadAttachment?: (attachment: ChatAttachment) => Promise<void> | void;
   attachmentSelections?: ChatAttachmentSelection[];
   onAttachmentSelectionsChange?: (selections: ChatAttachmentSelection[]) => void;
@@ -94,6 +111,9 @@ export function ChatPanel({
   const activeSelections: ChatAttachmentSelection[] = controlledAttachment
     ? (attachmentSelections ?? [])
     : selectedFiles.map((file) => ({ kind: "local", file }) satisfies ChatAttachmentSelection);
+  const { preview, openPreview, closePreview } = useFilePreview<ChatAttachment>(
+    onPreviewAttachment ?? (() => Promise.reject(new Error("Preview unavailable"))),
+  );
 
   useEffect(() => {
     setMessages(initialMessages);
@@ -292,12 +312,29 @@ export function ChatPanel({
                           <div className="text-[10px] opacity-70">
                             {formatBytes(attachment.file_size)}
                           </div>
+                          {complianceBadges(attachment) && (
+                            <div className="mt-1 flex flex-wrap gap-1">
+                              {complianceBadges(attachment)!.map((item) => (
+                                <span
+                                  key={item.label}
+                                  className={cn(
+                                    "rounded-full px-1.5 py-0.5 text-[9px] font-medium",
+                                    item.ok
+                                      ? "bg-emerald-500/20 text-emerald-700"
+                                      : "bg-black/10 text-current opacity-70",
+                                  )}
+                                >
+                                  {item.ok ? "✓" : "✗"} {item.label}
+                                </span>
+                              ))}
+                            </div>
+                          )}
                         </div>
                         <div className="flex shrink-0 gap-1">
                           {onPreviewAttachment && (
                             <button
                               type="button"
-                              onClick={() => onPreviewAttachment(attachment)}
+                              onClick={() => openPreview(attachment)}
                               className="rounded-full p-1.5 hover:bg-black/10"
                               title="Preview"
                             >
@@ -452,6 +489,13 @@ export function ChatPanel({
           </Button>
         </div>
       </div>
+
+      <FilePreviewDialog
+        preview={preview}
+        onClose={closePreview}
+        onRetry={openPreview}
+        onDownload={onDownloadAttachment}
+      />
     </div>
   );
 }
