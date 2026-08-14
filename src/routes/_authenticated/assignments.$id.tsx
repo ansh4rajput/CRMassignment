@@ -19,6 +19,7 @@ import {
   updatePayment,
   deletePayment,
   updateAssignmentDeadline,
+  updateAssignmentPrice,
   updateClientChatWriterVisibility,
   markClientChatMessagesRead,
   type PaymentRow,
@@ -144,6 +145,7 @@ function AssignmentDetailPage() {
   const doRecordPayment = useServerFn(recordPayment);
   const doUpdatePayment = useServerFn(updatePayment);
   const doDeletePayment = useServerFn(deletePayment);
+  const doUpdatePrice = useServerFn(updateAssignmentPrice);
 
   const { data: payments = [], refetch: refetchPayments } = useQuery({
     queryKey: ["assignment-payments", id],
@@ -363,6 +365,14 @@ function AssignmentDetailPage() {
     await invalidateAssignmentDashboards(qc);
   }
 
+  async function editTotalPrice(price: number) {
+    await doUpdatePrice({ data: { id, price } });
+    toast.success("Total price updated");
+    await refetchA();
+    qc.invalidateQueries({ queryKey: ["assignment-timeline", id] });
+    await invalidateAssignmentDashboards(qc);
+  }
+
   if (!a)
     return (
       <div className="grid h-40 place-items-center">
@@ -568,6 +578,7 @@ function AssignmentDetailPage() {
             onAdd={addPayment}
             onEdit={editPayment}
             onDelete={removePayment}
+            onEditPrice={editTotalPrice}
           />
         </TabsContent>
 
@@ -714,17 +725,22 @@ function PaymentsPanel({
   onAdd,
   onEdit,
   onDelete,
+  onEditPrice,
 }: {
   price: number | null;
   payments: PaymentRow[];
   onAdd: (amount: number, note: string) => Promise<void>;
   onEdit: (paymentId: string, amount: number, note: string) => Promise<void>;
   onDelete: (paymentId: string) => Promise<void>;
+  onEditPrice: (price: number) => Promise<void>;
 }) {
   const [amount, setAmount] = useState("");
   const [note, setNote] = useState("");
   const [saving, setSaving] = useState(false);
   const [editingPayment, setEditingPayment] = useState<PaymentRow | null>(null);
+  const [editingPrice, setEditingPrice] = useState(false);
+  const [priceInput, setPriceInput] = useState("");
+  const [savingPrice, setSavingPrice] = useState(false);
 
   const paidTotal = payments.reduce((sum, p) => sum + Number(p.amount), 0);
   const remainingDue = price != null ? Math.max(price - paidTotal, 0) : null;
@@ -747,11 +763,41 @@ function PaymentsPanel({
     }
   }
 
+  async function savePrice() {
+    const parsed = parseFloat(priceInput);
+    if (!parsed || parsed <= 0) {
+      toast.error("Enter a valid price");
+      return;
+    }
+    setSavingPrice(true);
+    try {
+      await onEditPrice(parsed);
+      setEditingPrice(false);
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : "Failed to update price");
+    } finally {
+      setSavingPrice(false);
+    }
+  }
+
   return (
     <div className="space-y-4">
       <div className="card-soft grid grid-cols-3 divide-x divide-border p-5 text-center">
         <div>
-          <div className="text-xs text-muted-foreground">Total price</div>
+          <div className="flex items-center justify-center gap-1 text-xs text-muted-foreground">
+            Total price
+            <button
+              type="button"
+              onClick={() => {
+                setPriceInput(price != null ? String(price) : "");
+                setEditingPrice(true);
+              }}
+              className="text-muted-foreground hover:text-foreground"
+            >
+              <Pencil className="size-3" />
+              <span className="sr-only">Edit total price</span>
+            </button>
+          </div>
           <div className="mt-1 text-lg font-semibold">{formatPrice(price)}</div>
         </div>
         <div>
@@ -822,6 +868,32 @@ function PaymentsPanel({
         onClose={() => setEditingPayment(null)}
         onSave={onEdit}
       />
+
+      <Dialog open={editingPrice} onOpenChange={(open) => !savingPrice && setEditingPrice(open)}>
+        <DialogContent className="sm:max-w-sm">
+          <DialogHeader>
+            <DialogTitle>Edit total price</DialogTitle>
+          </DialogHeader>
+          <div className="space-y-3">
+            <Input
+              type="number"
+              min="0"
+              step="0.01"
+              placeholder="Total price"
+              value={priceInput}
+              onChange={(e) => setPriceInput(e.target.value)}
+              className="rounded-xl"
+            />
+            <Button
+              className="w-full rounded-full"
+              disabled={savingPrice || !priceInput}
+              onClick={savePrice}
+            >
+              {savingPrice && <Loader2 className="mr-2 size-4 animate-spin" />} Save changes
+            </Button>
+          </div>
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }

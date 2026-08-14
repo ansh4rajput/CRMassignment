@@ -378,6 +378,33 @@ export const updateAssignmentDeadline = createServerFn({ method: "POST" })
     return { deadline: assignment.deadline };
   });
 
+export const updateAssignmentPrice = createServerFn({ method: "POST" })
+  .validator(z.object({ id: z.string(), price: z.number().positive().nullable() }))
+  .handler(async ({ data }) => {
+    const { supabase, requireStaffUser } = await serverDeps();
+    const staffUser = await requireStaffUser();
+
+    const { data: assignment, error } = await supabase
+      .from("assignments")
+      .update({ price: data.price })
+      .eq("id", data.id)
+      .select("price")
+      .maybeSingle();
+    if (error) throw error;
+    if (!assignment) throw new Error("Assignment not found");
+
+    await supabase.from("timeline_events").insert({
+      assignment_id: data.id,
+      event_type: "price_changed",
+      description: `${staffUser.name} updated the total price to ${data.price != null ? `$${data.price.toFixed(2)}` : "not set"}`,
+      actor_type: "staff",
+      actor_name: staffUser.name,
+      visibility: "shared",
+    });
+
+    return { price: assignment.price };
+  });
+
 export const updateAssignmentStatus = createServerFn({ method: "POST" })
   .validator(z.object({ id: z.string(), status: z.string() }))
   .handler(async ({ data }) => {
