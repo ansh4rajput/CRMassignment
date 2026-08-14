@@ -97,6 +97,108 @@ async function getSummary(offsetMinutes: number): Promise<AssignmentDashboardSum
   return { total: totalResult.count ?? 0, overdue, dueToday, dueTomorrow, dueThisWeek };
 }
 
+const EXPORT_CHUNK_SIZE = 1000;
+const EXPORT_MAX_ROWS = 10_000;
+
+export async function findAllAssignmentsForExport(): Promise<AssignmentDashboardRow[]> {
+  const assignments: Array<Record<string, unknown>> = [];
+  for (let from = 0; from < EXPORT_MAX_ROWS; from += EXPORT_CHUNK_SIZE) {
+    const { data, error } = await supabase
+      .from("assignments")
+      .select("*")
+      .order("created_at", { ascending: false })
+      .range(from, from + EXPORT_CHUNK_SIZE - 1);
+    if (error) throw error;
+    assignments.push(...(data ?? []));
+    if (!data || data.length < EXPORT_CHUNK_SIZE) break;
+  }
+
+  const assignmentIds = assignments.map((item) => item.id as string);
+  const clientIds = [...new Set(assignments.map((item) => item.client_id as string))];
+  const writerIds = [
+    ...new Set(
+      assignments
+        .map((item) => item.assigned_writer_id as string | null)
+        .filter((id): id is string => Boolean(id)),
+    ),
+  ];
+
+  const [clientsResult, writersResult, filesResult, paymentsResult] = await Promise.all([
+    clientIds.length
+      ? supabase.from("clients").select("id, name").in("id", clientIds)
+      : Promise.resolve({ data: [], error: null }),
+    writerIds.length
+      ? supabase.from("writers").select("id, name, writer_code").in("id", writerIds)
+      : Promise.resolve({ data: [], error: null }),
+    assignmentIds.length
+      ? supabase
+          .from("files")
+          .select("id, assignment_id, file_name, file_size, mime_type, created_at")
+          .in("assignment_id", assignmentIds)
+          .order("created_at", { ascending: false })
+      : Promise.resolve({ data: [], error: null }),
+    assignmentIds.length
+      ? supabase.from("payments").select("assignment_id, amount").in("assignment_id", assignmentIds)
+      : Promise.resolve({ data: [], error: null }),
+  ]);
+
+  for (const result of [clientsResult, writersResult, filesResult, paymentsResult]) {
+    if (result.error) throw result.error;
+  }
+
+  const clientMap = new Map((clientsResult.data ?? []).map((item) => [item.id, item]));
+  const writerMap = new Map((writersResult.data ?? []).map((item) => [item.id, item]));
+  const fileMap = new Map<string, DashboardFile[]>();
+  for (const file of (filesResult.data ?? []) as DashboardFile[]) {
+    const list = fileMap.get(file.assignment_id) ?? [];
+    list.push(file);
+    fileMap.set(file.assignment_id, list);
+  }
+  const paymentMap = new Map<string, number>();
+  for (const payment of paymentsResult.data ?? []) {
+    paymentMap.set(
+      payment.assignment_id,
+      (paymentMap.get(payment.assignment_id) ?? 0) + Number(payment.amount),
+    );
+  }
+
+  return assignments.map((assignment) => {
+    const clientId = assignment.client_id as string;
+    const writerId = assignment.assigned_writer_id as string | null;
+    const client = clientMap.get(clientId);
+    const writer = writerId ? writerMap.get(writerId) : null;
+    const files = fileMap.get(assignment.id as string) ?? [];
+    const latest = files[0];
+    const paidAmount = paymentMap.get(assignment.id as string) ?? 0;
+    const price = assignment.price == null ? null : Number(assignment.price);
+
+    return {
+      id: assignment.id as string,
+      title: assignment.title as string,
+      client: { id: clientId, name: client?.name ?? "Unknown client" },
+      writer: writer ? { id: writer.id, name: writer.name, writerCode: writer.writer_code } : null,
+      status: assignment.status as string,
+      priority: assignment.priority as string,
+      deadline: assignment.deadline as string | null,
+      createdAt: assignment.created_at as string,
+      updatedAt: assignment.updated_at as string,
+      fileCount: files.length,
+      latestFile: latest
+        ? {
+            id: latest.id,
+            fileName: latest.file_name,
+            fileSize: latest.file_size,
+            mimeType: latest.mime_type,
+            uploadedAt: latest.created_at,
+          }
+        : null,
+      price,
+      paidAmount,
+      remainingDue: price == null ? null : Math.max(price - paidAmount, 0),
+    };
+  });
+}
+
 export async function findAssignmentDashboard(
   filters: RequestFilters,
 ): Promise<AssignmentDashboardResult> {

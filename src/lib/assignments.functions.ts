@@ -772,6 +772,42 @@ export const recordPayment = createServerFn({ method: "POST" })
     return { ok: true };
   });
 
+export const updatePayment = createServerFn({ method: "POST" })
+  .validator(
+    z.object({
+      id: z.string(),
+      amount: z.number().positive(),
+      note: z.string().trim().nullable(),
+    }),
+  )
+  .handler(async ({ data }) => {
+    const { supabase, requireStaffUser } = await serverDeps();
+    const staffUser = await requireStaffUser();
+    const { data: payment, error: lookupError } = await supabase
+      .from("payments")
+      .select("assignment_id")
+      .eq("id", data.id)
+      .maybeSingle();
+    if (lookupError) throw lookupError;
+    if (!payment) throw new Error("Payment not found");
+
+    const { error } = await supabase
+      .from("payments")
+      .update({ amount: data.amount, note: data.note })
+      .eq("id", data.id);
+    if (error) throw error;
+
+    await supabase.from("timeline_events").insert({
+      assignment_id: payment.assignment_id,
+      event_type: "payment_updated",
+      description: `${staffUser.name} updated a payment to $${data.amount.toFixed(2)}`,
+      actor_type: "staff",
+      actor_name: staffUser.name,
+      visibility: "shared",
+    });
+    return { ok: true };
+  });
+
 export const deletePayment = createServerFn({ method: "POST" })
   .validator(z.object({ id: z.string() }))
   .handler(async ({ data }) => {
