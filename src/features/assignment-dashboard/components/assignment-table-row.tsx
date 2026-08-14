@@ -1,6 +1,7 @@
 import { useNavigate } from "@tanstack/react-router";
 import { CalendarClock, UserRound } from "lucide-react";
 import { StatusBadge, PriorityBadge } from "@/components/status-badge";
+import { Checkbox } from "@/components/ui/checkbox";
 import { formatDate, formatDateTime } from "@/lib/format";
 import { cn } from "@/lib/utils";
 import type { AssignmentDashboardRow } from "../assignment-dashboard.types";
@@ -27,9 +28,18 @@ type Props = {
   onDownload: (fileId: string) => Promise<void>;
   writers?: WriterOption[];
   onQuickAssign?: (assignmentId: string, writerId: string) => Promise<void>;
+  selected?: boolean;
+  onToggleSelect?: (id: string) => void;
 };
 
-export function AssignmentTableRow({ row, onDownload, writers, onQuickAssign }: Props) {
+export function AssignmentTableRow({
+  row,
+  onDownload,
+  writers,
+  onQuickAssign,
+  selected,
+  onToggleSelect,
+}: Props) {
   const navigate = useNavigate();
   const due = deadlineMeta(row.deadline);
   return (
@@ -43,6 +53,15 @@ export function AssignmentTableRow({ row, onDownload, writers, onQuickAssign }: 
         }
       }}
     >
+      {onToggleSelect && (
+        <td className="px-4 py-3.5" onClick={(event) => event.stopPropagation()}>
+          <Checkbox
+            checked={selected}
+            onCheckedChange={() => onToggleSelect(row.id)}
+            aria-label={`Select ${row.title}`}
+          />
+        </td>
+      )}
       <td className="px-4 py-3.5 xl:px-5">
         <div className="max-w-56 truncate text-sm font-semibold" title={row.title}>
           {row.title}
@@ -89,7 +108,14 @@ export function AssignmentTableRow({ row, onDownload, writers, onQuickAssign }: 
   );
 }
 
-export function AssignmentMobileCard({ row, onDownload, writers, onQuickAssign }: Props) {
+export function AssignmentMobileCard({
+  row,
+  onDownload,
+  writers,
+  onQuickAssign,
+  selected,
+  onToggleSelect,
+}: Props) {
   const navigate = useNavigate();
   const due = deadlineMeta(row.deadline);
   return (
@@ -98,11 +124,25 @@ export function AssignmentMobileCard({ row, onDownload, writers, onQuickAssign }
       onClick={() => void navigate({ to: "/assignments/$id", params: { id: row.id } })}
     >
       <div className="flex items-start justify-between gap-3">
-        <div className="min-w-0">
-          <h3 className="truncate text-sm font-semibold">{row.title}</h3>
-          <div className="mt-1 flex items-center gap-1.5 text-xs text-muted-foreground">
-            <UserRound className="size-3" /> {row.client.name}
-            <span>·</span> {row.writer?.name ?? "Unassigned"}
+        <div className="flex min-w-0 items-start gap-3">
+          {onToggleSelect && (
+            <div
+              className="pt-0.5"
+              onClick={(event) => event.stopPropagation()}
+            >
+              <Checkbox
+                checked={selected}
+                onCheckedChange={() => onToggleSelect(row.id)}
+                aria-label={`Select ${row.title}`}
+              />
+            </div>
+          )}
+          <div className="min-w-0">
+            <h3 className="truncate text-sm font-semibold">{row.title}</h3>
+            <div className="mt-1 flex items-center gap-1.5 text-xs text-muted-foreground">
+              <UserRound className="size-3" /> {row.client.name}
+              <span>·</span> {row.writer?.name ?? "Unassigned"}
+            </div>
           </div>
         </div>
         <AssignmentActionsMenu

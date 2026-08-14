@@ -1,4 +1,6 @@
-import { ArrowDownUp } from "lucide-react";
+import { ArrowDownUp, Download, Loader2 } from "lucide-react";
+import { Button } from "@/components/ui/button";
+import { Checkbox } from "@/components/ui/checkbox";
 import {
   Select,
   SelectContent,
@@ -19,6 +21,11 @@ export function AssignmentTable({
   onDownload,
   writers,
   onQuickAssign,
+  onExport,
+  exporting,
+  selectedIds,
+  onToggleSelect,
+  onToggleSelectAll,
 }: {
   rows: AssignmentDashboardRow[];
   total: number;
@@ -27,7 +34,14 @@ export function AssignmentTable({
   onDownload: (fileId: string) => Promise<void>;
   writers?: WriterOption[];
   onQuickAssign?: (assignmentId: string, writerId: string) => Promise<void>;
+  onExport?: () => Promise<void>;
+  exporting?: boolean;
+  selectedIds?: Set<string>;
+  onToggleSelect?: (id: string) => void;
+  onToggleSelectAll?: () => void;
 }) {
+  const allSelected =
+    selectedIds != null && rows.length > 0 && rows.every((row) => selectedIds.has(row.id));
   return (
     <>
       <div className="flex flex-wrap items-center justify-between gap-3 border-b border-border px-4 py-3 md:px-5">
@@ -47,6 +61,23 @@ export function AssignmentTable({
               <SelectItem value="deadline_latest">Deadline latest</SelectItem>
             </SelectContent>
           </Select>
+          {onExport && (
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              className="h-8 rounded-full"
+              disabled={exporting}
+              onClick={onExport}
+            >
+              {exporting ? (
+                <Loader2 className="size-3.5 animate-spin" />
+              ) : (
+                <Download className="size-3.5" />
+              )}
+              Export
+            </Button>
+          )}
         </div>
       </div>
 
@@ -54,6 +85,15 @@ export function AssignmentTable({
         <table className="w-full min-w-[1320px] text-left">
           <thead className="bg-muted/35 text-[11px] uppercase tracking-wide text-muted-foreground">
             <tr>
+              {onToggleSelectAll && (
+                <th className="w-10 px-4 py-3">
+                  <Checkbox
+                    checked={allSelected}
+                    onCheckedChange={onToggleSelectAll}
+                    aria-label="Select all"
+                  />
+                </th>
+              )}
               <th className="px-5 py-3 font-medium">Assignment name</th>
               <th className="px-4 py-3 font-medium">File</th>
               <th className="px-4 py-3 font-medium">Client</th>
@@ -72,6 +112,8 @@ export function AssignmentTable({
                 onDownload={onDownload}
                 writers={writers}
                 onQuickAssign={onQuickAssign}
+                selected={selectedIds?.has(row.id)}
+                onToggleSelect={onToggleSelect}
               />
             ))}
           </tbody>
@@ -86,6 +128,8 @@ export function AssignmentTable({
             onDownload={onDownload}
             writers={writers}
             onQuickAssign={onQuickAssign}
+            selected={selectedIds?.has(row.id)}
+            onToggleSelect={onToggleSelect}
           />
         ))}
       </div>

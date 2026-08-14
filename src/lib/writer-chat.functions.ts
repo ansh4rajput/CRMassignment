@@ -6,6 +6,10 @@ export type WriterConversationAttachment = {
   file_name: string;
   file_size: number;
   mime_type: string | null;
+  prompt_checked?: boolean | null;
+  ai_content_removed?: boolean | null;
+  properties_removed?: boolean | null;
+  figures_sourced?: boolean | null;
 };
 
 export type WriterConversationMessage = {
@@ -41,12 +45,19 @@ async function attachFiles<
   const messageIds = messages.map((m) => m.id);
   const [{ data: files, error }, { data: junctionRows, error: junctionError }] = await Promise.all([
     fileIds.length
-      ? supabase.from("files").select("id, file_name, file_size, mime_type").in("id", fileIds)
+      ? supabase
+          .from("files")
+          .select(
+            "id, file_name, file_size, mime_type, prompt_checked, ai_content_removed, properties_removed, figures_sourced",
+          )
+          .in("id", fileIds)
       : Promise.resolve({ data: [], error: null }),
     messageIds.length
       ? supabase
           .from("writer_message_files")
-          .select("message_id, files(id, file_name, file_size, mime_type)")
+          .select(
+            "message_id, files(id, file_name, file_size, mime_type, prompt_checked, ai_content_removed, properties_removed, figures_sourced)",
+          )
           .in("message_id", messageIds)
       : Promise.resolve({ data: [], error: null }),
   ]);

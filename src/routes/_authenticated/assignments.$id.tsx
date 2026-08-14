@@ -16,8 +16,10 @@ import {
   getStaffFileDownloadUrl,
   getAssignmentPayments,
   recordPayment,
+  updatePayment,
   deletePayment,
   updateAssignmentDeadline,
+  updateAssignmentPrice,
   updateClientChatWriterVisibility,
   markClientChatMessagesRead,
   type PaymentRow,
@@ -47,7 +49,8 @@ import { ChatUnreadBadge } from "@/components/chat-unread-badge";
 import { ClientFileSharePicker } from "@/components/files/client-file-share-picker";
 import { TimelinePanel } from "@/components/timeline-panel";
 import { WriterAccessPanel } from "@/components/writers/writer-access-panel";
-import { ArrowLeft, Trash2, Loader2, Lock, CalendarClock, Save } from "lucide-react";
+import { ArrowLeft, Trash2, Loader2, Lock, CalendarClock, Save, Pencil } from "lucide-react";
+import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { toast } from "sonner";
 import {
   formatDate,
@@ -140,7 +143,9 @@ function AssignmentDetailPage() {
 
   const getPayments = useServerFn(getAssignmentPayments);
   const doRecordPayment = useServerFn(recordPayment);
+  const doUpdatePayment = useServerFn(updatePayment);
   const doDeletePayment = useServerFn(deletePayment);
+  const doUpdatePrice = useServerFn(updateAssignmentPrice);
 
   const { data: payments = [], refetch: refetchPayments } = useQuery({
     queryKey: ["assignment-payments", id],
@@ -194,7 +199,7 @@ function AssignmentDetailPage() {
 
   async function previewClientChatAttachment(attachment: ChatAttachment) {
     const { url } = await doGetDownloadUrl({ data: { fileId: attachment.id } });
-    window.open(url, "_blank", "noopener,noreferrer");
+    return url;
   }
 
   async function downloadClientChatAttachment(attachment: ChatAttachment) {
@@ -236,7 +241,7 @@ function AssignmentDetailPage() {
 
   async function previewWriterChatAttachment(attachment: ChatAttachment) {
     const { url } = await doGetDownloadUrl({ data: { fileId: attachment.id } });
-    window.open(url, "_blank", "noopener,noreferrer");
+    return url;
   }
 
   async function downloadWriterChatAttachment(attachment: ChatAttachment) {
@@ -352,6 +357,22 @@ function AssignmentDetailPage() {
     await invalidateAssignmentDashboards(qc);
   }
 
+  async function editPayment(paymentId: string, amount: number, note: string) {
+    await doUpdatePayment({ data: { id: paymentId, amount, note: note.trim() || null } });
+    toast.success("Payment updated");
+    refetchPayments();
+    qc.invalidateQueries({ queryKey: ["assignment-timeline", id] });
+    await invalidateAssignmentDashboards(qc);
+  }
+
+  async function editTotalPrice(price: number) {
+    await doUpdatePrice({ data: { id, price } });
+    toast.success("Total price updated");
+    await refetchA();
+    qc.invalidateQueries({ queryKey: ["assignment-timeline", id] });
+    await invalidateAssignmentDashboards(qc);
+  }
+
   if (!a)
     return (
       <div className="grid h-40 place-items-center">
@@ -383,11 +404,25 @@ function AssignmentDetailPage() {
               <span className="text-muted-foreground">{formatPrice(a.price)}</span>
             </div>
             <div className="mt-2 text-sm text-muted-foreground">
-              Client: <span className="text-foreground">{client?.name}</span>
-              {a.assigned_staff && (
+              Client:{" "}
+              <Link
+                to="/clients/$id"
+                params={{ id: client?.id ?? "" }}
+                className="text-foreground hover:underline"
+              >
+                {client?.name}
+              </Link>
+              {a.assigned_staff && a.assigned_writer_id && (
                 <>
                   {" "}
-                  · Staff: <span className="text-foreground">{a.assigned_staff}</span>
+                  · Staff:{" "}
+                  <Link
+                    to="/writers/$id"
+                    params={{ id: a.assigned_writer_id }}
+                    className="text-foreground hover:underline"
+                  >
+                    {a.assigned_staff}
+                  </Link>
                 </>
               )}
             </div>
@@ -541,7 +576,9 @@ function AssignmentDetailPage() {
             price={a.price}
             payments={payments}
             onAdd={addPayment}
+            onEdit={editPayment}
             onDelete={removePayment}
+            onEditPrice={editTotalPrice}
           />
         </TabsContent>
 
@@ -686,16 +723,24 @@ function PaymentsPanel({
   price,
   payments,
   onAdd,
+  onEdit,
   onDelete,
+  onEditPrice,
 }: {
   price: number | null;
   payments: PaymentRow[];
   onAdd: (amount: number, note: string) => Promise<void>;
+  onEdit: (paymentId: string, amount: number, note: string) => Promise<void>;
   onDelete: (paymentId: string) => Promise<void>;
+  onEditPrice: (price: number) => Promise<void>;
 }) {
   const [amount, setAmount] = useState("");
   const [note, setNote] = useState("");
   const [saving, setSaving] = useState(false);
+  const [editingPayment, setEditingPayment] = useState<PaymentRow | null>(null);
+  const [editingPrice, setEditingPrice] = useState(false);
+  const [priceInput, setPriceInput] = useState("");
+  const [savingPrice, setSavingPrice] = useState(false);
 
   const paidTotal = payments.reduce((sum, p) => sum + Number(p.amount), 0);
   const remainingDue = price != null ? Math.max(price - paidTotal, 0) : null;
@@ -718,11 +763,41 @@ function PaymentsPanel({
     }
   }
 
+  async function savePrice() {
+    const parsed = parseFloat(priceInput);
+    if (!parsed || parsed <= 0) {
+      toast.error("Enter a valid price");
+      return;
+    }
+    setSavingPrice(true);
+    try {
+      await onEditPrice(parsed);
+      setEditingPrice(false);
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : "Failed to update price");
+    } finally {
+      setSavingPrice(false);
+    }
+  }
+
   return (
     <div className="space-y-4">
       <div className="card-soft grid grid-cols-3 divide-x divide-border p-5 text-center">
         <div>
-          <div className="text-xs text-muted-foreground">Total price</div>
+          <div className="flex items-center justify-center gap-1 text-xs text-muted-foreground">
+            Total price
+            <button
+              type="button"
+              onClick={() => {
+                setPriceInput(price != null ? String(price) : "");
+                setEditingPrice(true);
+              }}
+              className="text-muted-foreground hover:text-foreground"
+            >
+              <Pencil className="size-3" />
+              <span className="sr-only">Edit total price</span>
+            </button>
+          </div>
           <div className="mt-1 text-lg font-semibold">{formatPrice(price)}</div>
         </div>
         <div>
@@ -776,12 +851,126 @@ function PaymentsPanel({
                 {p.recorded_by} · {formatDateTime(p.created_at)}
               </div>
             </div>
-            <Button variant="ghost" size="icon" onClick={() => onDelete(p.id)}>
-              <Trash2 className="size-4 text-destructive" />
-            </Button>
+            <div className="flex shrink-0 items-center gap-1">
+              <Button variant="ghost" size="icon" onClick={() => setEditingPayment(p)}>
+                <Pencil className="size-4" />
+              </Button>
+              <Button variant="ghost" size="icon" onClick={() => onDelete(p.id)}>
+                <Trash2 className="size-4 text-destructive" />
+              </Button>
+            </div>
           </div>
         ))}
       </div>
+
+      <PaymentEditDialog
+        payment={editingPayment}
+        onClose={() => setEditingPayment(null)}
+        onSave={onEdit}
+      />
+
+      <Dialog open={editingPrice} onOpenChange={(open) => !savingPrice && setEditingPrice(open)}>
+        <DialogContent className="sm:max-w-sm">
+          <DialogHeader>
+            <DialogTitle>Edit total price</DialogTitle>
+          </DialogHeader>
+          <div className="space-y-3">
+            <Input
+              type="number"
+              min="0"
+              step="0.01"
+              placeholder="Total price"
+              value={priceInput}
+              onChange={(e) => setPriceInput(e.target.value)}
+              className="rounded-xl"
+            />
+            <Button
+              className="w-full rounded-full"
+              disabled={savingPrice || !priceInput}
+              onClick={savePrice}
+            >
+              {savingPrice && <Loader2 className="mr-2 size-4 animate-spin" />} Save changes
+            </Button>
+          </div>
+        </DialogContent>
+      </Dialog>
     </div>
+  );
+}
+
+function PaymentEditDialog({
+  payment,
+  onClose,
+  onSave,
+}: {
+  payment: PaymentRow | null;
+  onClose: () => void;
+  onSave: (paymentId: string, amount: number, note: string) => Promise<void>;
+}) {
+  const [amount, setAmount] = useState("");
+  const [note, setNote] = useState("");
+  const [saving, setSaving] = useState(false);
+
+  useEffect(() => {
+    if (payment) {
+      setAmount(String(payment.amount));
+      setNote(payment.note ?? "");
+    }
+  }, [payment]);
+
+  const hasChanges =
+    payment != null &&
+    (amount !== String(payment.amount) || note !== (payment.note ?? ""));
+
+  async function save() {
+    if (!payment) return;
+    const parsed = parseFloat(amount);
+    if (!parsed || parsed <= 0) {
+      toast.error("Enter a valid amount");
+      return;
+    }
+    setSaving(true);
+    try {
+      await onSave(payment.id, parsed, note);
+      onClose();
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : "Failed to update payment");
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  return (
+    <Dialog open={payment !== null} onOpenChange={(open) => !open && onClose()}>
+      <DialogContent className="sm:max-w-sm">
+        <DialogHeader>
+          <DialogTitle>Edit payment</DialogTitle>
+        </DialogHeader>
+        <div className="space-y-3">
+          <Input
+            type="number"
+            min="0"
+            step="0.01"
+            placeholder="Amount"
+            value={amount}
+            onChange={(e) => setAmount(e.target.value)}
+            className="rounded-xl"
+          />
+          <Input
+            placeholder="Note (optional)"
+            value={note}
+            onChange={(e) => setNote(e.target.value)}
+            className="rounded-xl"
+          />
+          <Button
+            className="w-full rounded-full"
+            disabled={saving || !hasChanges}
+            onClick={save}
+          >
+            {saving && <Loader2 className="mr-2 size-4 animate-spin" />} Save changes
+          </Button>
+        </div>
+      </DialogContent>
+    </Dialog>
   );
 }

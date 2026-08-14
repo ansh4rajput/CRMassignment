@@ -109,14 +109,10 @@ function WriterAssignmentPage() {
   }
 
   async function previewChatAttachment(attachment: ChatAttachment) {
-    try {
-      const result = await getFileUrl({
-        data: { token, assignmentId: aid, fileId: attachment.id },
-      });
-      window.open(result.url, "_blank", "noopener,noreferrer");
-    } catch (fileError) {
-      toast.error(fileError instanceof Error ? fileError.message : "Unable to open attachment");
-    }
+    const result = await getFileUrl({
+      data: { token, assignmentId: aid, fileId: attachment.id },
+    });
+    return result.url;
   }
 
   async function markPrivateChatRead(messageIds: string[]) {
@@ -256,16 +252,11 @@ function WriterAssignmentPage() {
     }
   }
 
-  async function previewChatFile(fileId: string) {
-    const attachment = data?.messages.find((message) => message.attachment?.id === fileId)
-      ?.attachment;
-
-    if (!attachment) {
-      toast.error("This attachment is not available.");
-      return;
-    }
-
-    await previewFile(attachment as unknown as FileRow);
+  async function previewReadonlyChatAttachment(attachment: { id: string }) {
+    const result = await getFileUrl({
+      data: { token, assignmentId: aid, fileId: attachment.id },
+    });
+    return result.url;
   }
 
   async function downloadFile(fileId: string, fileName: string) {
@@ -408,7 +399,7 @@ function WriterAssignmentPage() {
           <TabsContent value="chat" className="mt-5">
             <WriterReadonlyChat
               messages={data.messages}
-              onPreview={previewChatFile}
+              onPreview={previewReadonlyChatAttachment}
               onDownload={downloadFile}
               onMessagesSeen={markClientChatSeen}
             />

@@ -46,6 +46,7 @@ import {
   PaymentFilterSheet,
   WorkloadFilterSheet,
 } from "./dashboard-filter-forms";
+import { GlobalSearchBar } from "./global-search-bar";
 
 type Drawer = "deadlines" | "payments" | "activity" | "workload" | null;
 const periodLabels: Record<ReportingPeriod, string> = {
@@ -294,6 +295,7 @@ export function AdminDashboardPage() {
         </div>
         <ReportingPeriodPicker filters={filters} onChange={update} />
       </div>
+      <GlobalSearchBar />
       {overview.isError && (
         <div className="flex items-center gap-2 rounded-xl border border-destructive/30 bg-destructive/5 p-3 text-sm text-destructive">
           <AlertCircle className="size-4" />
