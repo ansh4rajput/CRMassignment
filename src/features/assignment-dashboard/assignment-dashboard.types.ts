@@ -61,6 +61,8 @@ export interface AssignmentDashboardRow {
   price: number | null;
   paidAmount: number;
   remainingDue: number | null;
+  assignedWordCount?: number | null;
+  verifiedWordCount?: number | null;
 }
 
 export interface AssignmentDashboardSummary {
