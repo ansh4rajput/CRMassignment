@@ -123,26 +123,44 @@ export async function findAllAssignmentsForExport(): Promise<AssignmentDashboard
     ),
   ];
 
-  const [clientsResult, writersResult, filesResult, paymentsResult] = await Promise.all([
-    clientIds.length
-      ? supabase.from("clients").select("id, name").in("id", clientIds)
-      : Promise.resolve({ data: [], error: null }),
-    writerIds.length
-      ? supabase.from("writers").select("id, name, writer_code").in("id", writerIds)
-      : Promise.resolve({ data: [], error: null }),
-    assignmentIds.length
-      ? supabase
-          .from("files")
-          .select("id, assignment_id, file_name, file_size, mime_type, created_at")
-          .in("assignment_id", assignmentIds)
-          .order("created_at", { ascending: false })
-      : Promise.resolve({ data: [], error: null }),
-    assignmentIds.length
-      ? supabase.from("payments").select("assignment_id, amount").in("assignment_id", assignmentIds)
-      : Promise.resolve({ data: [], error: null }),
-  ]);
+  const [clientsResult, writersResult, filesResult, paymentsResult, verifiedWordsResult] =
+    await Promise.all([
+      clientIds.length
+        ? supabase.from("clients").select("id, name").in("id", clientIds)
+        : Promise.resolve({ data: [], error: null }),
+      writerIds.length
+        ? supabase.from("writers").select("id, name, writer_code").in("id", writerIds)
+        : Promise.resolve({ data: [], error: null }),
+      assignmentIds.length
+        ? supabase
+            .from("files")
+            .select("id, assignment_id, file_name, file_size, mime_type, created_at")
+            .in("assignment_id", assignmentIds)
+            .order("created_at", { ascending: false })
+        : Promise.resolve({ data: [], error: null }),
+      assignmentIds.length
+        ? supabase
+            .from("payments")
+            .select("assignment_id, amount")
+            .in("assignment_id", assignmentIds)
+        : Promise.resolve({ data: [], error: null }),
+      assignmentIds.length
+        ? supabase
+            .from("files")
+            .select("assignment_id, verified_word_count")
+            .eq("uploader_type", "writer")
+            .eq("counts_toward_completed_total", true)
+            .in("assignment_id", assignmentIds)
+        : Promise.resolve({ data: [], error: null }),
+    ]);
 
-  for (const result of [clientsResult, writersResult, filesResult, paymentsResult]) {
+  for (const result of [
+    clientsResult,
+    writersResult,
+    filesResult,
+    paymentsResult,
+    verifiedWordsResult,
+  ]) {
     if (result.error) throw result.error;
   }
 
@@ -160,6 +178,12 @@ export async function findAllAssignmentsForExport(): Promise<AssignmentDashboard
       payment.assignment_id,
       (paymentMap.get(payment.assignment_id) ?? 0) + Number(payment.amount),
     );
+  }
+  const verifiedWordMap = new Map<string, number>();
+  for (const file of verifiedWordsResult.data ?? []) {
+    if (file.verified_word_count != null) {
+      verifiedWordMap.set(file.assignment_id, Number(file.verified_word_count));
+    }
   }
 
   return assignments.map((assignment) => {
@@ -195,6 +219,8 @@ export async function findAllAssignmentsForExport(): Promise<AssignmentDashboard
       price,
       paidAmount,
       remainingDue: price == null ? null : Math.max(price - paidAmount, 0),
+      assignedWordCount: assignment.word_count as number | null,
+      verifiedWordCount: verifiedWordMap.get(assignment.id as string) ?? null,
     };
   });
 }
