@@ -3,6 +3,11 @@ import { Link } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
 import { useState } from "react";
 import {
+  getDueTodayStats,
+  getOverdueStats,
+} from "@/features/assignment-dashboard/assignment-dashboard.functions";
+import { AssignmentListDialog } from "./assignment-list-dialog";
+import {
   AlertCircle,
   CalendarDays,
   ChevronLeft,
@@ -142,6 +147,7 @@ export function AdminDashboardPage() {
   const [drawer, setDrawer] = useState<Drawer>(null);
   const [rankingMonth, setRankingMonth] = useState(dashboardMonth);
   const [rankingMetric, setRankingMetric] = useState<"completed" | "assigned">("completed");
+  const [activeModal, setActiveModal] = useState<"active" | "due-today" | "overdue" | null>(null);
   const timezoneOffsetMinutes = new Date().getTimezoneOffset();
   const overviewFn = useServerFn(getAdminDashboardOverview),
     attentionFn = useServerFn(getAdminDashboardAttention),
@@ -150,7 +156,9 @@ export function AdminDashboardPage() {
     activityFn = useServerFn(getAdminDashboardActivity),
     workloadFn = useServerFn(getAdminDashboardWorkload),
     optionsFn = useServerFn(getAdminDashboardFilterOptions),
-    wordCountFn = useServerFn(getAdminWordCountReport);
+    wordCountFn = useServerFn(getAdminWordCountReport),
+    dueTodayStatsFn = useServerFn(getDueTodayStats),
+    overdueStatsFn = useServerFn(getOverdueStats);
   const period = {
     period: filters.period,
     periodFrom: filters.periodFrom,
@@ -161,6 +169,16 @@ export function AdminDashboardPage() {
     queryKey: ["admin-dashboard", "overview", period],
     queryFn: () => overviewFn({ data: period }),
     placeholderData: keepPreviousData,
+  });
+  const dueTodayStats = useQuery({
+    queryKey: ["admin-dashboard", "due-today-stats", timezoneOffsetMinutes],
+    queryFn: () => dueTodayStatsFn({ data: { timezoneOffsetMinutes } }),
+    enabled: activeModal === "due-today",
+  });
+  const overdueStats = useQuery({
+    queryKey: ["admin-dashboard", "overdue-stats", timezoneOffsetMinutes],
+    queryFn: () => overdueStatsFn({ data: { timezoneOffsetMinutes } }),
+    enabled: activeModal === "overdue",
   });
   const attention = useQuery({
     queryKey: ["admin-dashboard", "attention", timezoneOffsetMinutes],
@@ -314,6 +332,7 @@ export function AdminDashboardPage() {
           value={overview.data?.active}
           note={`${overview.data?.createdInPeriod ?? 0} created ${periodLabels[filters.period].toLowerCase()}`}
           loading={overview.isLoading}
+          onClick={() => setActiveModal("active")}
         />
         <Kpi
           icon={CalendarDays}
@@ -322,6 +341,7 @@ export function AdminDashboardPage() {
           value={overview.data?.dueToday}
           note={`${overview.data?.urgentToday ?? 0} urgent`}
           loading={overview.isLoading}
+          onClick={() => setActiveModal("due-today")}
         />
         <Kpi
           icon={Clock3}
@@ -334,6 +354,7 @@ export function AdminDashboardPage() {
               : "Nothing overdue"
           }
           loading={overview.isLoading}
+          onClick={() => setActiveModal("overdue")}
         />
         <Kpi
           icon={CircleDollarSign}
@@ -665,6 +686,51 @@ export function AdminDashboardPage() {
         options={options.data}
         onApply={update}
       />
+
+      <AssignmentListDialog
+        open={activeModal === "active"}
+        onClose={() => setActiveModal(null)}
+        icon={ListTodo}
+        title="Active Assignments"
+        description="Assignments currently being worked on."
+        initialFilters={{ activeOnly: true }}
+        stats={[
+          { label: "Active", value: overview.data?.active ?? 0 },
+          { label: "Due Today", value: overview.data?.dueToday ?? 0 },
+          { label: "Overdue", value: overview.data?.overdue ?? 0 },
+          { label: "Outstanding", value: formatPrice(overview.data?.outstanding ?? 0) },
+        ]}
+      />
+      <AssignmentListDialog
+        open={activeModal === "due-today"}
+        onClose={() => setActiveModal(null)}
+        icon={CalendarDays}
+        title="Due Today"
+        description="Assignments scheduled for completion today."
+        initialFilters={{ deadline: "today" }}
+        stats={[
+          { label: "Due Today", value: overview.data?.dueToday ?? 0 },
+          { label: "Urgent", value: overview.data?.urgentToday ?? 0 },
+          { label: "Unassigned", value: dueTodayStats.data?.unassigned ?? 0 },
+        ]}
+      />
+      <AssignmentListDialog
+        open={activeModal === "overdue"}
+        onClose={() => setActiveModal(null)}
+        icon={Clock3}
+        title="Overdue Assignments"
+        description="Assignments that have passed their deadlines and require attention."
+        initialFilters={{ deadline: "overdue" }}
+        stats={[
+          { label: "Overdue", value: overview.data?.overdue ?? 0 },
+          {
+            label: "Oldest overdue",
+            value: overview.data?.oldestOverdueDays ? `${overview.data.oldestOverdueDays} days` : "0 days",
+          },
+          { label: "Urgent", value: overdueStats.data?.urgent ?? 0 },
+          { label: "Outstanding", value: formatPrice(overdueStats.data?.outstanding ?? 0) },
+        ]}
+      />
     </div>
   );
 }
@@ -676,6 +742,7 @@ function Kpi({
   value,
   note,
   loading,
+  onClick,
 }: {
   icon: typeof ListTodo;
   tone: "blue" | "orange" | "red" | "green";
@@ -683,6 +750,7 @@ function Kpi({
   value: string | number | undefined;
   note: string;
   loading: boolean;
+  onClick?: () => void;
 }) {
   const cls = {
     blue: "bg-blue-500/10 text-blue-600",
@@ -691,7 +759,22 @@ function Kpi({
     green: "bg-emerald-500/10 text-emerald-600",
   }[tone];
   return (
-    <div className="card-soft flex items-center gap-3 p-4">
+    <div
+      className={cn(
+        "card-soft flex items-center gap-3 p-4",
+        onClick && "cursor-pointer transition-shadow hover:shadow-[var(--shadow-elevated)]",
+      )}
+      onClick={onClick}
+      role={onClick ? "button" : undefined}
+      tabIndex={onClick ? 0 : undefined}
+      onKeyDown={
+        onClick
+          ? (event) => {
+              if (event.key === "Enter") onClick();
+            }
+          : undefined
+      }
+    >
       <div className={cn("grid size-11 shrink-0 place-items-center rounded-full", cls)}>
         <Icon className="size-5" />
       </div>

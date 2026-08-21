@@ -97,6 +97,63 @@ async function getSummary(offsetMinutes: number): Promise<AssignmentDashboardSum
   return { total: totalResult.count ?? 0, overdue, dueToday, dueTomorrow, dueThisWeek };
 }
 
+export async function findDueTodayStats(offsetMinutes: number): Promise<{ unassigned: number }> {
+  const range = getPresetRange("today", offsetMinutes);
+  let query = supabase
+    .from("assignments")
+    .select("id", { count: "exact", head: true })
+    .neq("status", "completed")
+    .neq("status", "cancelled")
+    .is("assigned_writer_id", null);
+  if (range.start) query = query.gte("deadline", range.start);
+  if (range.end) query = query.lt("deadline", range.end);
+  const { count, error } = await query;
+  if (error) throw error;
+  return { unassigned: count ?? 0 };
+}
+
+export async function findOverdueStats(
+  offsetMinutes: number,
+): Promise<{ urgent: number; outstanding: number }> {
+  const range = getPresetRange("overdue", offsetMinutes);
+  let query = supabase
+    .from("assignments")
+    .select("id, price, priority")
+    .neq("status", "completed")
+    .neq("status", "cancelled")
+    .not("deadline", "is", null)
+    .limit(2000);
+  if (range.end) query = query.lt("deadline", range.end);
+  const { data, error } = await query;
+  if (error) throw error;
+  const rows = data ?? [];
+
+  const urgent = rows.filter((row) => row.priority === "urgent").length;
+
+  const assignmentIds = rows.map((row) => row.id);
+  const { data: payments, error: paymentsError } = assignmentIds.length
+    ? await supabase
+        .from("payments")
+        .select("assignment_id, amount")
+        .in("assignment_id", assignmentIds)
+    : { data: [], error: null };
+  if (paymentsError) throw paymentsError;
+  const paidMap = new Map<string, number>();
+  for (const payment of payments ?? []) {
+    paidMap.set(
+      payment.assignment_id,
+      (paidMap.get(payment.assignment_id) ?? 0) + Number(payment.amount),
+    );
+  }
+  const outstanding = rows.reduce((sum, row) => {
+    if (row.price == null) return sum;
+    const paid = paidMap.get(row.id) ?? 0;
+    return sum + Math.max(Number(row.price) - paid, 0);
+  }, 0);
+
+  return { urgent, outstanding };
+}
+
 const EXPORT_CHUNK_SIZE = 1000;
 const EXPORT_MAX_ROWS = 10_000;
 
@@ -239,6 +296,7 @@ export async function findAssignmentDashboard(
 
   let query = supabase.from("assignments").select("*", { count: "exact" });
   if (searchIds) query = query.in("id", searchIds);
+  if (filters.activeOnly) query = query.neq("status", "completed").neq("status", "cancelled");
   if (filters.status) query = query.eq("status", filters.status);
   if (filters.priority) query = query.eq("priority", filters.priority);
   if (filters.clientId) query = query.eq("client_id", filters.clientId);

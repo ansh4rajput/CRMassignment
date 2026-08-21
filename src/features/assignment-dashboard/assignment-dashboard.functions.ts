@@ -1,4 +1,5 @@
 import { createServerFn } from "@tanstack/react-start";
+import { z } from "zod";
 import { assignmentDashboardRequestSchema } from "./assignment-dashboard.filters";
 
 async function serverDeps() {
@@ -15,6 +16,22 @@ export const getAssignmentDashboard = createServerFn({ method: "GET" })
     const { requireStaffUser, repository } = await serverDeps();
     await requireStaffUser();
     return repository.findAssignmentDashboard(data);
+  });
+
+export const getDueTodayStats = createServerFn({ method: "GET" })
+  .validator(z.object({ timezoneOffsetMinutes: z.number().int().min(-840).max(840) }))
+  .handler(async ({ data }) => {
+    const { requireStaffUser, repository } = await serverDeps();
+    await requireStaffUser();
+    return repository.findDueTodayStats(data.timezoneOffsetMinutes);
+  });
+
+export const getOverdueStats = createServerFn({ method: "GET" })
+  .validator(z.object({ timezoneOffsetMinutes: z.number().int().min(-840).max(840) }))
+  .handler(async ({ data }) => {
+    const { requireStaffUser, repository } = await serverDeps();
+    await requireStaffUser();
+    return repository.findOverdueStats(data.timezoneOffsetMinutes);
   });
 
 export const getAssignmentFilterOptions = createServerFn({ method: "GET" }).handler(async () => {

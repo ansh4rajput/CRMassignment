@@ -30,6 +30,7 @@ export const assignmentDashboardFilterSchema = z.object({
     .number()
     .refine((value): value is (typeof PAGE_SIZES)[number] => PAGE_SIZES.includes(value as never))
     .catch(10),
+  activeOnly: z.coerce.boolean().catch(false),
 });
 
 export const assignmentDashboardRequestSchema = assignmentDashboardFilterSchema.extend({
@@ -51,5 +52,6 @@ export function parseAssignmentDashboardSearch(search: Record<string, unknown>) 
     sort: search.sort ?? "newest",
     page: search.page ?? 1,
     pageSize: search.pageSize ?? 10,
+    activeOnly: search.activeOnly ?? false,
   }) satisfies AssignmentDashboardFilters;
 }
