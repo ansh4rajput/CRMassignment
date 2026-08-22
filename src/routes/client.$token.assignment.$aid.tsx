@@ -56,14 +56,64 @@ function ClientAssignmentPage() {
   const lastEvent = timeline[timeline.length - 1];
   const chatUnreadCount = messages.filter((m) => m.sender_type === "staff" && !m.read_at).length;
 
+  async function responseMessage(response: Response, fallback: string) {
+    const text = await response.text().catch(() => "");
+    if (!text) return fallback;
+    try {
+      const parsed = JSON.parse(text) as { message?: string; error?: string };
+      return parsed.message || parsed.error || fallback;
+    } catch {
+      return text;
+    }
+  }
+
   async function uploadClientFile(file: File): Promise<ChatAttachment> {
-    const formData = new FormData();
-    formData.append("file", file);
-    formData.append("assignmentId", aid);
-    formData.append("clientToken", token);
-    const res = await fetch("/api/upload", { method: "POST", body: formData });
-    if (!res.ok) throw new Error(await res.text().catch(() => "Upload failed"));
-    const uploaded = (await res.json()) as {
+    const prepareResponse = await fetch("/api/upload", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        action: "prepare",
+        assignmentId: aid,
+        clientToken: token,
+        fileName: file.name,
+        fileSize: file.size,
+        mimeType: file.type || null,
+      }),
+    });
+    if (!prepareResponse.ok) {
+      throw new Error(await responseMessage(prepareResponse, "Unable to prepare upload"));
+    }
+    const prepared = (await prepareResponse.json()) as { signedUrl: string; storagePath: string };
+
+    const uploadBody = new FormData();
+    uploadBody.append("cacheControl", "3600");
+    uploadBody.append("", file, file.name);
+    const uploadResponse = await fetch(prepared.signedUrl, {
+      method: "PUT",
+      headers: { "x-upsert": "false" },
+      body: uploadBody,
+    });
+    if (!uploadResponse.ok) {
+      throw new Error(await responseMessage(uploadResponse, "File upload failed"));
+    }
+
+    const finalizeResponse = await fetch("/api/upload", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        action: "finalize",
+        assignmentId: aid,
+        clientToken: token,
+        fileName: file.name,
+        fileSize: file.size,
+        mimeType: file.type || null,
+        storagePath: prepared.storagePath,
+      }),
+    });
+    if (!finalizeResponse.ok) {
+      throw new Error(await responseMessage(finalizeResponse, "Unable to save upload record"));
+    }
+    const uploaded = (await finalizeResponse.json()) as {
       id: string;
       fileName: string;
       fileSize: number;

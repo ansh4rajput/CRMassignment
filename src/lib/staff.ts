@@ -1,11 +1,61 @@
+async function responseMessage(response: Response, fallback: string) {
+  const text = await response.text().catch(() => "");
+  if (!text) return fallback;
+  try {
+    const parsed = JSON.parse(text) as { message?: string; error?: string };
+    return parsed.message || parsed.error || fallback;
+  } catch {
+    return text;
+  }
+}
+
 export async function uploadStaffFile(assignmentId: string, file: File, visibility: "shared" | "internal" = "shared") {
-  const formData = new FormData();
-  formData.append("file", file);
-  formData.append("assignmentId", assignmentId);
-  formData.append("visibility", visibility);
-  const res = await fetch("/api/upload", { method: "POST", body: formData });
-  if (!res.ok) throw new Error(await res.text().catch(() => "Upload failed"));
-  return res.json();
+  const prepareResponse = await fetch("/api/upload", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({
+      action: "prepare",
+      assignmentId,
+      fileName: file.name,
+      fileSize: file.size,
+      mimeType: file.type || null,
+      visibility,
+    }),
+  });
+  if (!prepareResponse.ok) {
+    throw new Error(await responseMessage(prepareResponse, "Unable to prepare upload"));
+  }
+  const prepared = (await prepareResponse.json()) as { signedUrl: string; storagePath: string };
+
+  const uploadBody = new FormData();
+  uploadBody.append("cacheControl", "3600");
+  uploadBody.append("", file, file.name);
+  const uploadResponse = await fetch(prepared.signedUrl, {
+    method: "PUT",
+    headers: { "x-upsert": "false" },
+    body: uploadBody,
+  });
+  if (!uploadResponse.ok) {
+    throw new Error(await responseMessage(uploadResponse, "File upload failed"));
+  }
+
+  const finalizeResponse = await fetch("/api/upload", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({
+      action: "finalize",
+      assignmentId,
+      fileName: file.name,
+      fileSize: file.size,
+      mimeType: file.type || null,
+      visibility,
+      storagePath: prepared.storagePath,
+    }),
+  });
+  if (!finalizeResponse.ok) {
+    throw new Error(await responseMessage(finalizeResponse, "Unable to save upload record"));
+  }
+  return finalizeResponse.json();
 }
 
 export function clientPortalUrl(token: string) {
