@@ -38,6 +38,8 @@ export interface AssignmentDashboardFilters {
   sort: AssignmentSort;
   page: number;
   pageSize: AssignmentPageSize;
+  /** When true, excludes completed/cancelled assignments regardless of the `status` filter. */
+  activeOnly: boolean;
 }
 
 export interface AssignmentDashboardRow {

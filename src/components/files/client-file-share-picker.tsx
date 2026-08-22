@@ -7,6 +7,7 @@ import {
   HardDriveUpload,
   ShieldCheck,
   Upload,
+  X,
 } from "lucide-react";
 import { toast } from "sonner";
 import type { ChatAttachmentSelection } from "@/components/chat-panel";
@@ -57,7 +58,7 @@ export function ClientFileSharePicker({
   const [tab, setTab] = useState("files");
   const [filter, setFilter] = useState<FileFilter>("all");
   const [selectedId, setSelectedId] = useState<string | null>(null);
-  const [localFile, setLocalFile] = useState<File | null>(null);
+  const [localFiles, setLocalFiles] = useState<File[]>([]);
 
   const visibleFiles = useMemo(
     () => (filter === "all" ? files : files.filter((file) => file.uploader_type === filter)),
@@ -68,20 +69,28 @@ export function ClientFileSharePicker({
   function close() {
     onOpenChange(false);
     setSelectedId(null);
-    setLocalFile(null);
+    setLocalFiles([]);
   }
 
-  function selectLocalFile(file: File | undefined) {
-    if (!file) return;
-    if (file.size === 0) {
-      toast.error("The selected file is empty");
-      return;
+  function selectLocalFiles(fileList: FileList | null) {
+    if (!fileList || fileList.length === 0) return;
+    const accepted: File[] = [];
+    for (const file of Array.from(fileList)) {
+      if (file.size === 0) {
+        toast.error(`${file.name} is empty`);
+        continue;
+      }
+      if (file.size > MAX_FILE_SIZE) {
+        toast.error(`${file.name} exceeds 50 MB`);
+        continue;
+      }
+      accepted.push(file);
     }
-    if (file.size > MAX_FILE_SIZE) {
-      toast.error("The selected file exceeds 50 MB");
-      return;
-    }
-    setLocalFile(file);
+    if (accepted.length > 0) setLocalFiles((prev) => [...prev, ...accepted]);
+  }
+
+  function removeLocalFile(index: number) {
+    setLocalFiles((prev) => prev.filter((_, i) => i !== index));
   }
 
   function attachSelection() {
@@ -98,8 +107,10 @@ export function ClientFileSharePicker({
       close();
       return;
     }
-    if (tab === "computer" && localFile) {
-      onSelect({ kind: "local", file: localFile });
+    if (tab === "computer" && localFiles.length > 0) {
+      for (const file of localFiles) {
+        onSelect({ kind: "local", file });
+      }
       close();
     }
   }
@@ -227,9 +238,10 @@ export function ClientFileSharePicker({
             <input
               ref={inputRef}
               type="file"
+              multiple
               className="hidden"
               onChange={(event) => {
-                selectLocalFile(event.target.files?.[0]);
+                selectLocalFiles(event.target.files);
                 event.target.value = "";
               }}
             />
@@ -242,18 +254,44 @@ export function ClientFileSharePicker({
                 <Upload className="size-6" />
               </div>
               <div className="mt-3 font-medium">
-                {localFile ? localFile.name : "Choose a file from your computer"}
+                {localFiles.length > 0
+                  ? `${localFiles.length} file${localFiles.length === 1 ? "" : "s"} selected`
+                  : "Choose files from your computer"}
               </div>
               <div className="mt-1 text-xs text-muted-foreground">
-                {localFile
-                  ? `${formatBytes(localFile.size)} · Uploaded as an Admin File`
-                  : "PDF, DOCX, images, ZIP and other documents · Maximum 50 MB"}
+                {localFiles.length > 0
+                  ? "Click to add more"
+                  : "PDF, DOCX, images, ZIP and other documents · Maximum 50 MB each"}
               </div>
             </button>
-            {localFile && (
-              <div className="mt-3 flex items-center gap-2 rounded-xl bg-success/10 p-3 text-xs text-success">
-                <ShieldCheck className="size-4" /> This file will be shared with the client when the
-                message is sent.
+            {localFiles.length > 0 && (
+              <div className="mt-3 space-y-1.5">
+                {localFiles.map((file, index) => (
+                  <div
+                    key={`${file.name}-${index}`}
+                    className="flex items-center gap-2 rounded-xl border border-border bg-muted/40 px-3 py-2 text-xs"
+                  >
+                    <FileText className="size-4 shrink-0 text-muted-foreground" />
+                    <div className="min-w-0 flex-1">
+                      <div className="truncate font-medium">{file.name}</div>
+                      <div className="text-[10px] text-muted-foreground">{formatBytes(file.size)}</div>
+                    </div>
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      size="icon"
+                      className="size-6 shrink-0"
+                      onClick={() => removeLocalFile(index)}
+                      aria-label={`Remove ${file.name}`}
+                    >
+                      <X className="size-3.5" />
+                    </Button>
+                  </div>
+                ))}
+                <div className="flex items-center gap-2 rounded-xl bg-success/10 p-3 text-xs text-success">
+                  <ShieldCheck className="size-4 shrink-0" /> These files will be shared with the client
+                  when the message is sent.
+                </div>
               </div>
             )}
           </TabsContent>
@@ -265,10 +303,12 @@ export function ClientFileSharePicker({
           </Button>
           <Button
             type="button"
-            disabled={tab === "files" ? !selectedFile : !localFile}
+            disabled={tab === "files" ? !selectedFile : localFiles.length === 0}
             onClick={attachSelection}
           >
-            Attach to message
+            {tab === "computer" && localFiles.length > 1
+              ? `Attach ${localFiles.length} files`
+              : "Attach to message"}
           </Button>
         </DialogFooter>
       </DialogContent>
