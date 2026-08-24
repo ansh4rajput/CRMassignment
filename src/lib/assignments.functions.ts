@@ -2,6 +2,9 @@ import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import type { ClientRow } from "@/lib/clients.functions";
 import type { supabase as SupabaseAdminClient } from "@/lib/supabase.server";
+import { CURRENCIES, formatPrice, type CurrencyCode } from "@/lib/format";
+
+const currencySchema = z.enum(CURRENCIES.map((c) => c.code) as [CurrencyCode, ...CurrencyCode[]]);
 
 function isFutureDeadline(value: string) {
   const timestamp = Date.parse(value);
@@ -19,6 +22,7 @@ export interface AssignmentRow {
   title: string;
   description: string | null;
   price: number | null;
+  currency: CurrencyCode;
   deadline: string | null;
   status: string;
   priority: string;
@@ -197,6 +201,7 @@ export const createAssignment = createServerFn({ method: "POST" })
       title: z.string().trim().min(1),
       description: z.string().trim().nullable(),
       price: z.number().nullable(),
+      currency: currencySchema,
       deadline: futureDeadlineSchema.nullable(),
       status: z.string(),
       priority: z.string(),
@@ -233,6 +238,7 @@ export const createAssignment = createServerFn({ method: "POST" })
         title: data.title,
         description: data.description,
         price: data.price,
+        currency: data.currency,
         deadline: data.deadline,
         status: data.status,
         priority: data.priority,
@@ -280,6 +286,7 @@ export const updateAssignment = createServerFn({ method: "POST" })
       title: z.string().trim().min(1),
       description: z.string().trim().nullable(),
       price: z.number().nullable(),
+      currency: currencySchema,
       deadline: z.string().datetime().nullable(),
       status: z.string(),
       priority: z.string(),
@@ -309,6 +316,7 @@ export const updateAssignment = createServerFn({ method: "POST" })
         title: data.title,
         description: data.description,
         price: data.price,
+        currency: data.currency,
         deadline: data.deadline,
         status: data.status,
         priority: data.priority,
@@ -379,16 +387,22 @@ export const updateAssignmentDeadline = createServerFn({ method: "POST" })
   });
 
 export const updateAssignmentPrice = createServerFn({ method: "POST" })
-  .validator(z.object({ id: z.string(), price: z.number().positive().nullable() }))
+  .validator(
+    z.object({
+      id: z.string(),
+      price: z.number().positive().nullable(),
+      currency: currencySchema,
+    }),
+  )
   .handler(async ({ data }) => {
     const { supabase, requireStaffUser } = await serverDeps();
     const staffUser = await requireStaffUser();
 
     const { data: assignment, error } = await supabase
       .from("assignments")
-      .update({ price: data.price })
+      .update({ price: data.price, currency: data.currency })
       .eq("id", data.id)
-      .select("price")
+      .select("price, currency")
       .maybeSingle();
     if (error) throw error;
     if (!assignment) throw new Error("Assignment not found");
@@ -396,13 +410,13 @@ export const updateAssignmentPrice = createServerFn({ method: "POST" })
     await supabase.from("timeline_events").insert({
       assignment_id: data.id,
       event_type: "price_changed",
-      description: `${staffUser.name} updated the total price to ${data.price != null ? `$${data.price.toFixed(2)}` : "not set"}`,
+      description: `${staffUser.name} updated the total price to ${data.price != null ? formatPrice(data.price, data.currency) : "not set"}`,
       actor_type: "staff",
       actor_name: staffUser.name,
       visibility: "shared",
     });
 
-    return { price: assignment.price };
+    return { price: assignment.price, currency: assignment.currency as CurrencyCode };
   });
 
 export const updateAssignmentStatus = createServerFn({ method: "POST" })

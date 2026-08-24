@@ -67,6 +67,9 @@ import {
   ASSIGNMENT_STATUSES,
   STATUS_LABEL,
   PRIORITIES,
+  CURRENCIES,
+  DEFAULT_CURRENCY,
+  type CurrencyCode,
 } from "@/lib/format";
 import { clientPortalUrl } from "@/lib/staff";
 import { invalidateAssignmentDashboards } from "@/lib/dashboard-invalidation";
@@ -191,7 +194,7 @@ function UserDetailPage() {
                 <div className="mt-1 flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
                   <span>Due {formatDate(a.deadline)}</span>
                   <span>·</span>
-                  <span>{formatPrice(a.price)}</span>
+                  <span>{formatPrice(a.price, a.currency)}</span>
                   <PriorityBadge priority={a.priority} />
                 </div>
               </div>
@@ -338,6 +341,7 @@ function CreateAssignmentDialog({
   const [title, setTitle] = useState("");
   const [description, setDescription] = useState("");
   const [price, setPrice] = useState("");
+  const [currency, setCurrency] = useState<CurrencyCode>(DEFAULT_CURRENCY);
   const [deadline, setDeadline] = useState("");
   const [minimumDeadline, setMinimumDeadline] = useState("");
   const [status, setStatus] = useState("pending");
@@ -368,6 +372,7 @@ function CreateAssignmentDialog({
           title: title.trim(),
           description: description.trim() || null,
           price: price ? parseFloat(price) : null,
+          currency,
           deadline: deadline ? new Date(deadline).toISOString() : null,
           status,
           priority,
@@ -416,14 +421,28 @@ function CreateAssignmentDialog({
         <div className="grid grid-cols-2 gap-3">
           <div className="space-y-2">
             <Label htmlFor="price">Price</Label>
-            <Input
-              id="price"
-              type="number"
-              step="0.01"
-              value={price}
-              onChange={(e) => setPrice(e.target.value)}
-              className="h-11 rounded-xl"
-            />
+            <div className="flex gap-2">
+              <Select value={currency} onValueChange={(v) => setCurrency(v as CurrencyCode)}>
+                <SelectTrigger className="h-11 w-24 shrink-0 rounded-xl">
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  {CURRENCIES.map((c) => (
+                    <SelectItem key={c.code} value={c.code}>
+                      {c.code}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+              <Input
+                id="price"
+                type="number"
+                step="0.01"
+                value={price}
+                onChange={(e) => setPrice(e.target.value)}
+                className="h-11 rounded-xl"
+              />
+            </div>
           </div>
           <div className="space-y-2">
             <Label htmlFor="deadline">Deadline</Label>
@@ -554,6 +573,7 @@ function UpdateAssignmentDialog({
   const [title, setTitle] = useState(assignment.title);
   const [description, setDescription] = useState(assignment.description ?? "");
   const [price, setPrice] = useState(assignment.price != null ? String(assignment.price) : "");
+  const [currency, setCurrency] = useState<CurrencyCode>(assignment.currency ?? DEFAULT_CURRENCY);
   const [deadline, setDeadline] = useState(dateTimeLocalValue(assignment.deadline));
   const [status, setStatus] = useState(assignment.status);
   const [priority, setPriority] = useState(assignment.priority);
@@ -574,6 +594,7 @@ function UpdateAssignmentDialog({
           title: title.trim(),
           description: description.trim() || null,
           price: price ? parseFloat(price) : null,
+          currency,
           deadline: deadline ? new Date(deadline).toISOString() : null,
           status,
           priority,
@@ -620,14 +641,28 @@ function UpdateAssignmentDialog({
         <div className="grid grid-cols-2 gap-3">
           <div className="space-y-2">
             <Label htmlFor="update-price">Price</Label>
-            <Input
-              id="update-price"
-              type="number"
-              step="0.01"
-              value={price}
-              onChange={(e) => setPrice(e.target.value)}
-              className="h-11 rounded-xl"
-            />
+            <div className="flex gap-2">
+              <Select value={currency} onValueChange={(v) => setCurrency(v as CurrencyCode)}>
+                <SelectTrigger className="h-11 w-24 shrink-0 rounded-xl">
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  {CURRENCIES.map((c) => (
+                    <SelectItem key={c.code} value={c.code}>
+                      {c.code}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+              <Input
+                id="update-price"
+                type="number"
+                step="0.01"
+                value={price}
+                onChange={(e) => setPrice(e.target.value)}
+                className="h-11 rounded-xl"
+              />
+            </div>
           </div>
           <div className="space-y-2">
             <Label htmlFor="update-deadline">Deadline</Label>

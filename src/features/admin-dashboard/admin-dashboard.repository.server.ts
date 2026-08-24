@@ -1,4 +1,5 @@
 import { supabase } from "@/lib/supabase.server";
+import { DEFAULT_CURRENCY, type CurrencyCode } from "@/lib/format";
 import { getOperationalRanges, getReportingRange } from "./admin-dashboard-date-ranges";
 import type {
   ActivityGroup,
@@ -77,6 +78,7 @@ type AssignmentRecord = {
   client_id: string;
   title: string;
   price: number | null;
+  currency?: CurrencyCode;
   deadline: string | null;
   status: string;
   priority: string;
@@ -411,7 +413,7 @@ export async function findDashboardPayments(input: {
   let query = supabase
     .from("assignments")
     .select(
-      "id, client_id, title, price, deadline, status, priority, assigned_writer_id, created_at, updated_at",
+      "id, client_id, title, price, currency, deadline, status, priority, assigned_writer_id, created_at, updated_at",
     )
     .neq("status", "cancelled");
   if (input.paymentClientId) query = query.eq("client_id", input.paymentClientId);
@@ -454,6 +456,7 @@ export async function findDashboardPayments(input: {
       status: assignment.status,
       deadline: assignment.deadline,
       price,
+      currency: assignment.currency ?? DEFAULT_CURRENCY,
       paidAmount,
       outstanding: price == null ? 0 : Math.max(price - paidAmount, 0),
       paymentStatus: computedPaymentStatus(price, paidAmount),

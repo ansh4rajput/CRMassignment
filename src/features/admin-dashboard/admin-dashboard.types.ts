@@ -1,3 +1,5 @@
+import type { CurrencyCode } from "@/lib/format";
+
 export const REPORTING_PERIODS = [
   "today",
   "this_week",
@@ -109,6 +111,7 @@ export interface PaymentDashboard {
     status: string;
     deadline: string | null;
     price: number;
+    currency: CurrencyCode;
     paidAmount: number;
     outstanding: number;
   }>;

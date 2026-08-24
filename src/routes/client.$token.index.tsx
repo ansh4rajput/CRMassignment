@@ -149,7 +149,7 @@ function ClientPortalPage() {
                     <div>
                       <div className="text-muted-foreground">Amount</div>
                       <div className="mt-0.5 font-medium">
-                        {a.price != null ? formatPrice(a.price) : "—"}
+                        {a.price != null ? formatPrice(a.price, a.currency) : "—"}
                       </div>
                     </div>
                     <div>
@@ -164,7 +164,7 @@ function ClientPortalPage() {
                       <span
                         className={`font-medium ${a.remainingDue > 0 ? "text-warning-foreground" : "text-success"}`}
                       >
-                        {a.remainingDue > 0 ? formatPrice(a.remainingDue) : "Paid in full"}
+                        {a.remainingDue > 0 ? formatPrice(a.remainingDue, a.currency) : "Paid in full"}
                       </span>
                     </div>
                   )}

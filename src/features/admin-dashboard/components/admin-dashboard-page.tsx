@@ -485,7 +485,7 @@ export function AdminDashboardPage() {
                       <span className="text-muted-foreground">{item.clientName}</span>
                     </span>
                     <span className="font-medium text-destructive">
-                      {formatPrice(item.outstanding)}
+                      {formatPrice(item.outstanding, item.currency)}
                     </span>
                   </Link>
                 ))}

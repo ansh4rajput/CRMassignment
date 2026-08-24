@@ -176,7 +176,9 @@ function ClientAssignmentPage() {
             <div className="truncate text-base font-semibold">{assignment.title}</div>
             <div className="text-xs text-muted-foreground">
               Due {formatDate(assignment.deadline)}
-              {assignment.price != null && <> · {formatPrice(assignment.price)}</>}
+              {assignment.price != null && (
+                <> · {formatPrice(assignment.price, assignment.currency)}</>
+              )}
             </div>
           </div>
         </div>
@@ -351,7 +353,7 @@ function ClientAssignmentPage() {
                     className={`font-medium ${assignment.remainingDue > 0 ? "text-warning-foreground" : "text-success"}`}
                   >
                     {assignment.remainingDue > 0
-                      ? formatPrice(assignment.remainingDue)
+                      ? formatPrice(assignment.remainingDue, assignment.currency)
                       : "Paid in full"}
                   </span>
                 </div>

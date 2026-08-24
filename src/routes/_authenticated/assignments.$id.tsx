@@ -60,6 +60,9 @@ import {
   toDateTimeLocalValue,
   ASSIGNMENT_STATUSES,
   STATUS_LABEL,
+  CURRENCIES,
+  DEFAULT_CURRENCY,
+  type CurrencyCode,
 } from "@/lib/format";
 import { uploadStaffFile } from "@/lib/staff";
 import { invalidateAssignmentDashboards } from "@/lib/dashboard-invalidation";
@@ -365,8 +368,8 @@ function AssignmentDetailPage() {
     await invalidateAssignmentDashboards(qc);
   }
 
-  async function editTotalPrice(price: number) {
-    await doUpdatePrice({ data: { id, price } });
+  async function editTotalPrice(price: number, currency: CurrencyCode) {
+    await doUpdatePrice({ data: { id, price, currency } });
     toast.success("Total price updated");
     await refetchA();
     qc.invalidateQueries({ queryKey: ["assignment-timeline", id] });
@@ -401,7 +404,7 @@ function AssignmentDetailPage() {
               <StatusBadge status={a.status} />
               <PriorityBadge priority={a.priority} />
               <span className="text-muted-foreground">Due {formatDate(a.deadline)}</span>
-              <span className="text-muted-foreground">{formatPrice(a.price)}</span>
+              <span className="text-muted-foreground">{formatPrice(a.price, a.currency)}</span>
             </div>
             <div className="mt-2 text-sm text-muted-foreground">
               Client:{" "}
@@ -574,6 +577,7 @@ function AssignmentDetailPage() {
         <TabsContent value="payments" className="mt-5">
           <PaymentsPanel
             price={a.price}
+            currency={a.currency}
             payments={payments}
             onAdd={addPayment}
             onEdit={editPayment}
@@ -721,6 +725,7 @@ function InternalNotes({
 
 function PaymentsPanel({
   price,
+  currency,
   payments,
   onAdd,
   onEdit,
@@ -728,11 +733,12 @@ function PaymentsPanel({
   onEditPrice,
 }: {
   price: number | null;
+  currency: CurrencyCode;
   payments: PaymentRow[];
   onAdd: (amount: number, note: string) => Promise<void>;
   onEdit: (paymentId: string, amount: number, note: string) => Promise<void>;
   onDelete: (paymentId: string) => Promise<void>;
-  onEditPrice: (price: number) => Promise<void>;
+  onEditPrice: (price: number, currency: CurrencyCode) => Promise<void>;
 }) {
   const [amount, setAmount] = useState("");
   const [note, setNote] = useState("");
@@ -740,6 +746,7 @@ function PaymentsPanel({
   const [editingPayment, setEditingPayment] = useState<PaymentRow | null>(null);
   const [editingPrice, setEditingPrice] = useState(false);
   const [priceInput, setPriceInput] = useState("");
+  const [priceCurrency, setPriceCurrency] = useState<CurrencyCode>(currency);
   const [savingPrice, setSavingPrice] = useState(false);
 
   const paidTotal = payments.reduce((sum, p) => sum + Number(p.amount), 0);
@@ -771,7 +778,7 @@ function PaymentsPanel({
     }
     setSavingPrice(true);
     try {
-      await onEditPrice(parsed);
+      await onEditPrice(parsed, priceCurrency);
       setEditingPrice(false);
     } catch (err) {
       toast.error(err instanceof Error ? err.message : "Failed to update price");
@@ -790,6 +797,7 @@ function PaymentsPanel({
               type="button"
               onClick={() => {
                 setPriceInput(price != null ? String(price) : "");
+                setPriceCurrency(currency);
                 setEditingPrice(true);
               }}
               className="text-muted-foreground hover:text-foreground"
@@ -798,16 +806,18 @@ function PaymentsPanel({
               <span className="sr-only">Edit total price</span>
             </button>
           </div>
-          <div className="mt-1 text-lg font-semibold">{formatPrice(price)}</div>
+          <div className="mt-1 text-lg font-semibold">{formatPrice(price, currency)}</div>
         </div>
         <div>
           <div className="text-xs text-muted-foreground">Paid</div>
-          <div className="mt-1 text-lg font-semibold text-success">{formatPrice(paidTotal)}</div>
+          <div className="mt-1 text-lg font-semibold text-success">
+            {formatPrice(paidTotal, currency)}
+          </div>
         </div>
         <div>
           <div className="text-xs text-muted-foreground">Remaining due</div>
           <div className="mt-1 text-lg font-semibold text-warning-foreground">
-            {remainingDue != null ? formatPrice(remainingDue) : "—"}
+            {remainingDue != null ? formatPrice(remainingDue, currency) : "—"}
           </div>
         </div>
       </div>
@@ -819,7 +829,7 @@ function PaymentsPanel({
             type="number"
             min="0"
             step="0.01"
-            placeholder="Amount"
+            placeholder={`Amount (${currency})`}
             value={amount}
             onChange={(e) => setAmount(e.target.value)}
             className="rounded-xl sm:w-40"
@@ -845,7 +855,7 @@ function PaymentsPanel({
         {payments.map((p) => (
           <div key={p.id} className="flex items-center justify-between gap-3 px-5 py-3.5">
             <div className="min-w-0">
-              <div className="text-sm font-medium">{formatPrice(p.amount)}</div>
+              <div className="text-sm font-medium">{formatPrice(p.amount, currency)}</div>
               <div className="truncate text-xs text-muted-foreground">
                 {p.note ? `${p.note} · ` : ""}
                 {p.recorded_by} · {formatDateTime(p.created_at)}
@@ -875,15 +885,32 @@ function PaymentsPanel({
             <DialogTitle>Edit total price</DialogTitle>
           </DialogHeader>
           <div className="space-y-3">
-            <Input
-              type="number"
-              min="0"
-              step="0.01"
-              placeholder="Total price"
-              value={priceInput}
-              onChange={(e) => setPriceInput(e.target.value)}
-              className="rounded-xl"
-            />
+            <div className="flex gap-2">
+              <Select
+                value={priceCurrency}
+                onValueChange={(v) => setPriceCurrency(v as CurrencyCode)}
+              >
+                <SelectTrigger className="w-24 shrink-0 rounded-xl">
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  {CURRENCIES.map((c) => (
+                    <SelectItem key={c.code} value={c.code}>
+                      {c.code}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+              <Input
+                type="number"
+                min="0"
+                step="0.01"
+                placeholder="Total price"
+                value={priceInput}
+                onChange={(e) => setPriceInput(e.target.value)}
+                className="rounded-xl"
+              />
+            </div>
             <Button
               className="w-full rounded-full"
               disabled={savingPrice || !priceInput}

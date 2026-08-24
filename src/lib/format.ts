@@ -15,6 +15,7 @@ export function formatDateTime(d: string | Date | null | undefined) {
     day: "numeric",
     hour: "numeric",
     minute: "2-digit",
+    timeZoneName: "short",
   });
 }
 
@@ -50,10 +51,22 @@ export function formatBytes(bytes: number) {
   return `${(bytes / 1024 / 1024 / 1024).toFixed(1)} GB`;
 }
 
-export function formatPrice(p: number | string | null | undefined) {
+export const CURRENCIES = [
+  { code: "USD", label: "US Dollar" },
+  { code: "AUD", label: "Australian Dollar" },
+  { code: "CAD", label: "Canadian Dollar" },
+  { code: "GBP", label: "British Pound" },
+] as const;
+export type CurrencyCode = (typeof CURRENCIES)[number]["code"];
+export const DEFAULT_CURRENCY: CurrencyCode = "USD";
+
+export function formatPrice(
+  p: number | string | null | undefined,
+  currency: CurrencyCode = DEFAULT_CURRENCY,
+) {
   if (p == null || p === "") return "—";
   const n = typeof p === "string" ? parseFloat(p) : p;
-  return `$${n.toFixed(2)}`;
+  return new Intl.NumberFormat(undefined, { style: "currency", currency }).format(n);
 }
 
 export function groupByDay<T extends { created_at: string }>(
