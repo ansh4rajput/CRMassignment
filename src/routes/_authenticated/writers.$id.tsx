@@ -157,7 +157,13 @@ function WriterDetailPage() {
                   const link = writerPortalUrl(result.portalToken);
                   setNewLink(link);
                   await navigator.clipboard.writeText(link);
-                  toast.success("New link generated and copied");
+                  if (result.emailSent) {
+                    toast.success("New link generated, copied, and emailed to the writer");
+                  } else {
+                    toast.warning(
+                      "New link generated and copied, but the email could not be sent — share it manually.",
+                    );
+                  }
                 } catch (error) {
                   toast.error(error instanceof Error ? error.message : "Failed");
                 } finally {

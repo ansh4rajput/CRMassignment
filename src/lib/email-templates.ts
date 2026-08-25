@@ -154,6 +154,37 @@ export function writerPasswordResetEmail(params: {
   };
 }
 
+export function writerLinkRegeneratedEmail(params: {
+  name: string;
+  portalUrl: string;
+}): EmailContent {
+  const { name, portalUrl } = params;
+  return {
+    subject: "Your writer portal link has changed",
+    html: layout(
+      "Your portal link has changed",
+      [
+        paragraph(
+          `Hi ${name}, your writer portal link has been regenerated. Your previous link no longer works, and you have been signed out on all devices.`,
+        ),
+        button(portalUrl, "Open your portal"),
+        paragraph(
+          "Sign in with your existing access password. Contact your administrator if you do not have it.",
+        ),
+      ].join("\n"),
+    ),
+    text: [
+      "Your portal link has changed",
+      "",
+      `Hi ${name}, your writer portal link has been regenerated. Your previous link no longer works, and you have been signed out on all devices.`,
+      "",
+      portalUrl,
+      "",
+      "Sign in with your existing access password. Contact your administrator if you do not have it.",
+    ].join("\n"),
+  };
+}
+
 function paymentBody(params: {
   clientName: string;
   amount: number;

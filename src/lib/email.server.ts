@@ -30,6 +30,7 @@ export type EmailType =
   | "client_welcome"
   | "writer_welcome"
   | "writer_password_reset"
+  | "writer_link_regenerated"
   | "payment_recorded"
   | "payment_updated";
 

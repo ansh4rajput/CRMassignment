@@ -9,6 +9,7 @@ import {
   clientWelcomeEmail,
   paymentRecordedEmail,
   paymentUpdatedEmail,
+  writerLinkRegeneratedEmail,
   writerPasswordResetEmail,
   writerWelcomeEmail,
 } from "@/lib/email-templates";
@@ -87,6 +88,27 @@ export function notifyWriterPasswordReset(params: {
       to: params.email,
       ...content,
       type: "writer_password_reset",
+      relatedId: params.writerId,
+    });
+    return result.ok;
+  });
+}
+
+export function notifyWriterLinkRegenerated(params: {
+  writerId: string;
+  name: string;
+  email: string;
+  portalToken: string;
+}): Promise<boolean> {
+  return attempt("writer_link_regenerated", async () => {
+    const content = writerLinkRegeneratedEmail({
+      name: params.name,
+      portalUrl: writerPortalUrl(params.portalToken),
+    });
+    const result = await sendEmail({
+      to: params.email,
+      ...content,
+      type: "writer_link_regenerated",
       relatedId: params.writerId,
     });
     return result.ok;

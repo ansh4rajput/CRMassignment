@@ -329,30 +329,43 @@ export const deleteWriter = createServerFn({ method: "POST" })
 export const regenerateWriterPortalLink = createServerFn({ method: "POST" })
     .validator(z.object({ id: z.string().uuid() }))
     .handler(async ({ data }) => {
-        const { supabase, requireStaffUser, writerAuth } = await serverDeps();
+        const { supabase, requireStaffUser, writerAuth, notifications } = await serverDeps();
         await requireStaffUser();
 
         const { rawToken, tokenHash } = writerAuth.createWriterPortalToken();
-        const { error } = await supabase
+        const { data: writer, error } = await supabase
             .from("writers")
             .update({
                 portal_token_hash: tokenHash,
                 portal_token_value: rawToken,
             })
-            .eq("id", data.id);
+            .eq("id", data.id)
+            .select("id, name, email")
+            .maybeSingle();
         if (error) {
-            console.error("Writer creation failed", {
+            console.error("Writer portal link regeneration failed", {
                 code: error.code,
                 message: error.message,
                 details: error.details,
                 hint: error.hint,
             });
 
-            throw new Error(`Failed to create writer: ${error.message}`);
+            throw new Error(`Failed to regenerate writer portal link: ${error.message}`);
         }
+        if (!writer) throw new Error("Writer not found");
 
         await supabase.from("writer_portal_sessions").delete().eq("writer_id", data.id);
-        return { portalToken: rawToken };
+
+        // Rotating the token kills the old link and every session, so the writer
+        // is stranded until they are told the new one.
+        const emailSent = await notifications.notifyWriterLinkRegenerated({
+            writerId: writer.id,
+            name: writer.name,
+            email: writer.email,
+            portalToken: rawToken,
+        });
+
+        return { portalToken: rawToken, emailSent };
     });
 
 export const resetWriterAccessPassword = createServerFn({ method: "POST" })
