@@ -1,0 +1,224 @@
+import { formatPrice, type CurrencyCode } from "@/lib/format";
+
+export interface EmailContent {
+  subject: string;
+  html: string;
+  text: string;
+}
+
+// Names, notes and titles are operator-supplied and land inside the HTML body,
+// so everything interpolated into a template must go through this.
+function escapeHtml(value: string): string {
+  return value
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;")
+    .replace(/'/g, "&#39;");
+}
+
+function layout(heading: string, bodyHtml: string): string {
+  return `<!doctype html>
+<html>
+  <body style="margin:0;padding:24px;background:#f4f4f5;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;color:#18181b;">
+    <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:560px;margin:0 auto;background:#ffffff;border-radius:12px;border:1px solid #e4e4e7;">
+      <tr>
+        <td style="padding:32px;">
+          <h1 style="margin:0 0 20px;font-size:20px;font-weight:600;">${escapeHtml(heading)}</h1>
+          ${bodyHtml}
+          <hr style="margin:28px 0 16px;border:none;border-top:1px solid #e4e4e7;" />
+          <p style="margin:0;font-size:12px;color:#71717a;">
+            This is an automated message from Assignment CRM. Please do not reply to this email.
+          </p>
+        </td>
+      </tr>
+    </table>
+  </body>
+</html>`;
+}
+
+function paragraph(text: string): string {
+  return `<p style="margin:0 0 16px;font-size:15px;line-height:1.6;">${escapeHtml(text)}</p>`;
+}
+
+function button(url: string, label: string): string {
+  return `<p style="margin:0 0 16px;">
+    <a href="${escapeHtml(url)}" style="display:inline-block;padding:12px 20px;background:#18181b;color:#ffffff;text-decoration:none;border-radius:8px;font-size:15px;font-weight:500;">${escapeHtml(label)}</a>
+  </p>
+  <p style="margin:0 0 16px;font-size:13px;color:#71717a;word-break:break-all;">
+    Or paste this link into your browser:<br />${escapeHtml(url)}
+  </p>`;
+}
+
+function credential(label: string, value: string): string {
+  return `<p style="margin:0 0 16px;font-size:15px;">
+    ${escapeHtml(label)}<br />
+    <code style="display:inline-block;margin-top:6px;padding:10px 14px;background:#f4f4f5;border:1px solid #e4e4e7;border-radius:6px;font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:15px;">${escapeHtml(value)}</code>
+  </p>`;
+}
+
+export function clientWelcomeEmail(params: { name: string; portalUrl: string }): EmailContent {
+  const { name, portalUrl } = params;
+  return {
+    subject: "Your Assignment CRM portal access",
+    html: layout(
+      `Welcome, ${name}`,
+      [
+        paragraph(
+          "Your client portal is ready. Use the private link below to track your assignments, chat with our team, and share files.",
+        ),
+        button(portalUrl, "Open your portal"),
+        paragraph(
+          "This link is unique to you and does not require a password — please keep it private.",
+        ),
+      ].join("\n"),
+    ),
+    text: [
+      `Welcome, ${name}`,
+      "",
+      "Your client portal is ready. Use the private link below to track your assignments, chat with our team, and share files.",
+      "",
+      portalUrl,
+      "",
+      "This link is unique to you and does not require a password - please keep it private.",
+    ].join("\n"),
+  };
+}
+
+export function writerWelcomeEmail(params: {
+  name: string;
+  portalUrl: string;
+  accessPassword: string;
+}): EmailContent {
+  const { name, portalUrl, accessPassword } = params;
+  return {
+    subject: "Your Assignment CRM writer portal access",
+    html: layout(
+      `Welcome, ${name}`,
+      [
+        paragraph(
+          "Your writer portal is ready. Open the link below and enter your access password to sign in.",
+        ),
+        button(portalUrl, "Open your portal"),
+        credential("Your access password:", accessPassword),
+        paragraph(
+          "Keep this email private — the link and password together grant access to your portal. Contact your administrator if you need the password changed.",
+        ),
+      ].join("\n"),
+    ),
+    text: [
+      `Welcome, ${name}`,
+      "",
+      "Your writer portal is ready. Open the link below and enter your access password to sign in.",
+      "",
+      portalUrl,
+      "",
+      `Access password: ${accessPassword}`,
+      "",
+      "Keep this email private - the link and password together grant access to your portal.",
+      "Contact your administrator if you need the password changed.",
+    ].join("\n"),
+  };
+}
+
+export function writerPasswordResetEmail(params: {
+  name: string;
+  portalUrl: string;
+  accessPassword: string;
+}): EmailContent {
+  const { name, portalUrl, accessPassword } = params;
+  return {
+    subject: "Your writer portal password has been reset",
+    html: layout(
+      "Your access password has changed",
+      [
+        paragraph(`Hi ${name}, an administrator has reset your writer portal access password.`),
+        credential("Your new access password:", accessPassword),
+        button(portalUrl, "Open your portal"),
+        paragraph(
+          "You have been signed out on all devices and will need to sign in again with the new password.",
+        ),
+      ].join("\n"),
+    ),
+    text: [
+      "Your access password has changed",
+      "",
+      `Hi ${name}, an administrator has reset your writer portal access password.`,
+      "",
+      `New access password: ${accessPassword}`,
+      "",
+      portalUrl,
+      "",
+      "You have been signed out on all devices and will need to sign in again with the new password.",
+    ].join("\n"),
+  };
+}
+
+function paymentBody(params: {
+  clientName: string;
+  amount: number;
+  currency: CurrencyCode;
+  assignmentTitle: string;
+  note: string | null;
+  intro: string;
+}): { html: string; text: string } {
+  const { clientName, amount, currency, assignmentTitle, note, intro } = params;
+  const formatted = formatPrice(amount, currency);
+  const html = [
+    paragraph(`Hi ${clientName}, ${intro}`),
+    credential("Amount:", formatted),
+    paragraph(`Assignment: ${assignmentTitle}`),
+    note ? paragraph(`Note: ${note}`) : "",
+    paragraph("Please contact us if anything looks incorrect."),
+  ]
+    .filter(Boolean)
+    .join("\n");
+  const text = [
+    `Hi ${clientName}, ${intro}`,
+    "",
+    `Amount: ${formatted}`,
+    `Assignment: ${assignmentTitle}`,
+    note ? `Note: ${note}` : "",
+    "",
+    "Please contact us if anything looks incorrect.",
+  ]
+    .filter((line) => line !== "")
+    .join("\n");
+  return { html, text };
+}
+
+export function paymentRecordedEmail(params: {
+  clientName: string;
+  amount: number;
+  currency: CurrencyCode;
+  assignmentTitle: string;
+  note: string | null;
+}): EmailContent {
+  const { html, text } = paymentBody({
+    ...params,
+    intro: "we have recorded the following payment on your account.",
+  });
+  return {
+    subject: "Payment received",
+    html: layout("Payment received", html),
+    text: `Payment received\n\n${text}`,
+  };
+}
+
+export function paymentUpdatedEmail(params: {
+  clientName: string;
+  amount: number;
+  currency: CurrencyCode;
+  assignmentTitle: string;
+  note: string | null;
+}): EmailContent {
+  const { html, text } = paymentBody({
+    ...params,
+    intro: "a payment on your account has been updated to the amount below.",
+  });
+  return {
+    subject: "Payment updated",
+    html: layout("Payment updated", html),
+    text: `Payment updated\n\n${text}`,
+  };
+}
