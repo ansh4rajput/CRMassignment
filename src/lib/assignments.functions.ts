@@ -761,11 +761,11 @@ export const getStaffFileDownloadUrl = createServerFn({ method: "POST" })
     await requireStaffUser();
     const { data: file } = await supabase
       .from("files")
-      .select("storage_path")
+      .select("storage_path, file_name")
       .eq("id", data.fileId)
       .maybeSingle();
     if (!file) throw new Error("File not found");
-    const url = await storage.getSignedDownloadUrl(file.storage_path);
+    const url = await storage.getSignedDownloadUrl(file.storage_path, 600, file.file_name);
     return { url };
   });
 

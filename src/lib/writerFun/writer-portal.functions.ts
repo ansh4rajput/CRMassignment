@@ -694,7 +694,7 @@ export const getWriterFileUrl = createServerFn({
     }
 
     return {
-      url: await storage.getSignedDownloadUrl(file.storage_path),
+      url: await storage.getSignedDownloadUrl(file.storage_path, 600, file.file_name),
       name: file.file_name,
     };
   });

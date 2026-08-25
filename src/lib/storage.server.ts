@@ -60,10 +60,15 @@ export async function deleteFiles(storagePaths: string[]): Promise<void> {
 export async function getSignedDownloadUrl(
   storagePath: string,
   expiresInSec = 600,
+  downloadFileName?: string,
 ): Promise<string> {
   const { data, error } = await supabase.storage
     .from(FILES_BUCKET)
-    .createSignedUrl(storagePath, expiresInSec);
+    .createSignedUrl(
+      storagePath,
+      expiresInSec,
+      downloadFileName ? { download: downloadFileName } : undefined,
+    );
   if (error) throw error;
   return data.signedUrl;
 }

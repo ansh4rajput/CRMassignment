@@ -505,7 +505,10 @@ export function FilesPanel({
   const visibleFiles = files.filter((file) => !file.related_submission_id);
   const displayedFiles = groupedByUploader
     ? visibleFiles.filter(
-        (file) => file.uploader_type !== "writer" || !writerChatAttachmentIds.includes(file.id),
+        (file) =>
+          file.uploader_type !== "writer" ||
+          file.submission_type != null ||
+          !writerChatAttachmentIds.includes(file.id),
       )
     : visibleFiles;
 

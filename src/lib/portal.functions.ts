@@ -239,6 +239,6 @@ export const clientGetFileUrl = createServerFn({ method: "POST" })
     const ownerClientId = (file?.assignments as unknown as { client_id: string } | null)?.client_id;
     const belongs = file && ownerClientId === client.id && file.visibility === "shared";
     if (!file || !belongs) throw new Error("Not found");
-    const url = await storage.getSignedDownloadUrl(file.storage_path);
+    const url = await storage.getSignedDownloadUrl(file.storage_path, 600, file.file_name);
     return { url, name: file.file_name };
   });

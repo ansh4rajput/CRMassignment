@@ -521,7 +521,9 @@ function AssignmentDetailPage() {
             onOpenChange={setIsClientFilePickerOpen}
             files={files.filter(
               (file) =>
-                file.uploader_type !== "writer" || !writerChatAttachmentIds.includes(file.id),
+                file.uploader_type !== "writer" ||
+                file.submission_type != null ||
+                !writerChatAttachmentIds.includes(file.id),
             )}
             onSelect={(selection) => setClientAttachments((prev) => [...prev, selection])}
             onPreview={async (file) => {

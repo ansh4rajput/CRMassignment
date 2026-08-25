@@ -210,6 +210,25 @@ export function ChatPanel({
     }
   }
 
+  function addLocalFile(file: File) {
+    if (controlledAttachment) {
+      onAttachmentSelectionsChange?.([
+        ...activeSelections,
+        { kind: "local", file } satisfies ChatAttachmentSelection,
+      ]);
+    } else {
+      setSelectedFiles((prev) => [...prev, file]);
+    }
+  }
+
+  function handlePaste(event: React.ClipboardEvent<HTMLTextAreaElement>) {
+    const item = Array.from(event.clipboardData.items).find((i) => i.type.startsWith("image/"));
+    const file = item?.getAsFile();
+    if (!file) return;
+    event.preventDefault();
+    addLocalFile(file);
+  }
+
   function removeSelection(index: number) {
     if (controlledAttachment) {
       onAttachmentSelectionsChange?.(activeSelections.filter((_, i) => i !== index));
@@ -475,6 +494,7 @@ export function ChatPanel({
                 onSend();
               }
             }}
+            onPaste={uploadAttachment || onRequestAttachment ? handlePaste : undefined}
             placeholder="Type a message…"
             rows={1}
             className="max-h-32 min-h-[44px] resize-none rounded-2xl"
