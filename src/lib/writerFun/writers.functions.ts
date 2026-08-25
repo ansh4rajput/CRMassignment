@@ -5,13 +5,14 @@ import type { WriterDetail, WriterRow, WriterStatus } from "@/lib/writerFun/writ
 const writerStatusSchema = z.enum(["active", "disabled"]);
 
 async function serverDeps() {
-    const [{ supabase }, { requireStaffUser }, auth, writerAuth] = await Promise.all([
+    const [{ supabase }, { requireStaffUser }, auth, writerAuth, notifications] = await Promise.all([
         import("@/lib/supabase.server"),
         import("@/lib/auth-middleware.server"),
         import("@/lib/auth.server"),
         import("@/lib/writerFun/writer-auth.server"),
+        import("@/lib/email-notifications.server"),
     ]);
-    return { supabase, requireStaffUser, auth, writerAuth };
+    return { supabase, requireStaffUser, auth, writerAuth, notifications };
 }
 
 export function writerPortalUrl(token: string): string {
@@ -74,7 +75,7 @@ export const createWriter = createServerFn({ method: "POST" })
     }),
   )
   .handler(async ({ data }) => {
-    const { supabase, requireStaffUser, auth, writerAuth } =
+    const { supabase, requireStaffUser, auth, writerAuth, notifications } =
       await serverDeps();
 
     await requireStaffUser();
@@ -145,6 +146,14 @@ export const createWriter = createServerFn({ method: "POST" })
       );
     }
 
+    const emailSent = await notifications.notifyWriterWelcome({
+      writerId: writer.id,
+      name: writer.name,
+      email: writer.email,
+      portalToken: rawToken,
+      accessPassword: data.accessPassword,
+    });
+
     return {
       writer: {
         ...writer,
@@ -152,6 +161,7 @@ export const createWriter = createServerFn({ method: "POST" })
         assignment_count: 0,
       } satisfies WriterRow,
       portalToken: rawToken,
+      emailSent,
     };
   });
 
@@ -353,25 +363,39 @@ export const resetWriterAccessPassword = createServerFn({ method: "POST" })
         }),
     )
     .handler(async ({ data }) => {
-        const { supabase, requireStaffUser, auth } = await serverDeps();
+        const { supabase, requireStaffUser, auth, notifications } = await serverDeps();
         await requireStaffUser();
 
         const passwordHash = await auth.hashPassword(data.accessPassword);
-        const { error } = await supabase
+        const { data: writer, error } = await supabase
             .from("writers")
             .update({ portal_password_hash: passwordHash })
-            .eq("id", data.id);
+            .eq("id", data.id)
+            .select("id, name, email, portal_token_value")
+            .maybeSingle();
         if (error) {
-            console.error("Writer creation failed", {
+            console.error("Writer password reset failed", {
                 code: error.code,
                 message: error.message,
                 details: error.details,
                 hint: error.hint,
             });
 
-            throw new Error(`Failed to create writer: ${error.message}`);
+            throw new Error(`Failed to reset writer password: ${error.message}`);
         }
+        if (!writer) throw new Error("Writer not found");
 
         await supabase.from("writer_portal_sessions").delete().eq("writer_id", data.id);
-        return { ok: true };
+
+        // The plaintext password exists only here — without this email the writer
+        // has no way to learn the new one.
+        const emailSent = await notifications.notifyWriterPasswordReset({
+            writerId: writer.id,
+            name: writer.name,
+            email: writer.email,
+            portalToken: writer.portal_token_value,
+            accessPassword: data.accessPassword,
+        });
+
+        return { ok: true, emailSent };
     });
