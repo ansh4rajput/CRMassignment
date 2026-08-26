@@ -14,6 +14,7 @@ import {
   updateMessageWriterVisibility,
   deleteAssignmentFile,
   getStaffFileDownloadUrl,
+  getStaffFileInlineUrls,
   getAssignmentPayments,
   recordPayment,
   updatePayment,
@@ -64,6 +65,7 @@ import {
   DEFAULT_CURRENCY,
   type CurrencyCode,
 } from "@/lib/format";
+import { previewType } from "@/lib/preview-type";
 import { uploadStaffFile } from "@/lib/staff";
 import { invalidateAssignmentDashboards } from "@/lib/dashboard-invalidation";
 import {
@@ -97,6 +99,7 @@ function AssignmentDetailPage() {
   const doUpdateChatVisibility = useServerFn(updateClientChatWriterVisibility);
   const doDeleteFile = useServerFn(deleteAssignmentFile);
   const doGetDownloadUrl = useServerFn(getStaffFileDownloadUrl);
+  const doGetInlineUrls = useServerFn(getStaffFileInlineUrls);
   const doVerifySubmission = useServerFn(verifySubmissionWordCount);
   const getWriterConversation = useServerFn(getStaffWriterConversation);
   const doSendWriterMessage = useServerFn(sendStaffWriterMessage);
@@ -126,6 +129,27 @@ function AssignmentDetailPage() {
   const writerChatAttachmentIds = writerMessages.flatMap((message) =>
     (message.attachments ?? (message.attachment ? [message.attachment] : [])).map((a) => a.id),
   );
+
+  /*
+   * Signed URLs for image attachments in the writer chat, so submission screenshots
+   * render as thumbnails. Kept in its own query because the conversation refetches
+   * every 4s while these URLs stay valid for 600s — re-signing on every poll would
+   * be wasteful and would make the images flicker.
+   */
+  const writerChatImageIds = writerMessages
+    .flatMap((message) => message.attachments ?? (message.attachment ? [message.attachment] : []))
+    .filter((a) => previewType(a.file_name, a.mime_type) === "image")
+    .map((a) => a.id)
+    .sort();
+  const { data: writerChatImageUrls = {} } = useQuery({
+    queryKey: ["writer-chat-image-urls", id, writerChatImageIds.join(",")],
+    queryFn: async () => {
+      const result = await doGetInlineUrls({ data: { fileIds: writerChatImageIds } });
+      return result.urls;
+    },
+    enabled: writerChatImageIds.length > 0,
+    staleTime: 8 * 60 * 1000,
+  });
   const clientChatUnreadCount = messages.filter(
     (m) => m.sender_type === "client" && !m.read_at,
   ).length;
@@ -544,6 +568,8 @@ function AssignmentDetailPage() {
               onPreviewAttachment={previewWriterChatAttachment}
               onDownloadAttachment={downloadWriterChatAttachment}
               onMessagesRead={markWriterChatRead}
+              showImageThumbnails
+              attachmentImageUrls={writerChatImageUrls}
             />
           ) : (
             <div className="card-soft grid min-h-56 place-items-center p-8 text-center">
