@@ -430,8 +430,17 @@ function WriterAssignmentPage() {
 
           <TabsContent value="submissions" className="mt-5">
             <WriterSubmissions
+              /*
+               * Show the writer's own submitted work: the submitted documents plus the
+               * marks screenshots attached to them. Files with neither marker are plain
+               * Admin Chat attachments and belong in that tab, not here.
+               *
+               * Previously this excluded anything attached to a private message, but a
+               * submission auto-posts a chat message carrying the document, so every real
+               * submission was filtered out and only the screenshots survived.
+               */
               submissions={(data.submissions ?? []).filter(
-                (file) => !privateMessages.some((message) => message.file_id === file.id),
+                (file) => file.submission_type != null || file.related_submission_id != null,
               )}
               uploading={uploading}
               onUpload={uploadSubmission}

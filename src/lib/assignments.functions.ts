@@ -91,6 +91,8 @@ export interface FileRow {
   verified_word_count: number | null;
   counts_toward_completed_total: boolean;
   word_count_verified_at: string | null;
+  /** Set on a marks-screenshot row to link it to the submission it documents. */
+  related_submission_id: string | null;
 }
 
 export interface PaymentRow {

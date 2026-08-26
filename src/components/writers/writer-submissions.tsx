@@ -215,6 +215,13 @@ export function WriterSubmissions({
                   <div className="mt-0.5 truncate text-xs text-muted-foreground">
                     {formatBytes(file.file_size)} · {formatDateTime(file.created_at)}
                   </div>
+                  {file.related_submission_id != null && (
+                    <div className="mt-1 flex flex-wrap items-center gap-1.5 text-xs">
+                      <span className="rounded-full bg-muted px-2 py-0.5 text-muted-foreground">
+                        Marks screenshot
+                      </span>
+                    </div>
+                  )}
                   {file.reported_word_count != null && (
                     <div className="mt-1 flex flex-wrap items-center gap-1.5 text-xs">
                       <span className="rounded-full bg-muted px-2 py-0.5 capitalize">
