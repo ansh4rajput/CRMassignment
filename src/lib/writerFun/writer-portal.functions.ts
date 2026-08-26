@@ -594,6 +594,7 @@ export const getWriterFileUrl = createServerFn({
       token: z.string().min(20),
       assignmentId: z.string().uuid(),
       fileId: z.string().uuid(),
+      inline: z.boolean().optional(),
     }),
   )
   .handler(async ({ data }) => {
@@ -694,7 +695,13 @@ export const getWriterFileUrl = createServerFn({
     }
 
     return {
-      url: await storage.getSignedDownloadUrl(file.storage_path, 600, file.file_name),
+      // A file name sets a `download` content-disposition, which makes the browser save
+      // the file instead of rendering it. Omit it when the caller wants to preview.
+      url: await storage.getSignedDownloadUrl(
+        file.storage_path,
+        600,
+        data.inline ? undefined : file.file_name,
+      ),
       name: file.file_name,
     };
   });

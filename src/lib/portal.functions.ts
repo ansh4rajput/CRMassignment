@@ -227,7 +227,7 @@ export const clientSendMessage = createServerFn({ method: "POST" })
   });
 
 export const clientGetFileUrl = createServerFn({ method: "POST" })
-  .validator(z.object({ token: z.string(), fileId: z.string() }))
+  .validator(z.object({ token: z.string(), fileId: z.string(), inline: z.boolean().optional() }))
   .handler(async ({ data }) => {
     const { supabase, client } = await requireClient(data.token);
     const { storage } = await serverDeps();
@@ -239,6 +239,12 @@ export const clientGetFileUrl = createServerFn({ method: "POST" })
     const ownerClientId = (file?.assignments as unknown as { client_id: string } | null)?.client_id;
     const belongs = file && ownerClientId === client.id && file.visibility === "shared";
     if (!file || !belongs) throw new Error("Not found");
-    const url = await storage.getSignedDownloadUrl(file.storage_path, 600, file.file_name);
+    // A file name sets a `download` content-disposition, which makes the browser save
+    // the file instead of rendering it. Omit it when the caller wants to preview.
+    const url = await storage.getSignedDownloadUrl(
+      file.storage_path,
+      600,
+      data.inline ? undefined : file.file_name,
+    );
     return { url, name: file.file_name };
   });

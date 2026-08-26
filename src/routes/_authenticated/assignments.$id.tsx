@@ -225,7 +225,7 @@ function AssignmentDetailPage() {
   }
 
   async function previewClientChatAttachment(attachment: ChatAttachment) {
-    const { url } = await doGetDownloadUrl({ data: { fileId: attachment.id } });
+    const { url } = await doGetDownloadUrl({ data: { fileId: attachment.id, inline: true } });
     return url;
   }
 
@@ -267,7 +267,7 @@ function AssignmentDetailPage() {
   }
 
   async function previewWriterChatAttachment(attachment: ChatAttachment) {
-    const { url } = await doGetDownloadUrl({ data: { fileId: attachment.id } });
+    const { url } = await doGetDownloadUrl({ data: { fileId: attachment.id, inline: true } });
     return url;
   }
 
@@ -551,7 +551,7 @@ function AssignmentDetailPage() {
             )}
             onSelect={(selection) => setClientAttachments((prev) => [...prev, selection])}
             onPreview={async (file) => {
-              const { url } = await doGetDownloadUrl({ data: { fileId: file.id } });
+              const { url } = await doGetDownloadUrl({ data: { fileId: file.id, inline: true } });
               window.open(url, "_blank", "noopener,noreferrer");
             }}
           />
@@ -594,7 +594,9 @@ function AssignmentDetailPage() {
               await uploadStaffFile(id, file);
               refetchFiles();
             }}
-            onPreview={async (f) => (await doGetDownloadUrl({ data: { fileId: f.id } })).url}
+            onPreview={async (f) =>
+              (await doGetDownloadUrl({ data: { fileId: f.id, inline: true } })).url
+            }
             onDownload={async (f) => (await doGetDownloadUrl({ data: { fileId: f.id } })).url}
             onDelete={deleteFile}
             onVerifyWriterSubmission={verifyWriterSubmission}

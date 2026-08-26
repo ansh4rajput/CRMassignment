@@ -110,7 +110,7 @@ function WriterAssignmentPage() {
 
   async function previewChatAttachment(attachment: ChatAttachment) {
     const result = await getFileUrl({
-      data: { token, assignmentId: aid, fileId: attachment.id },
+      data: { token, assignmentId: aid, fileId: attachment.id, inline: true },
     });
     return result.url;
   }
@@ -237,6 +237,7 @@ function WriterAssignmentPage() {
           token,
           assignmentId: aid,
           fileId: file.id,
+          inline: true,
         },
       });
 
@@ -254,7 +255,7 @@ function WriterAssignmentPage() {
 
   async function previewReadonlyChatAttachment(attachment: { id: string }) {
     const result = await getFileUrl({
-      data: { token, assignmentId: aid, fileId: attachment.id },
+      data: { token, assignmentId: aid, fileId: attachment.id, inline: true },
     });
     return result.url;
   }
