@@ -91,7 +91,15 @@ export function AssignmentDashboardPage() {
 
   useEffect(() => {
     setSelectedIds(new Set());
-  }, [filters.page, filters.search, filters.status, filters.priority, filters.clientId, filters.writerId]);
+  }, [
+    filters.page,
+    filters.search,
+    filters.status,
+    filters.priority,
+    filters.clientId,
+    filters.writerId,
+    filters.sort,
+  ]);
 
   function toggleSelected(id: string) {
     setSelectedIds((prev) => {
