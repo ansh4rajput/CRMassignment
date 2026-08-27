@@ -75,14 +75,29 @@ import {
   type WriterConversationMessage,
 } from "@/lib/writer-chat.functions";
 import { verifySubmissionWordCount } from "@/lib/word-count.functions";
+import { z } from "zod";
+
+const assignmentTabSchema = z.enum([
+  "overview",
+  "chat",
+  "writer-chat",
+  "files",
+  "payments",
+  "timeline",
+  "notes",
+]);
+type AssignmentTab = z.infer<typeof assignmentTabSchema>;
 
 export const Route = createFileRoute("/_authenticated/assignments/$id")({
+  validateSearch: z.object({ tab: assignmentTabSchema.optional().catch(undefined) }),
   head: () => ({ meta: [{ title: "Assignment — Assignment CRM" }] }),
   component: AssignmentDetailPage,
 });
 
 function AssignmentDetailPage() {
   const { id } = Route.useParams();
+  const { tab: requestedTab } = Route.useSearch();
+  const activeTab = requestedTab ?? "overview";
   const qc = useQueryClient();
   const navigate = useNavigate();
   const { user } = Route.useRouteContext();
@@ -243,6 +258,7 @@ function AssignmentDetailPage() {
 
   async function markClientChatRead(messageIds: string[]) {
     await doMarkClientChatRead({ data: { assignmentId: id, messageIds } });
+    await qc.invalidateQueries({ queryKey: ["staff-message-inbox"] });
   }
 
   async function sendWriterMessage(body: string, fileIds?: string[]) {
@@ -285,6 +301,7 @@ function AssignmentDetailPage() {
 
   async function markWriterChatRead(messageIds: string[]) {
     await doMarkWriterChatRead({ data: { assignmentId: id, messageIds } });
+    await qc.invalidateQueries({ queryKey: ["staff-message-inbox"] });
   }
 
   async function setMessageWriterVisibility(messageId: string, visibleToWriter: boolean) {
@@ -329,7 +346,9 @@ function AssignmentDetailPage() {
   async function toggleClientChatVisibility(visible: boolean) {
     try {
       await doUpdateChatVisibility({ data: { id, visible } });
-      toast.success(visible ? "Chat is now visible to the writer" : "Chat is now hidden from the writer");
+      toast.success(
+        visible ? "Chat is now visible to the writer" : "Chat is now hidden from the writer",
+      );
       refetchA();
     } catch (err) {
       toast.error(err instanceof Error ? err.message : "Failed");
@@ -474,7 +493,17 @@ function AssignmentDetailPage() {
         </div>
       </div>
 
-      <Tabs defaultValue="overview">
+      <Tabs
+        value={activeTab}
+        onValueChange={(value) =>
+          void navigate({
+            to: "/assignments/$id",
+            params: { id },
+            search: { tab: value as AssignmentTab },
+            replace: true,
+          })
+        }
+      >
         <TabsList className="w-full justify-start overflow-x-auto rounded-full bg-muted p-1 md:w-auto">
           <TabsTrigger value="overview" className="rounded-full">
             Overview
@@ -976,8 +1005,7 @@ function PaymentEditDialog({
   }, [payment]);
 
   const hasChanges =
-    payment != null &&
-    (amount !== String(payment.amount) || note !== (payment.note ?? ""));
+    payment != null && (amount !== String(payment.amount) || note !== (payment.note ?? ""));
 
   async function save() {
     if (!payment) return;
@@ -1019,11 +1047,7 @@ function PaymentEditDialog({
             onChange={(e) => setNote(e.target.value)}
             className="rounded-xl"
           />
-          <Button
-            className="w-full rounded-full"
-            disabled={saving || !hasChanges}
-            onClick={save}
-          >
+          <Button className="w-full rounded-full" disabled={saving || !hasChanges} onClick={save}>
             {saving && <Loader2 className="mr-2 size-4 animate-spin" />} Save changes
           </Button>
         </div>
