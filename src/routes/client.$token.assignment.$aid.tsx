@@ -128,7 +128,7 @@ function ClientAssignmentPage() {
   }
 
   async function previewChatAttachment(attachment: ChatAttachment) {
-    const result = await getUrl({ data: { token, fileId: attachment.id } });
+    const result = await getUrl({ data: { token, fileId: attachment.id, inline: true } });
     return result.url;
   }
 
@@ -306,6 +306,10 @@ function ClientAssignmentPage() {
               files={files}
               canUpload
               onUpload={uploadFile}
+              onPreview={async (f) => {
+                const r = await getUrl({ data: { token, fileId: f.id, inline: true } });
+                return r.url;
+              }}
               onDownload={async (f) => {
                 const r = await getUrl({ data: { token, fileId: f.id } });
                 return r.url;

@@ -594,6 +594,7 @@ export const getWriterFileUrl = createServerFn({
       token: z.string().min(20),
       assignmentId: z.string().uuid(),
       fileId: z.string().uuid(),
+      inline: z.boolean().optional(),
     }),
   )
   .handler(async ({ data }) => {
@@ -678,15 +679,38 @@ export const getWriterFileUrl = createServerFn({
      */
     let sharedInVisibleChat = false;
     if (assignment.client_chat_visible_to_writer) {
-      const { data: chatMessage, error: chatMessageError } = await supabase
+      /*
+       * A message's attachments live in two places: the legacy singular
+       * messages.file_id, and the message_files junction for everything beyond the
+       * first. Both must be honoured — checking only file_id meant that on a
+       * multi-attachment message the writer could open whichever file happened to
+       * occupy the legacy column and was denied the rest, even though the chat
+       * listed them all.
+       *
+       * limit(1) rather than maybeSingle(): one file may be attached to several
+       * messages, and maybeSingle() throws when more than one row matches.
+       */
+      const { data: legacyMessages, error: chatMessageError } = await supabase
         .from("messages")
         .select("id")
         .eq("assignment_id", data.assignmentId)
         .eq("file_id", data.fileId)
         .eq("visible_to_writer", true)
-        .maybeSingle();
+        .limit(1);
       if (chatMessageError) throw chatMessageError;
-      sharedInVisibleChat = Boolean(chatMessage);
+      sharedInVisibleChat = (legacyMessages ?? []).length > 0;
+
+      if (!sharedInVisibleChat) {
+        const { data: junctionRows, error: junctionError } = await supabase
+          .from("message_files")
+          .select("id, messages!inner(assignment_id, visible_to_writer)")
+          .eq("file_id", data.fileId)
+          .eq("messages.assignment_id", data.assignmentId)
+          .eq("messages.visible_to_writer", true)
+          .limit(1);
+        if (junctionError) throw junctionError;
+        sharedInVisibleChat = (junctionRows ?? []).length > 0;
+      }
     }
 
     if (!approvedByAdministrator && !uploadedByCurrentWriter && !sharedInVisibleChat) {
@@ -694,7 +718,13 @@ export const getWriterFileUrl = createServerFn({
     }
 
     return {
-      url: await storage.getSignedDownloadUrl(file.storage_path, 600, file.file_name),
+      // A file name sets a `download` content-disposition, which makes the browser save
+      // the file instead of rendering it. Omit it when the caller wants to preview.
+      url: await storage.getSignedDownloadUrl(
+        file.storage_path,
+        600,
+        data.inline ? undefined : file.file_name,
+      ),
       name: file.file_name,
     };
   });

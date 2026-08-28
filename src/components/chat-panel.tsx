@@ -18,6 +18,7 @@ import { cn } from "@/lib/utils";
 import { formatBytes, formatDateTime, groupByDay } from "@/lib/format";
 import { useFilePreview } from "@/hooks/use-file-preview";
 import { FilePreviewDialog } from "@/components/file-preview-dialog";
+import { previewType } from "@/lib/preview-type";
 
 export type ChatAttachment = {
   id: string;
@@ -79,6 +80,8 @@ export function ChatPanel({
   onSetWriterVisibility,
   onPreviewAttachment,
   onDownloadAttachment,
+  showImageThumbnails = false,
+  attachmentImageUrls,
   attachmentSelections,
   onAttachmentSelectionsChange,
   onRequestAttachment,
@@ -93,6 +96,10 @@ export function ChatPanel({
   onSetWriterVisibility?: (messageId: string, visibleToWriter: boolean) => Promise<void>;
   onPreviewAttachment?: (attachment: ChatAttachment) => Promise<string>;
   onDownloadAttachment?: (attachment: ChatAttachment) => Promise<void> | void;
+  /** Render image attachments as inline thumbnails instead of file rows. */
+  showImageThumbnails?: boolean;
+  /** Signed inline URLs keyed by file id, used only when `showImageThumbnails` is set. */
+  attachmentImageUrls?: Record<string, string>;
   attachmentSelections?: ChatAttachmentSelection[];
   onAttachmentSelectionsChange?: (selections: ChatAttachmentSelection[]) => void;
   onRequestAttachment?: () => void;
@@ -170,7 +177,9 @@ export function ChatPanel({
     const body = text.trim();
     if (!body && activeSelections.length === 0) return;
 
-    const localFileCount = activeSelections.filter((selection) => selection.kind === "local").length;
+    const localFileCount = activeSelections.filter(
+      (selection) => selection.kind === "local",
+    ).length;
     if (localFileCount > 0 && beforeSend) {
       const proceed = await beforeSend(localFileCount);
       if (!proceed) return;
@@ -313,66 +322,106 @@ export function ChatPanel({
                     {message.body && (
                       <div className="whitespace-pre-wrap break-words">{message.body}</div>
                     )}
-                    {attachments.map((attachment) => (
-                      <div
-                        key={attachment.id}
-                        className={cn(
-                          "mt-2 flex items-center gap-3 rounded-xl border p-3",
-                          mine
-                            ? "border-primary-foreground/20 bg-primary-foreground/10"
-                            : "border-border bg-muted/40",
-                        )}
-                      >
-                        <FileText className="size-5 shrink-0" />
-                        <div className="min-w-0 flex-1">
-                          <div className="truncate text-xs font-medium">
-                            {attachment.file_name}
-                          </div>
-                          <div className="text-[10px] opacity-70">
-                            {formatBytes(attachment.file_size)}
-                          </div>
-                          {complianceBadges(attachment) && (
-                            <div className="mt-1 flex flex-wrap gap-1">
-                              {complianceBadges(attachment)!.map((item) => (
-                                <span
-                                  key={item.label}
-                                  className={cn(
-                                    "rounded-full px-1.5 py-0.5 text-[9px] font-medium",
-                                    item.ok
-                                      ? "bg-emerald-500/20 text-emerald-700"
-                                      : "bg-black/10 text-current opacity-70",
-                                  )}
-                                >
-                                  {item.ok ? "✓" : "✗"} {item.label}
-                                </span>
-                              ))}
+                    {attachments.map((attachment) => {
+                      const asThumbnail =
+                        showImageThumbnails &&
+                        previewType(attachment.file_name, attachment.mime_type) === "image";
+                      const thumbnailUrl = asThumbnail
+                        ? attachmentImageUrls?.[attachment.id]
+                        : undefined;
+
+                      if (asThumbnail) {
+                        return (
+                          <button
+                            key={attachment.id}
+                            type="button"
+                            onClick={() => onPreviewAttachment && openPreview(attachment)}
+                            title={attachment.file_name}
+                            className={cn(
+                              "mt-2 block overflow-hidden rounded-xl border",
+                              mine ? "border-primary-foreground/20" : "border-border",
+                              onPreviewAttachment && "cursor-zoom-in hover:opacity-90",
+                            )}
+                          >
+                            {thumbnailUrl ? (
+                              <img
+                                src={thumbnailUrl}
+                                alt={attachment.file_name}
+                                loading="lazy"
+                                className="max-h-44 w-auto max-w-full object-cover"
+                              />
+                            ) : (
+                              /* URLs are fetched separately, so show a placeholder rather
+                                 than a broken image while that query is in flight. */
+                              <div className="flex h-28 w-44 items-center justify-center bg-muted/40">
+                                <Loader2 className="size-4 animate-spin text-muted-foreground" />
+                              </div>
+                            )}
+                          </button>
+                        );
+                      }
+
+                      return (
+                        <div
+                          key={attachment.id}
+                          className={cn(
+                            "mt-2 flex items-center gap-3 rounded-xl border p-3",
+                            mine
+                              ? "border-primary-foreground/20 bg-primary-foreground/10"
+                              : "border-border bg-muted/40",
+                          )}
+                        >
+                          <FileText className="size-5 shrink-0" />
+                          <div className="min-w-0 flex-1">
+                            <div className="truncate text-xs font-medium">
+                              {attachment.file_name}
                             </div>
-                          )}
+                            <div className="text-[10px] opacity-70">
+                              {formatBytes(attachment.file_size)}
+                            </div>
+                            {complianceBadges(attachment) && (
+                              <div className="mt-1 flex flex-wrap gap-1">
+                                {complianceBadges(attachment)!.map((item) => (
+                                  <span
+                                    key={item.label}
+                                    className={cn(
+                                      "rounded-full px-1.5 py-0.5 text-[9px] font-medium",
+                                      item.ok
+                                        ? "bg-emerald-500/20 text-emerald-700"
+                                        : "bg-black/10 text-current opacity-70",
+                                    )}
+                                  >
+                                    {item.ok ? "✓" : "✗"} {item.label}
+                                  </span>
+                                ))}
+                              </div>
+                            )}
+                          </div>
+                          <div className="flex shrink-0 gap-1">
+                            {onPreviewAttachment && (
+                              <button
+                                type="button"
+                                onClick={() => openPreview(attachment)}
+                                className="rounded-full p-1.5 hover:bg-black/10"
+                                title="Preview"
+                              >
+                                <Eye className="size-4" />
+                              </button>
+                            )}
+                            {onDownloadAttachment && (
+                              <button
+                                type="button"
+                                onClick={() => onDownloadAttachment(attachment)}
+                                className="rounded-full p-1.5 hover:bg-black/10"
+                                title="Download"
+                              >
+                                <Download className="size-4" />
+                              </button>
+                            )}
+                          </div>
                         </div>
-                        <div className="flex shrink-0 gap-1">
-                          {onPreviewAttachment && (
-                            <button
-                              type="button"
-                              onClick={() => openPreview(attachment)}
-                              className="rounded-full p-1.5 hover:bg-black/10"
-                              title="Preview"
-                            >
-                              <Eye className="size-4" />
-                            </button>
-                          )}
-                          {onDownloadAttachment && (
-                            <button
-                              type="button"
-                              onClick={() => onDownloadAttachment(attachment)}
-                              className="rounded-full p-1.5 hover:bg-black/10"
-                              title="Download"
-                            >
-                              <Download className="size-4" />
-                            </button>
-                          )}
-                        </div>
-                      </div>
-                    ))}
+                      );
+                    })}
                     <div className="mt-1.5 flex flex-wrap items-center justify-end gap-2">
                       {onSetWriterVisibility && (
                         <button
@@ -451,10 +500,14 @@ export function ChatPanel({
                 <FileText className="size-4 shrink-0" />
                 <div className="min-w-0 flex-1">
                   <div className="truncate font-medium">
-                    {selection.kind === "existing" ? selection.attachment.file_name : selection.file.name}
+                    {selection.kind === "existing"
+                      ? selection.attachment.file_name
+                      : selection.file.name}
                   </div>
                   <div className="text-[10px] text-muted-foreground">
-                    {selection.kind === "existing" ? "Existing assignment file" : "From your computer"}
+                    {selection.kind === "existing"
+                      ? "Existing assignment file"
+                      : "From your computer"}
                   </div>
                 </div>
                 <button

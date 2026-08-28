@@ -1,4 +1,5 @@
 import { ArrowDownUp, Download, Loader2 } from "lucide-react";
+import { useEffect, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import {
@@ -40,8 +41,42 @@ export function AssignmentTable({
   onToggleSelect?: (id: string) => void;
   onToggleSelectAll?: () => void;
 }) {
+  const topScrollRef = useRef<HTMLDivElement>(null);
+  const tableScrollRef = useRef<HTMLDivElement>(null);
+  const [tableScrollWidth, setTableScrollWidth] = useState(0);
+  const [hasHorizontalOverflow, setHasHorizontalOverflow] = useState(false);
   const allSelected =
     selectedIds != null && rows.length > 0 && rows.every((row) => selectedIds.has(row.id));
+
+  useEffect(() => {
+    const tableScroller = tableScrollRef.current;
+    if (!tableScroller) return;
+
+    const measure = () => {
+      setTableScrollWidth(tableScroller.scrollWidth);
+      setHasHorizontalOverflow(tableScroller.scrollWidth > tableScroller.clientWidth + 1);
+    };
+    const observer = new ResizeObserver(measure);
+    observer.observe(tableScroller);
+    const table = tableScroller.querySelector("table");
+    if (table) observer.observe(table);
+    measure();
+
+    return () => observer.disconnect();
+  }, [rows]);
+
+  useEffect(() => {
+    if (topScrollRef.current && tableScrollRef.current) {
+      topScrollRef.current.scrollLeft = tableScrollRef.current.scrollLeft;
+    }
+  }, [tableScrollWidth]);
+
+  function syncHorizontalScroll(source: HTMLDivElement, target: HTMLDivElement | null) {
+    if (target && target.scrollLeft !== source.scrollLeft) {
+      target.scrollLeft = source.scrollLeft;
+    }
+  }
+
   return (
     <>
       <div className="flex flex-wrap items-center justify-between gap-3 border-b border-border px-4 py-3 md:px-5">
@@ -81,7 +116,24 @@ export function AssignmentTable({
         </div>
       </div>
 
-      <div className="hidden overflow-x-auto lg:block">
+      {hasHorizontalOverflow && (
+        <div className="hidden border-b border-border bg-muted/20 px-1 pt-1 lg:block">
+          <div
+            ref={topScrollRef}
+            className="h-4 overflow-x-auto"
+            onScroll={(event) => syncHorizontalScroll(event.currentTarget, tableScrollRef.current)}
+            aria-label="Scroll assignments table horizontally"
+          >
+            <div className="h-px" style={{ width: tableScrollWidth }} />
+          </div>
+        </div>
+      )}
+
+      <div
+        ref={tableScrollRef}
+        className="hidden overflow-x-auto lg:block"
+        onScroll={(event) => syncHorizontalScroll(event.currentTarget, topScrollRef.current)}
+      >
         <table className="w-full min-w-[1320px] text-left">
           <thead className="bg-muted/35 text-[11px] uppercase tracking-wide text-muted-foreground">
             <tr>

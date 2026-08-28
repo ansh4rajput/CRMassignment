@@ -91,6 +91,8 @@ export interface FileRow {
   verified_word_count: number | null;
   counts_toward_completed_total: boolean;
   word_count_verified_at: string | null;
+  /** Set on a marks-screenshot row to link it to the submission it documents. */
+  related_submission_id: string | null;
 }
 
 export interface PaymentRow {
@@ -755,7 +757,7 @@ export const deleteAssignmentFile = createServerFn({ method: "POST" })
   });
 
 export const getStaffFileDownloadUrl = createServerFn({ method: "POST" })
-  .validator(z.object({ fileId: z.string() }))
+  .validator(z.object({ fileId: z.string(), inline: z.boolean().optional() }))
   .handler(async ({ data }) => {
     const { supabase, requireStaffUser, storage } = await serverDeps();
     await requireStaffUser();
@@ -765,8 +767,44 @@ export const getStaffFileDownloadUrl = createServerFn({ method: "POST" })
       .eq("id", data.fileId)
       .maybeSingle();
     if (!file) throw new Error("File not found");
-    const url = await storage.getSignedDownloadUrl(file.storage_path, 600, file.file_name);
+    // Passing a file name sets a `download` content-disposition, which makes the
+    // browser save the file instead of rendering it. Omit it for inline use (<img>).
+    const url = await storage.getSignedDownloadUrl(
+      file.storage_path,
+      600,
+      data.inline ? undefined : file.file_name,
+    );
     return { url };
+  });
+
+/**
+ * Batched inline URLs for chat image thumbnails. One round trip for every image in
+ * a conversation, rather than one request per attachment.
+ */
+export const getStaffFileInlineUrls = createServerFn({ method: "POST" })
+  .validator(z.object({ fileIds: z.array(z.string()).max(100) }))
+  .handler(async ({ data }) => {
+    const { supabase, requireStaffUser, storage } = await serverDeps();
+    await requireStaffUser();
+    if (data.fileIds.length === 0) return { urls: {} as Record<string, string> };
+
+    const { data: files, error } = await supabase
+      .from("files")
+      .select("id, storage_path")
+      .in("id", data.fileIds);
+    if (error) throw error;
+
+    const urls: Record<string, string> = {};
+    await Promise.all(
+      (files ?? []).map(async (file) => {
+        try {
+          urls[file.id] = await storage.getSignedDownloadUrl(file.storage_path, 600);
+        } catch {
+          // A single unreadable file shouldn't blank out every other thumbnail.
+        }
+      }),
+    );
+    return { urls };
   });
 
 export const getAssignmentPayments = createServerFn({ method: "GET" })

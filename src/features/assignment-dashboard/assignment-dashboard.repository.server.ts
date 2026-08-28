@@ -351,16 +351,22 @@ export async function findAssignmentDashboard(
 
   switch (filters.sort) {
     case "oldest":
-      query = query.order("created_at", { ascending: true });
+      query = query.order("created_at", { ascending: true }).order("id", { ascending: true });
       break;
     case "deadline_soonest":
-      query = query.order("deadline", { ascending: true, nullsFirst: false });
+      query = query
+        .order("deadline", { ascending: true, nullsFirst: false })
+        .order("created_at", { ascending: false })
+        .order("id", { ascending: true });
       break;
     case "deadline_latest":
-      query = query.order("deadline", { ascending: false, nullsFirst: false });
+      query = query
+        .order("deadline", { ascending: false, nullsFirst: false })
+        .order("created_at", { ascending: false })
+        .order("id", { ascending: true });
       break;
     default:
-      query = query.order("created_at", { ascending: false });
+      query = query.order("created_at", { ascending: false }).order("id", { ascending: true });
   }
 
   const from = (filters.page - 1) * filters.pageSize;

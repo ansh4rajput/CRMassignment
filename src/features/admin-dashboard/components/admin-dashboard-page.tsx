@@ -52,6 +52,7 @@ import {
   WorkloadFilterSheet,
 } from "./dashboard-filter-forms";
 import { GlobalSearchBar } from "./global-search-bar";
+import { MessageInboxMenu } from "@/components/message-inbox-menu";
 
 type Drawer = "deadlines" | "payments" | "activity" | "workload" | null;
 const periodLabels: Record<ReportingPeriod, string> = {
@@ -311,7 +312,10 @@ export function AdminDashboardPage() {
             Overview of your assignment operations.
           </p>
         </div>
-        <ReportingPeriodPicker filters={filters} onChange={update} />
+        <div className="flex items-center gap-2 self-end">
+          <ReportingPeriodPicker filters={filters} onChange={update} />
+          <MessageInboxMenu />
+        </div>
       </div>
       <GlobalSearchBar />
       {overview.isError && (
@@ -608,9 +612,7 @@ export function AdminDashboardPage() {
               <div className="divide-y">
                 {wordCountRanking.map((writer, index) => {
                   const value =
-                    rankingMetric === "completed"
-                      ? writer.completedWords
-                      : writer.assignedWords;
+                    rankingMetric === "completed" ? writer.completedWords : writer.assignedWords;
                   const breakdown = [
                     writer.breakdown.dissertation
                       ? `${writer.breakdown.dissertation} Dissertation`
@@ -725,7 +727,9 @@ export function AdminDashboardPage() {
           { label: "Overdue", value: overview.data?.overdue ?? 0 },
           {
             label: "Oldest overdue",
-            value: overview.data?.oldestOverdueDays ? `${overview.data.oldestOverdueDays} days` : "0 days",
+            value: overview.data?.oldestOverdueDays
+              ? `${overview.data.oldestOverdueDays} days`
+              : "0 days",
           },
           { label: "Urgent", value: overdueStats.data?.urgent ?? 0 },
           { label: "Outstanding", value: formatPrice(overdueStats.data?.outstanding ?? 0) },

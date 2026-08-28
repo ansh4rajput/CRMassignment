@@ -163,23 +163,29 @@ export async function handleWriterDirectUpload(request: Request, mode: UploadMod
     if (fileError) throw fileError;
     const fileId = (fileRow as unknown as { id: string }).id;
 
+    const screenshotIds: string[] = [];
     if (mode === "submission" && input.screenshots) {
       for (const screenshot of input.screenshots) {
         pathsToClean.push(screenshot.storagePath);
         const screenshotInfo = await storage.getFileInfo(screenshot.storagePath);
-        const { error: screenshotError } = await supabase.from("files").insert({
-          assignment_id: input.assignmentId,
-          uploader_type: "writer",
-          uploader_name: writer.name,
-          uploaded_by_writer_id: writer.id,
-          file_name: screenshot.fileName,
-          storage_path: screenshot.storagePath,
-          file_size: screenshot.fileSize ?? screenshotInfo.size ?? 0,
-          mime_type: screenshot.mimeType || screenshotInfo.contentType,
-          visibility: "internal",
-          related_submission_id: fileId,
-        });
+        const { data: screenshotRow, error: screenshotError } = await supabase
+          .from("files")
+          .insert({
+            assignment_id: input.assignmentId,
+            uploader_type: "writer",
+            uploader_name: writer.name,
+            uploaded_by_writer_id: writer.id,
+            file_name: screenshot.fileName,
+            storage_path: screenshot.storagePath,
+            file_size: screenshot.fileSize ?? screenshotInfo.size ?? 0,
+            mime_type: screenshot.mimeType || screenshotInfo.contentType,
+            visibility: "internal",
+            related_submission_id: fileId,
+          })
+          .select("id")
+          .single();
         if (screenshotError) throw screenshotError;
+        screenshotIds.push(screenshotRow.id);
       }
     }
     pathsToClean.length = 0;
@@ -197,15 +203,39 @@ export async function handleWriterDirectUpload(request: Request, mode: UploadMod
     });
 
     if (mode === "submission") {
-      await supabase.from("assignment_writer_messages").insert({
-        assignment_id: input.assignmentId,
-        writer_id: writer.id,
-        sender_type: "writer",
-        sender_id: writer.id,
-        sender_name: writer.name,
-        body: `Submitted a ${input.submissionType ?? "file"}: ${input.fileName}`,
-        file_id: fileId,
-      });
+      const { data: message, error: messageError } = await supabase
+        .from("assignment_writer_messages")
+        .insert({
+          assignment_id: input.assignmentId,
+          writer_id: writer.id,
+          sender_type: "writer",
+          sender_id: writer.id,
+          sender_name: writer.name,
+          body: `Submitted a ${input.submissionType ?? "file"}: ${input.fileName}`,
+          file_id: fileId,
+        })
+        .select("id")
+        .single();
+
+      /*
+       * Attach the marks screenshots to the same chat message so staff can see the
+       * compliance proof without leaving the conversation. `related_submission_id`
+       * above still links them to the submission for the Files tab; this is a second
+       * link, not a replacement.
+       *
+       * Best-effort on purpose: the file is uploaded and the message is posted by this
+       * point, so a junction failure must not fail an otherwise complete submission.
+       */
+      if (messageError) {
+        console.error("Failed to post writer submission chat message", messageError);
+      } else if (message && screenshotIds.length > 0) {
+        const { error: junctionError } = await supabase
+          .from("writer_message_files")
+          .insert(screenshotIds.map((id) => ({ message_id: message.id, file_id: id })));
+        if (junctionError) {
+          console.error("Failed to attach submission screenshots to chat", junctionError);
+        }
+      }
     }
 
     return Response.json(mode === "submission" ? { ok: true, file: fileRow } : fileRow);
