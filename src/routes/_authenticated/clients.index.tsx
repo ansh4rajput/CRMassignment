@@ -288,11 +288,18 @@ function NewClientDialog({ onCreated }: { onCreated: () => void }) {
     e.preventDefault();
     setLoading(true);
     try {
+      const trimmedEmail = email.trim();
       const client = await doCreateClient({
-        data: { name: name.trim(), phone: phone.trim(), email: email.trim() || null },
+        data: { name: name.trim(), phone: phone.trim(), email: trimmedEmail || null },
       });
       setCreatedToken(client.client_token);
-      toast.success("Client created");
+      if (!trimmedEmail) {
+        toast.success("Client created. Add an email to send the portal link automatically.");
+      } else if (client.emailSent) {
+        toast.success(`Client created. Portal link emailed to ${trimmedEmail}.`);
+      } else {
+        toast.warning("Client created, but the portal link email could not be sent.");
+      }
     } catch (err) {
       toast.error(err instanceof Error ? err.message : "Failed");
     } finally {

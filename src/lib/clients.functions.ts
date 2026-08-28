@@ -3,12 +3,13 @@ import { z } from "zod";
 import type { MessageRow } from "@/lib/assignments.functions";
 
 async function serverDeps() {
-  const [{ supabase }, { requireStaffUser }, storage] = await Promise.all([
+  const [{ supabase }, { requireStaffUser }, storage, notifications] = await Promise.all([
     import("@/lib/supabase.server"),
     import("@/lib/auth-middleware.server"),
     import("@/lib/storage.server"),
+    import("@/lib/email-notifications.server"),
   ]);
-  return { supabase, requireStaffUser, storage };
+  return { supabase, requireStaffUser, storage, notifications };
 }
 
 export interface ClientRow {
@@ -55,7 +56,7 @@ export const createClient = createServerFn({ method: "POST" })
     }),
   )
   .handler(async ({ data }) => {
-    const { supabase, requireStaffUser } = await serverDeps();
+    const { supabase, requireStaffUser, notifications } = await serverDeps();
     await requireStaffUser();
     const clientToken = crypto.randomUUID().replace(/-/g, "");
     const { data: client, error } = await supabase
@@ -64,7 +65,15 @@ export const createClient = createServerFn({ method: "POST" })
       .select("*")
       .single();
     if (error) throw error;
-    return client as ClientRow;
+
+    const row = client as ClientRow;
+    const emailSent = await notifications.notifyClientWelcome({
+      clientId: row.id,
+      name: row.name,
+      email: row.email,
+      clientToken: row.client_token,
+    });
+    return { ...row, emailSent };
   });
 
 export const updateClient = createServerFn({ method: "POST" })

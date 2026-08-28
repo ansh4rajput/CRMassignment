@@ -105,12 +105,40 @@ export interface PaymentRow {
 }
 
 async function serverDeps() {
-  const [{ supabase }, { requireStaffUser }, storage] = await Promise.all([
+  const [{ supabase }, { requireStaffUser }, storage, notifications] = await Promise.all([
     import("@/lib/supabase.server"),
     import("@/lib/auth-middleware.server"),
     import("@/lib/storage.server"),
+    import("@/lib/email-notifications.server"),
   ]);
-  return { supabase, requireStaffUser, storage };
+  return { supabase, requireStaffUser, storage, notifications };
+}
+
+// Payment emails need the client's address plus the assignment's own currency —
+// amounts must never be rendered with a hardcoded currency symbol.
+async function paymentEmailContext(
+  supabase: typeof SupabaseAdminClient,
+  assignmentId: string,
+): Promise<{
+  assignmentTitle: string;
+  currency: CurrencyCode;
+  clientName: string;
+  clientEmail: string | null;
+} | null> {
+  const { data } = await supabase
+    .from("assignments")
+    .select("title, currency, clients(name, email)")
+    .eq("id", assignmentId)
+    .maybeSingle();
+  if (!data) return null;
+  const client = data.clients as unknown as { name: string; email: string | null } | null;
+  if (!client) return null;
+  return {
+    assignmentTitle: data.title as string,
+    currency: (data.currency as CurrencyCode) ?? "USD",
+    clientName: client.name,
+    clientEmail: client.email,
+  };
 }
 
 export async function withPaymentTotals<T extends AssignmentRow>(
@@ -830,7 +858,7 @@ export const recordPayment = createServerFn({ method: "POST" })
     }),
   )
   .handler(async ({ data }) => {
-    const { supabase, requireStaffUser } = await serverDeps();
+    const { supabase, requireStaffUser, notifications } = await serverDeps();
     const staffUser = await requireStaffUser();
     const { error } = await supabase.from("payments").insert({
       assignment_id: data.assignmentId,
@@ -840,15 +868,31 @@ export const recordPayment = createServerFn({ method: "POST" })
     });
     if (error) throw error;
 
+    const context = await paymentEmailContext(supabase, data.assignmentId);
+    const amountLabel = formatPrice(data.amount, context?.currency);
+
     await supabase.from("timeline_events").insert({
       assignment_id: data.assignmentId,
       event_type: "payment_recorded",
-      description: `${staffUser.name} recorded a payment of $${data.amount.toFixed(2)}`,
+      description: `${staffUser.name} recorded a payment of ${amountLabel}`,
       actor_type: "staff",
       actor_name: staffUser.name,
       visibility: "shared",
     });
-    return { ok: true };
+
+    const emailSent = context
+      ? await notifications.notifyPaymentChange({
+          kind: "recorded",
+          assignmentId: data.assignmentId,
+          clientName: context.clientName,
+          clientEmail: context.clientEmail,
+          assignmentTitle: context.assignmentTitle,
+          amount: data.amount,
+          currency: context.currency,
+          note: data.note,
+        })
+      : false;
+    return { ok: true, emailSent };
   });
 
 export const updatePayment = createServerFn({ method: "POST" })
@@ -860,7 +904,7 @@ export const updatePayment = createServerFn({ method: "POST" })
     }),
   )
   .handler(async ({ data }) => {
-    const { supabase, requireStaffUser } = await serverDeps();
+    const { supabase, requireStaffUser, notifications } = await serverDeps();
     const staffUser = await requireStaffUser();
     const { data: payment, error: lookupError } = await supabase
       .from("payments")
@@ -876,15 +920,31 @@ export const updatePayment = createServerFn({ method: "POST" })
       .eq("id", data.id);
     if (error) throw error;
 
+    const context = await paymentEmailContext(supabase, payment.assignment_id);
+    const amountLabel = formatPrice(data.amount, context?.currency);
+
     await supabase.from("timeline_events").insert({
       assignment_id: payment.assignment_id,
       event_type: "payment_updated",
-      description: `${staffUser.name} updated a payment to $${data.amount.toFixed(2)}`,
+      description: `${staffUser.name} updated a payment to ${amountLabel}`,
       actor_type: "staff",
       actor_name: staffUser.name,
       visibility: "shared",
     });
-    return { ok: true };
+
+    const emailSent = context
+      ? await notifications.notifyPaymentChange({
+          kind: "updated",
+          assignmentId: payment.assignment_id,
+          clientName: context.clientName,
+          clientEmail: context.clientEmail,
+          assignmentTitle: context.assignmentTitle,
+          amount: data.amount,
+          currency: context.currency,
+          note: data.note,
+        })
+      : false;
+    return { ok: true, emailSent };
   });
 
 export const deletePayment = createServerFn({ method: "POST" })
