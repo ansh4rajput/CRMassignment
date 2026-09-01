@@ -59,6 +59,9 @@ export interface MessageRow {
   delivered_at: string | null;
   read_at: string | null;
   writer_seen_at?: string | null;
+  reply_to_message_id: string | null;
+  deleted_at: string | null;
+  deleted_by_type: "staff" | "client" | "writer" | null;
   /** @deprecated use `attachments` */
   attachment?: ChatAttachmentRow | null;
   attachments?: ChatAttachmentRow[];
@@ -524,14 +527,19 @@ export const getMessages = createServerFn({ method: "GET" })
 
     const [{ data: legacyFiles }, { data: junctionRows }] = await Promise.all([
       legacyFileIds.length
-        ? supabase.from("files").select("id, file_name, file_size, mime_type").in("id", legacyFileIds)
+        ? supabase
+            .from("files")
+            .select("id, file_name, file_size, mime_type")
+            .in("id", legacyFileIds)
         : Promise.resolve({ data: [] as ChatAttachmentRow[] }),
       messageIds.length
         ? supabase
             .from("message_files")
             .select("message_id, files(id, file_name, file_size, mime_type)")
             .in("message_id", messageIds)
-        : Promise.resolve({ data: [] as { message_id: string; files: ChatAttachmentRow | null }[] }),
+        : Promise.resolve({
+            data: [] as { message_id: string; files: ChatAttachmentRow | null }[],
+          }),
     ]);
 
     const legacyFileMap = new Map((legacyFiles ?? []).map((file) => [file.id, file]));
@@ -635,6 +643,7 @@ export const sendStaffMessage = createServerFn({ method: "POST" })
         assignmentId: z.string().uuid(),
         body: z.string().trim().max(MAX_CHAT_MESSAGE_CHARACTERS).default(""),
         fileIds: z.array(z.string().uuid()).default([]),
+        replyToMessageId: z.string().uuid().nullable().default(null),
       })
       .refine((value) => value.body.length > 0 || value.fileIds.length > 0, {
         message: "Write a message or attach a document",
@@ -646,6 +655,19 @@ export const sendStaffMessage = createServerFn({ method: "POST" })
 
     const previousVisibilities: { id: string; visibility: string }[] = [];
     let sharedFileName: string | null = null;
+
+    if (data.replyToMessageId) {
+      const { data: replyTarget, error: replyError } = await supabase
+        .from("messages")
+        .select("id, deleted_at")
+        .eq("id", data.replyToMessageId)
+        .eq("assignment_id", data.assignmentId)
+        .maybeSingle();
+      if (replyError) throw replyError;
+      if (!replyTarget || replyTarget.deleted_at) {
+        throw new Error("The message you are replying to is no longer available");
+      }
+    }
 
     if (data.fileIds.length > 0) {
       const { data: files, error: fileError } = await supabase
@@ -679,6 +701,7 @@ export const sendStaffMessage = createServerFn({ method: "POST" })
         sender_name: staffUser.name,
         body: data.body || null,
         file_id: data.fileIds[0] ?? null,
+        reply_to_message_id: data.replyToMessageId,
       })
       .select("id")
       .single();
@@ -692,9 +715,11 @@ export const sendStaffMessage = createServerFn({ method: "POST" })
     }
 
     if (data.fileIds.length > 1) {
-      const { error: junctionError } = await supabase.from("message_files").insert(
-        data.fileIds.slice(1).map((fileId) => ({ message_id: message.id, file_id: fileId })),
-      );
+      const { error: junctionError } = await supabase
+        .from("message_files")
+        .insert(
+          data.fileIds.slice(1).map((fileId) => ({ message_id: message.id, file_id: fileId })),
+        );
       if (junctionError) throw junctionError;
     }
 
@@ -708,6 +733,42 @@ export const sendStaffMessage = createServerFn({ method: "POST" })
       actor_type: "staff",
       actor_name: staffUser.name,
       visibility: "shared",
+    });
+    return { ok: true };
+  });
+
+export const deleteStaffMessage = createServerFn({ method: "POST" })
+  .validator(z.object({ assignmentId: z.string().uuid(), messageId: z.string().uuid() }))
+  .handler(async ({ data }) => {
+    const { supabase, requireStaffUser } = await serverDeps();
+    const staff = await requireStaffUser();
+    const { data: message, error: lookupError } = await supabase
+      .from("messages")
+      .select("id, sender_type, deleted_at")
+      .eq("id", data.messageId)
+      .eq("assignment_id", data.assignmentId)
+      .maybeSingle();
+    if (lookupError) throw lookupError;
+    if (!message) throw new Error("Message not found");
+    if (message.sender_type !== "staff") throw new Error("You can delete only staff messages");
+    if (message.deleted_at) return { ok: true };
+
+    const { error } = await supabase
+      .from("messages")
+      .update({ body: null, deleted_at: new Date().toISOString(), deleted_by_type: "staff" })
+      .eq("id", data.messageId)
+      .eq("assignment_id", data.assignmentId)
+      .eq("sender_type", "staff")
+      .is("deleted_at", null);
+    if (error) throw error;
+
+    await supabase.from("timeline_events").insert({
+      assignment_id: data.assignmentId,
+      event_type: "message_deleted",
+      description: `${staff.name} deleted a message for everyone`,
+      actor_type: "staff",
+      actor_name: staff.name,
+      visibility: "internal",
     });
     return { ok: true };
   });

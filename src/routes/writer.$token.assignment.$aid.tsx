@@ -12,6 +12,7 @@ import {
   getWriterPrivateConversation,
   getWriterPortalAssignment,
   sendWriterPrivateMessage,
+  deleteWriterPrivateMessage,
   updateWriterAssignmentStatus,
   writerMarkMessagesRead,
   writerMarkClientChatSeen,
@@ -44,6 +45,7 @@ function WriterAssignmentPage() {
   const getFileUrl = useServerFn(getWriterFileUrl);
   const getPrivateConversation = useServerFn(getWriterPrivateConversation);
   const sendPrivateMessage = useServerFn(sendWriterPrivateMessage);
+  const deletePrivateMessage = useServerFn(deleteWriterPrivateMessage);
   const markPrivateRead = useServerFn(writerMarkMessagesRead);
   const markClientChatSeenFn = useServerFn(writerMarkClientChatSeen);
   const changeAssignmentStatus = useServerFn(updateWriterAssignmentStatus);
@@ -67,10 +69,25 @@ function WriterAssignmentPage() {
     refetchInterval: 4000,
   });
 
-  async function sendWriterMessage(body: string, fileIds?: string[]) {
+  async function sendWriterMessage(
+    body: string,
+    fileIds?: string[],
+    replyToMessageId?: string | null,
+  ) {
     await sendPrivateMessage({
-      data: { token, assignmentId: aid, body, fileIds: fileIds ?? [] },
+      data: {
+        token,
+        assignmentId: aid,
+        body,
+        fileIds: fileIds ?? [],
+        replyToMessageId: replyToMessageId ?? null,
+      },
     });
+  }
+
+  async function deleteWriterMessage(messageId: string) {
+    await deletePrivateMessage({ data: { token, assignmentId: aid, messageId } });
+    await refetchPrivateMessages();
   }
 
   async function uploadChatAttachment(file: File): Promise<ChatAttachment> {
@@ -305,9 +322,11 @@ function WriterAssignmentPage() {
   }
 
   const adminChatUnreadCount = privateMessages.filter(
-    (m) => m.sender_type === "staff" && !m.read_at,
+    (m) => m.sender_type === "staff" && !m.read_at && !m.deleted_at,
   ).length;
-  const clientRequirementsUnreadCount = data.messages.filter((m) => !m.writer_seen_at).length;
+  const clientRequirementsUnreadCount = data.messages.filter(
+    (m) => !m.writer_seen_at && !m.deleted_at,
+  ).length;
 
   return (
     <div className="min-h-screen bg-background pb-12">
@@ -410,11 +429,14 @@ function WriterAssignmentPage() {
             <ChatPanel
               me={{ type: "writer", name: data.writer.name }}
               send={sendWriterMessage}
+              deleteMessage={deleteWriterMessage}
               initialMessages={privateMessages}
               refetch={refetchPrivateMessages}
               uploadAttachment={uploadChatAttachment}
               onPreviewAttachment={previewChatAttachment}
-              onDownloadAttachment={(attachment) => downloadFile(attachment.id, attachment.file_name)}
+              onDownloadAttachment={(attachment) =>
+                downloadFile(attachment.id, attachment.file_name)
+              }
               onMessagesRead={markPrivateChatRead}
               beforeSend={beforeChatSend}
             />

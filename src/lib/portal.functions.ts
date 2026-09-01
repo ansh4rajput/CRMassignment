@@ -63,7 +63,11 @@ export const getClientAssignment = createServerFn({ method: "GET" })
     const { supabase, client, assignment } = await requireAssignment(data.token, data.assignmentId);
     const [{ data: messages }, { data: files }, { data: timeline }, { data: assignedWriter }] =
       await Promise.all([
-        supabase.from("messages").select("*").eq("assignment_id", assignment.id).order("created_at"),
+        supabase
+          .from("messages")
+          .select("*")
+          .eq("assignment_id", assignment.id)
+          .order("created_at"),
         supabase
           .from("files")
           .select("*")
@@ -114,11 +118,21 @@ export const getClientAssignment = createServerFn({ method: "GET" })
           .in("message_id", messageIds)
           .eq("files.visibility", "shared")
       : { data: [] as { message_id: string; files: FileRow }[] };
-    const extraByMessageId = new Map<string, { id: string; file_name: string; file_size: number; mime_type: string | null }[]>();
+    const extraByMessageId = new Map<
+      string,
+      { id: string; file_name: string; file_size: number; mime_type: string | null }[]
+    >();
     for (const row of junctionRows ?? []) {
       if (!row.files) continue;
       const list = extraByMessageId.get(row.message_id) ?? [];
-      list.push(row.files as unknown as { id: string; file_name: string; file_size: number; mime_type: string | null });
+      list.push(
+        row.files as unknown as {
+          id: string;
+          file_name: string;
+          file_size: number;
+          mime_type: string | null;
+        },
+      );
       extraByMessageId.set(row.message_id, list);
     }
 
@@ -150,7 +164,13 @@ export const getClientAssignment = createServerFn({ method: "GET" })
   });
 
 export const clientMarkMessagesRead = createServerFn({ method: "POST" })
-  .validator(z.object({ token: z.string(), assignmentId: z.string(), messageIds: z.array(z.string().uuid()) }))
+  .validator(
+    z.object({
+      token: z.string(),
+      assignmentId: z.string(),
+      messageIds: z.array(z.string().uuid()),
+    }),
+  )
   .handler(async ({ data }) => {
     const { supabase } = await requireAssignment(data.token, data.assignmentId);
     if (data.messageIds.length === 0) return { ok: true };
@@ -173,6 +193,7 @@ export const clientSendMessage = createServerFn({ method: "POST" })
         assignmentId: z.string(),
         body: z.string().trim().max(MAX_CHAT_MESSAGE_CHARACTERS).default(""),
         fileIds: z.array(z.string().uuid()).default([]),
+        replyToMessageId: z.string().uuid().nullable().default(null),
       })
       .refine((value) => value.body.length > 0 || value.fileIds.length > 0, {
         message: "Write a message or attach a document",
@@ -180,6 +201,19 @@ export const clientSendMessage = createServerFn({ method: "POST" })
   )
   .handler(async ({ data }) => {
     const { supabase, client, assignment } = await requireAssignment(data.token, data.assignmentId);
+
+    if (data.replyToMessageId) {
+      const { data: replyTarget, error: replyError } = await supabase
+        .from("messages")
+        .select("id, deleted_at")
+        .eq("id", data.replyToMessageId)
+        .eq("assignment_id", assignment.id)
+        .maybeSingle();
+      if (replyError) throw replyError;
+      if (!replyTarget || replyTarget.deleted_at) {
+        throw new Error("The message you are replying to is no longer available");
+      }
+    }
 
     if (data.fileIds.length > 0) {
       const { data: files } = await supabase
@@ -201,15 +235,18 @@ export const clientSendMessage = createServerFn({ method: "POST" })
         sender_name: client.name,
         body: data.body || null,
         file_id: data.fileIds[0] ?? null,
+        reply_to_message_id: data.replyToMessageId,
       })
       .select("id")
       .single();
     if (error) throw error;
 
     if (data.fileIds.length > 1) {
-      const { error: junctionError } = await supabase.from("message_files").insert(
-        data.fileIds.slice(1).map((fileId) => ({ message_id: message.id, file_id: fileId })),
-      );
+      const { error: junctionError } = await supabase
+        .from("message_files")
+        .insert(
+          data.fileIds.slice(1).map((fileId) => ({ message_id: message.id, file_id: fileId })),
+        );
       if (junctionError) throw junctionError;
     }
 
@@ -223,6 +260,47 @@ export const clientSendMessage = createServerFn({ method: "POST" })
       actor_type: "client",
       actor_name: client.name,
       visibility: "shared",
+    });
+    return { ok: true };
+  });
+
+export const clientDeleteMessage = createServerFn({ method: "POST" })
+  .validator(
+    z.object({
+      token: z.string().min(6),
+      assignmentId: z.string().uuid(),
+      messageId: z.string().uuid(),
+    }),
+  )
+  .handler(async ({ data }) => {
+    const { supabase, client, assignment } = await requireAssignment(data.token, data.assignmentId);
+    const { data: message, error: lookupError } = await supabase
+      .from("messages")
+      .select("id, sender_type, deleted_at")
+      .eq("id", data.messageId)
+      .eq("assignment_id", assignment.id)
+      .maybeSingle();
+    if (lookupError) throw lookupError;
+    if (!message) throw new Error("Message not found");
+    if (message.sender_type !== "client") throw new Error("You can delete only your messages");
+    if (message.deleted_at) return { ok: true };
+
+    const { error } = await supabase
+      .from("messages")
+      .update({ body: null, deleted_at: new Date().toISOString(), deleted_by_type: "client" })
+      .eq("id", data.messageId)
+      .eq("assignment_id", assignment.id)
+      .eq("sender_type", "client")
+      .is("deleted_at", null);
+    if (error) throw error;
+
+    await supabase.from("timeline_events").insert({
+      assignment_id: assignment.id,
+      event_type: "message_deleted",
+      description: `${client.name} deleted a message for everyone`,
+      actor_type: "client",
+      actor_name: client.name,
+      visibility: "internal",
     });
     return { ok: true };
   });
