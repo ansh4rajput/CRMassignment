@@ -61,8 +61,7 @@ export async function handleStaffDirectUpload(request: Request) {
     const maximumSize =
       input.uploadPurpose === "chat" ? MAX_CHAT_FILE_SIZE : MAX_STANDARD_FILE_SIZE;
     if (input.fileSize > maximumSize) {
-      const label = input.uploadPurpose === "chat" ? "500 MB" : "50 MB";
-      return new Response(`File exceeds the ${label} upload limit`, { status: 400 });
+      return new Response("File exceeds the 500 MB upload limit", { status: 400 });
     }
     const { uploaderType, uploaderName } = await resolveUploader(
       input.clientToken,
@@ -70,7 +69,11 @@ export async function handleStaffDirectUpload(request: Request) {
     );
 
     if (input.action === "prepare") {
-      const storagePath = storage.buildStoragePath(input.assignmentId, uploaderType, input.fileName);
+      const storagePath = storage.buildStoragePath(
+        input.assignmentId,
+        uploaderType,
+        input.fileName,
+      );
       return Response.json(await storage.createSignedUploadUrl(storagePath));
     }
 

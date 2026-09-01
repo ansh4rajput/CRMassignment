@@ -1,8 +1,4 @@
-import {
-  MAX_CHAT_FILE_SIZE,
-  MAX_MARKS_FILE_SIZE,
-  MAX_STANDARD_FILE_SIZE,
-} from "@/lib/chat-limits";
+import { MAX_CHAT_FILE_SIZE, MAX_MARKS_FILE_SIZE, MAX_STANDARD_FILE_SIZE } from "@/lib/chat-limits";
 
 type UploadResult = {
   id: string;
@@ -82,7 +78,7 @@ export async function uploadWriterFileDirect(input: {
   const isChatUpload = input.endpoint === "/api/writer-chat-upload";
   const maximumSize = isChatUpload ? MAX_CHAT_FILE_SIZE : MAX_STANDARD_FILE_SIZE;
   if (input.file.size > maximumSize) {
-    throw new Error(`File exceeds the ${isChatUpload ? "500 MB" : "50 MB"} upload limit`);
+    throw new Error("File exceeds the 500 MB upload limit");
   }
   if (input.marksFiles?.some((f) => f.size > MAX_MARKS_FILE_SIZE)) {
     throw new Error("Marks file exceeds the 10 MB upload limit");

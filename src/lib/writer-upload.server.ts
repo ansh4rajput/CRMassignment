@@ -2,11 +2,7 @@ import { z } from "zod";
 import { supabase } from "@/lib/supabase.server";
 import * as storage from "@/lib/storage.server";
 import * as writerAuth from "@/lib/writerFun/writer-auth.server";
-import {
-  MAX_CHAT_FILE_SIZE,
-  MAX_MARKS_FILE_SIZE,
-  MAX_STANDARD_FILE_SIZE,
-} from "@/lib/chat-limits";
+import { MAX_CHAT_FILE_SIZE, MAX_MARKS_FILE_SIZE, MAX_STANDARD_FILE_SIZE } from "@/lib/chat-limits";
 
 const baseSchema = z.object({
   assignmentId: z.string().uuid(),
@@ -84,8 +80,7 @@ export async function handleWriterDirectUpload(request: Request, mode: UploadMod
     const input = parsed.data;
     const maximumSize = mode === "chat" ? MAX_CHAT_FILE_SIZE : MAX_STANDARD_FILE_SIZE;
     if (input.fileSize > maximumSize) {
-      const label = mode === "chat" ? "500 MB" : "50 MB";
-      return new Response(`File exceeds the ${label} upload limit`, { status: 400 });
+      return new Response("File exceeds the 500 MB upload limit", { status: 400 });
     }
     const writer = await requireWriterAccess(input.writerToken, input.assignmentId);
 

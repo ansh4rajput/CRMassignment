@@ -21,6 +21,7 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { formatBytes, formatDateTime } from "@/lib/format";
+import { MAX_MARKS_FILE_SIZE, MAX_STANDARD_FILE_SIZE } from "@/lib/chat-limits";
 
 type SubmissionType = "draft" | "revision" | "final";
 
@@ -44,9 +45,6 @@ type WriterSubmissionsProps = {
   onDownload: (fileId: string, fileName: string) => Promise<void>;
 };
 
-const MAX_FILE_SIZE = 50 * 1024 * 1024;
-const MARKS_MAX_FILE_SIZE = 10 * 1024 * 1024;
-
 export function WriterSubmissions({
   submissions,
   uploading,
@@ -66,7 +64,7 @@ export function WriterSubmissions({
   function selectFile(file: File | undefined) {
     if (!file) return;
     if (file.size === 0) return toast.error("The selected file is empty.");
-    if (file.size > MAX_FILE_SIZE) return toast.error("The selected file exceeds 50 MB.");
+    if (file.size > MAX_STANDARD_FILE_SIZE) return toast.error("The selected file exceeds 500 MB.");
     setPendingFile(file);
     setSubmissionType("draft");
     setReportedWordCount("");
@@ -91,7 +89,7 @@ export function WriterSubmissions({
   }
 
   function addMarksFile(file: File | Blob) {
-    if (file.size > MARKS_MAX_FILE_SIZE) {
+    if (file.size > MAX_MARKS_FILE_SIZE) {
       toast.error("This file is larger than 10 MB. Upload a file under 10 MB.");
       return;
     }
@@ -179,7 +177,7 @@ export function WriterSubmissions({
             Upload your work and report the words contained in that specific file.
           </p>
           <p className="mt-2 text-xs text-muted-foreground">
-            PDF, DOCX, Excel, PowerPoint, ZIP and images · Maximum 50 MB
+            PDF, DOCX, Excel, PowerPoint, ZIP and images · Maximum 500 MB
           </p>
           <Button
             type="button"
@@ -381,7 +379,11 @@ export function WriterSubmissions({
               />
             </div>
 
-            <Button className="w-full" disabled={uploading || !canSubmit} onClick={submitPendingFile}>
+            <Button
+              className="w-full"
+              disabled={uploading || !canSubmit}
+              onClick={submitPendingFile}
+            >
               {uploading && <Loader2 className="size-4 animate-spin" />} Upload submission
             </Button>
           </div>
