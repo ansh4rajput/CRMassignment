@@ -39,6 +39,11 @@ export interface AssignmentRow {
   client_chat_visible_to_writer: boolean;
 }
 
+export interface ClientAssignmentRow extends AssignmentRow {
+  writer_name: string | null;
+  writer_code: string | null;
+}
+
 export interface ChatAttachmentRow {
   id: string;
   file_name: string;
@@ -196,7 +201,34 @@ export const listClientAssignments = createServerFn({ method: "GET" })
       .eq("client_id", data.clientId)
       .order("created_at", { ascending: false });
     if (error) throw error;
-    return assignments as AssignmentRow[];
+
+    const assignmentRows = assignments as AssignmentRow[];
+    const writerIds = [
+      ...new Set(
+        assignmentRows
+          .map((assignment) => assignment.assigned_writer_id)
+          .filter((writerId): writerId is string => Boolean(writerId)),
+      ),
+    ];
+    const { data: writers, error: writersError } =
+      writerIds.length > 0
+        ? await supabase.from("writers").select("id, name, writer_code").in("id", writerIds)
+        : { data: [], error: null };
+    if (writersError) throw writersError;
+
+    const writersById = new Map((writers ?? []).map((writer) => [writer.id, writer]));
+
+    return assignmentRows.map((assignment): ClientAssignmentRow => {
+      const writer = assignment.assigned_writer_id
+        ? writersById.get(assignment.assigned_writer_id)
+        : null;
+
+      return {
+        ...assignment,
+        writer_name: writer?.name ?? null,
+        writer_code: writer?.writer_code ?? null,
+      };
+    });
   });
 
 export const createAssignment = createServerFn({ method: "POST" })
