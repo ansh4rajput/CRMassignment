@@ -224,7 +224,7 @@ function AssignmentDetailPage() {
   }
 
   async function uploadClientChatAttachment(file: File): Promise<ChatAttachment> {
-    const uploaded = (await uploadStaffFile(id, file, "internal")) as {
+    const uploaded = (await uploadStaffFile(id, file, "internal", "chat")) as {
       id: string;
       fileName: string;
       fileSize: number;
@@ -267,7 +267,7 @@ function AssignmentDetailPage() {
   }
 
   async function uploadWriterChatAttachment(file: File) {
-    const uploaded = (await uploadStaffFile(id, file, "internal")) as {
+    const uploaded = (await uploadStaffFile(id, file, "internal", "chat")) as {
       id: string;
       fileName: string;
       fileSize: number;

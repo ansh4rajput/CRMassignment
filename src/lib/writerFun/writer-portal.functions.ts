@@ -1,4 +1,5 @@
 import { createServerFn } from "@tanstack/react-start";
+import { MAX_CHAT_MESSAGE_CHARACTERS } from "@/lib/chat-limits";
 import { z } from "zod";
 import type {
   WriterPortalAssignment,
@@ -878,7 +879,7 @@ export const sendWriterPrivateMessage = createServerFn({ method: "POST" })
       .object({
         token: z.string().min(20),
         assignmentId: z.string().uuid(),
-        body: z.string().trim().max(4000),
+        body: z.string().trim().max(MAX_CHAT_MESSAGE_CHARACTERS),
         fileIds: z.array(z.string().uuid()).default([]),
       })
       .refine((value) => Boolean(value.body) || value.fileIds.length > 0, {

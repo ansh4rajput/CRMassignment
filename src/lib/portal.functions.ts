@@ -8,6 +8,7 @@ import type {
   TimelineEventRow,
 } from "@/lib/assignments.functions";
 import { withPaymentTotals } from "@/lib/assignments.functions";
+import { MAX_CHAT_MESSAGE_CHARACTERS } from "@/lib/chat-limits";
 
 async function serverDeps() {
   const [{ supabase }, storage] = await Promise.all([
@@ -170,7 +171,7 @@ export const clientSendMessage = createServerFn({ method: "POST" })
       .object({
         token: z.string(),
         assignmentId: z.string(),
-        body: z.string().trim().max(4000).default(""),
+        body: z.string().trim().max(MAX_CHAT_MESSAGE_CHARACTERS).default(""),
         fileIds: z.array(z.string().uuid()).default([]),
       })
       .refine((value) => value.body.length > 0 || value.fileIds.length > 0, {

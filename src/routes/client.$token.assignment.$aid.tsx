@@ -67,7 +67,10 @@ function ClientAssignmentPage() {
     }
   }
 
-  async function uploadClientFile(file: File): Promise<ChatAttachment> {
+  async function uploadClientFile(
+    file: File,
+    uploadPurpose: "file" | "chat" = "chat",
+  ): Promise<ChatAttachment> {
     const prepareResponse = await fetch("/api/upload", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
@@ -78,6 +81,7 @@ function ClientAssignmentPage() {
         fileName: file.name,
         fileSize: file.size,
         mimeType: file.type || null,
+        uploadPurpose,
       }),
     });
     if (!prepareResponse.ok) {
@@ -108,6 +112,7 @@ function ClientAssignmentPage() {
         fileSize: file.size,
         mimeType: file.type || null,
         storagePath: prepared.storagePath,
+        uploadPurpose,
       }),
     });
     if (!finalizeResponse.ok) {
@@ -151,7 +156,7 @@ function ClientAssignmentPage() {
   async function uploadFile(file: File) {
     setUploading(true);
     try {
-      await uploadClientFile(file);
+      await uploadClientFile(file, "file");
       await refetch();
       toast.success("Uploaded");
     } catch (err) {

@@ -1,5 +1,8 @@
-const MAX_FILE_SIZE = 50 * 1024 * 1024;
-const MARKS_MAX_FILE_SIZE = 10 * 1024 * 1024;
+import {
+  MAX_CHAT_FILE_SIZE,
+  MAX_MARKS_FILE_SIZE,
+  MAX_STANDARD_FILE_SIZE,
+} from "@/lib/chat-limits";
 
 type UploadResult = {
   id: string;
@@ -76,10 +79,12 @@ export async function uploadWriterFileDirect(input: {
   marksFiles?: (File | Blob)[];
 }): Promise<UploadResult> {
   if (input.file.size === 0) throw new Error("The selected file is empty");
-  if (input.file.size > MAX_FILE_SIZE) {
-    throw new Error("File exceeds the 50 MB upload limit");
+  const isChatUpload = input.endpoint === "/api/writer-chat-upload";
+  const maximumSize = isChatUpload ? MAX_CHAT_FILE_SIZE : MAX_STANDARD_FILE_SIZE;
+  if (input.file.size > maximumSize) {
+    throw new Error(`File exceeds the ${isChatUpload ? "500 MB" : "50 MB"} upload limit`);
   }
-  if (input.marksFiles?.some((f) => f.size > MARKS_MAX_FILE_SIZE)) {
+  if (input.marksFiles?.some((f) => f.size > MAX_MARKS_FILE_SIZE)) {
     throw new Error("Marks file exceeds the 10 MB upload limit");
   }
 

@@ -1,16 +1,16 @@
 import { z } from "zod";
 import { supabase } from "@/lib/supabase.server";
 import * as storage from "@/lib/storage.server";
-
-const MAX_FILE_SIZE = 50 * 1024 * 1024;
+import { MAX_CHAT_FILE_SIZE, MAX_STANDARD_FILE_SIZE } from "@/lib/chat-limits";
 
 const baseSchema = z.object({
   assignmentId: z.string().uuid(),
   fileName: z.string().trim().min(1).max(500),
-  fileSize: z.number().int().positive().max(MAX_FILE_SIZE),
+  fileSize: z.number().int().positive().max(MAX_CHAT_FILE_SIZE),
   mimeType: z.string().max(250).nullable(),
   visibility: z.enum(["shared", "internal"]).default("shared"),
   clientToken: z.string().min(20).optional(),
+  uploadPurpose: z.enum(["file", "chat"]).default("file"),
 });
 const requestSchema = z.discriminatedUnion("action", [
   baseSchema.extend({ action: z.literal("prepare") }),
@@ -58,6 +58,12 @@ export async function handleStaffDirectUpload(request: Request) {
       });
     }
     const input = parsed.data;
+    const maximumSize =
+      input.uploadPurpose === "chat" ? MAX_CHAT_FILE_SIZE : MAX_STANDARD_FILE_SIZE;
+    if (input.fileSize > maximumSize) {
+      const label = input.uploadPurpose === "chat" ? "500 MB" : "50 MB";
+      return new Response(`File exceeds the ${label} upload limit`, { status: 400 });
+    }
     const { uploaderType, uploaderName } = await resolveUploader(
       input.clientToken,
       input.assignmentId,

@@ -3,6 +3,7 @@ import { z } from "zod";
 import type { ClientRow } from "@/lib/clients.functions";
 import type { supabase as SupabaseAdminClient } from "@/lib/supabase.server";
 import { CURRENCIES, formatPrice, type CurrencyCode } from "@/lib/format";
+import { MAX_CHAT_MESSAGE_CHARACTERS } from "@/lib/chat-limits";
 
 const currencySchema = z.enum(CURRENCIES.map((c) => c.code) as [CurrencyCode, ...CurrencyCode[]]);
 
@@ -632,7 +633,7 @@ export const sendStaffMessage = createServerFn({ method: "POST" })
     z
       .object({
         assignmentId: z.string().uuid(),
-        body: z.string().trim().max(4000).default(""),
+        body: z.string().trim().max(MAX_CHAT_MESSAGE_CHARACTERS).default(""),
         fileIds: z.array(z.string().uuid()).default([]),
       })
       .refine((value) => value.body.length > 0 || value.fileIds.length > 0, {

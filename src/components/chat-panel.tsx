@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
 import {
@@ -19,6 +19,7 @@ import { formatBytes, formatDateTime, groupByDay } from "@/lib/format";
 import { useFilePreview } from "@/hooks/use-file-preview";
 import { FilePreviewDialog } from "@/components/file-preview-dialog";
 import { previewType } from "@/lib/preview-type";
+import { MAX_CHAT_FILE_SIZE, MAX_CHAT_MESSAGE_CHARACTERS } from "@/lib/chat-limits";
 
 export type ChatAttachment = {
   id: string;
@@ -112,6 +113,7 @@ export function ChatPanel({
   const [selectedFiles, setSelectedFiles] = useState<File[]>([]);
   const [sending, setSending] = useState(false);
   const scrollRef = useRef<HTMLDivElement>(null);
+  const textareaRef = useRef<HTMLTextAreaElement>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
   const [visibilityUpdatingId, setVisibilityUpdatingId] = useState<string | null>(null);
   const controlledAttachment = onAttachmentSelectionsChange !== undefined;
@@ -129,6 +131,15 @@ export function ChatPanel({
   useEffect(() => {
     scrollRef.current?.scrollTo({ top: scrollRef.current.scrollHeight, behavior: "smooth" });
   }, [messages]);
+
+  useLayoutEffect(() => {
+    const textarea = textareaRef.current;
+    if (!textarea) return;
+    const maximumHeight = 192;
+    textarea.style.height = "auto";
+    textarea.style.height = `${Math.max(44, Math.min(textarea.scrollHeight, maximumHeight))}px`;
+    textarea.style.overflowY = textarea.scrollHeight > maximumHeight ? "auto" : "hidden";
+  }, [text]);
 
   // Read receipts: observe incoming, unread message bubbles and report them once they're actually visible.
   const pendingReadIds = useRef<Set<string>>(new Set());
@@ -220,6 +231,14 @@ export function ChatPanel({
   }
 
   function addLocalFile(file: File) {
+    if (file.size === 0) {
+      toast.error(`${file.name} is empty`);
+      return;
+    }
+    if (file.size > MAX_CHAT_FILE_SIZE) {
+      toast.error(`${file.name} exceeds the 500 MB chat upload limit`);
+      return;
+    }
     if (controlledAttachment) {
       onAttachmentSelectionsChange?.([
         ...activeSelections,
@@ -485,7 +504,7 @@ export function ChatPanel({
             onChange={(event) => {
               const files = Array.from(event.target.files ?? []);
               event.target.value = "";
-              setSelectedFiles((prev) => [...prev, ...files]);
+              for (const file of files) addLocalFile(file);
             }}
           />
         )}
@@ -539,6 +558,7 @@ export function ChatPanel({
             </Button>
           )}
           <Textarea
+            ref={textareaRef}
             value={text}
             onChange={(event) => setText(event.target.value)}
             onKeyDown={(event) => {
@@ -550,7 +570,8 @@ export function ChatPanel({
             onPaste={uploadAttachment || onRequestAttachment ? handlePaste : undefined}
             placeholder="Type a message…"
             rows={1}
-            className="max-h-32 min-h-[44px] resize-none rounded-2xl"
+            maxLength={MAX_CHAT_MESSAGE_CHARACTERS}
+            className="max-h-48 min-h-[44px] resize-none overflow-y-hidden rounded-2xl"
           />
           <Button
             onClick={onSend}

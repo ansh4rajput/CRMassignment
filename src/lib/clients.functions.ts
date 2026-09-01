@@ -1,6 +1,7 @@
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import type { MessageRow } from "@/lib/assignments.functions";
+import { MAX_CHAT_MESSAGE_CHARACTERS } from "@/lib/chat-limits";
 
 async function serverDeps() {
   const [{ supabase }, { requireStaffUser }, storage] = await Promise.all([
@@ -155,7 +156,12 @@ export const getClientMessages = createServerFn({ method: "GET" })
   });
 
 export const sendClientMessage = createServerFn({ method: "POST" })
-  .validator(z.object({ clientId: z.string(), body: z.string().trim().min(1).max(4000) }))
+  .validator(
+    z.object({
+      clientId: z.string(),
+      body: z.string().trim().min(1).max(MAX_CHAT_MESSAGE_CHARACTERS),
+    }),
+  )
   .handler(async ({ data }) => {
     const { supabase, requireStaffUser } = await serverDeps();
     const staffUser = await requireStaffUser();

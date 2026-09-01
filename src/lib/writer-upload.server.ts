@@ -2,14 +2,17 @@ import { z } from "zod";
 import { supabase } from "@/lib/supabase.server";
 import * as storage from "@/lib/storage.server";
 import * as writerAuth from "@/lib/writerFun/writer-auth.server";
+import {
+  MAX_CHAT_FILE_SIZE,
+  MAX_MARKS_FILE_SIZE,
+  MAX_STANDARD_FILE_SIZE,
+} from "@/lib/chat-limits";
 
-const MAX_FILE_SIZE = 50 * 1024 * 1024;
-const MARKS_MAX_FILE_SIZE = 10 * 1024 * 1024;
 const baseSchema = z.object({
   assignmentId: z.string().uuid(),
   writerToken: z.string().min(20),
   fileName: z.string().trim().min(1).max(500),
-  fileSize: z.number().int().positive().max(MAX_FILE_SIZE),
+  fileSize: z.number().int().positive().max(MAX_CHAT_FILE_SIZE),
   mimeType: z.string().max(250).nullable(),
   submissionType: z.enum(["draft", "revision", "final"]).optional(),
   reportedWordCount: z.number().int().positive().max(10_000_000).optional(),
@@ -22,7 +25,7 @@ const baseSchema = z.object({
 const screenshotSchema = z.object({
   storagePath: z.string().min(1).max(1200),
   fileName: z.string().trim().min(1).max(500),
-  fileSize: z.number().int().positive().max(MARKS_MAX_FILE_SIZE),
+  fileSize: z.number().int().positive().max(MAX_MARKS_FILE_SIZE),
   mimeType: z.string().max(250).nullable(),
 });
 const requestSchema = z.discriminatedUnion("action", [
@@ -79,6 +82,11 @@ export async function handleWriterDirectUpload(request: Request, mode: UploadMod
       });
     }
     const input = parsed.data;
+    const maximumSize = mode === "chat" ? MAX_CHAT_FILE_SIZE : MAX_STANDARD_FILE_SIZE;
+    if (input.fileSize > maximumSize) {
+      const label = mode === "chat" ? "500 MB" : "50 MB";
+      return new Response(`File exceeds the ${label} upload limit`, { status: 400 });
+    }
     const writer = await requireWriterAccess(input.writerToken, input.assignmentId);
 
     const complianceAnswered =
