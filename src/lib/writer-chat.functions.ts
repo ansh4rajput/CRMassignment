@@ -1,4 +1,5 @@
 import { createServerFn } from "@tanstack/react-start";
+import { MAX_CHAT_MESSAGE_CHARACTERS } from "@/lib/chat-limits";
 import { z } from "zod";
 
 export type WriterConversationAttachment = {
@@ -22,6 +23,9 @@ export type WriterConversationMessage = {
   file_id: string | null;
   delivered_at: string | null;
   read_at: string | null;
+  reply_to_message_id: string | null;
+  deleted_at: string | null;
+  deleted_by_type: "staff" | "writer" | null;
   attachment: WriterConversationAttachment | null;
   attachments: WriterConversationAttachment[];
   created_at: string;
@@ -35,9 +39,7 @@ async function deps() {
   return { supabase, requireStaffUser };
 }
 
-async function attachFiles<
-  T extends { id: string; file_id: string | null },
->(messages: T[]) {
+async function attachFiles<T extends { id: string; file_id: string | null }>(messages: T[]) {
   const { supabase } = await deps();
   const fileIds = messages
     .map((message) => message.file_id)
@@ -89,7 +91,7 @@ export const getStaffWriterConversation = createServerFn({ method: "GET" })
     const { data: messages, error } = await supabase
       .from("assignment_writer_messages")
       .select(
-        "id, assignment_id, writer_id, sender_type, sender_name, body, file_id, delivered_at, read_at, created_at",
+        "id, assignment_id, writer_id, sender_type, sender_name, body, file_id, delivered_at, read_at, reply_to_message_id, deleted_at, deleted_by_type, created_at",
       )
       .eq("assignment_id", data.assignmentId)
       .order("created_at");
@@ -101,7 +103,10 @@ export const getStaffWriterConversation = createServerFn({ method: "GET" })
       .map((m) => m.id);
     if (undeliveredIds.length > 0) {
       const now = new Date().toISOString();
-      await supabase.from("assignment_writer_messages").update({ delivered_at: now }).in("id", undeliveredIds);
+      await supabase
+        .from("assignment_writer_messages")
+        .update({ delivered_at: now })
+        .in("id", undeliveredIds);
       for (const message of messages ?? []) {
         if (undeliveredIds.includes(message.id)) message.delivered_at = now;
       }
@@ -132,8 +137,9 @@ export const sendStaffWriterMessage = createServerFn({ method: "POST" })
     z
       .object({
         assignmentId: z.string().uuid(),
-        body: z.string().trim().max(4000),
+        body: z.string().trim().max(MAX_CHAT_MESSAGE_CHARACTERS),
         fileIds: z.array(z.string().uuid()).default([]),
+        replyToMessageId: z.string().uuid().nullable().default(null),
       })
       .refine((value) => Boolean(value.body) || value.fileIds.length > 0, {
         message: "Write a message or attach a file",
@@ -151,6 +157,20 @@ export const sendStaffWriterMessage = createServerFn({ method: "POST" })
     if (!assignment) throw new Error("Assignment not found");
     if (!assignment.assigned_writer_id)
       throw new Error("Assign a writer before sending a private message");
+
+    if (data.replyToMessageId) {
+      const { data: replyTarget, error: replyError } = await supabase
+        .from("assignment_writer_messages")
+        .select("id, deleted_at")
+        .eq("id", data.replyToMessageId)
+        .eq("assignment_id", data.assignmentId)
+        .eq("writer_id", assignment.assigned_writer_id)
+        .maybeSingle();
+      if (replyError) throw replyError;
+      if (!replyTarget || replyTarget.deleted_at) {
+        throw new Error("The message you are replying to is no longer available");
+      }
+    }
 
     if (data.fileIds.length > 0) {
       const { data: files, error: fileError } = await supabase
@@ -196,15 +216,18 @@ export const sendStaffWriterMessage = createServerFn({ method: "POST" })
         sender_name: staff.name,
         body: data.body || null,
         file_id: data.fileIds[0] ?? null,
+        reply_to_message_id: data.replyToMessageId,
       })
       .select("id")
       .single();
     if (error) throw error;
 
     if (data.fileIds.length > 1) {
-      const { error: junctionError } = await supabase.from("writer_message_files").insert(
-        data.fileIds.slice(1).map((fileId) => ({ message_id: message.id, file_id: fileId })),
-      );
+      const { error: junctionError } = await supabase
+        .from("writer_message_files")
+        .insert(
+          data.fileIds.slice(1).map((fileId) => ({ message_id: message.id, file_id: fileId })),
+        );
       if (junctionError) throw junctionError;
     }
 
@@ -212,6 +235,42 @@ export const sendStaffWriterMessage = createServerFn({ method: "POST" })
       assignment_id: data.assignmentId,
       event_type: "writer_message",
       description: `${staff.name} sent a private message to the writer`,
+      actor_type: "staff",
+      actor_name: staff.name,
+      visibility: "internal",
+    });
+    return { ok: true };
+  });
+
+export const deleteStaffWriterMessage = createServerFn({ method: "POST" })
+  .validator(z.object({ assignmentId: z.string().uuid(), messageId: z.string().uuid() }))
+  .handler(async ({ data }) => {
+    const { supabase, requireStaffUser } = await deps();
+    const staff = await requireStaffUser();
+    const { data: message, error: lookupError } = await supabase
+      .from("assignment_writer_messages")
+      .select("id, sender_type, deleted_at")
+      .eq("id", data.messageId)
+      .eq("assignment_id", data.assignmentId)
+      .maybeSingle();
+    if (lookupError) throw lookupError;
+    if (!message) throw new Error("Message not found");
+    if (message.sender_type !== "staff") throw new Error("You can delete only staff messages");
+    if (message.deleted_at) return { ok: true };
+
+    const { error } = await supabase
+      .from("assignment_writer_messages")
+      .update({ body: null, deleted_at: new Date().toISOString(), deleted_by_type: "staff" })
+      .eq("id", data.messageId)
+      .eq("assignment_id", data.assignmentId)
+      .eq("sender_type", "staff")
+      .is("deleted_at", null);
+    if (error) throw error;
+
+    await supabase.from("timeline_events").insert({
+      assignment_id: data.assignmentId,
+      event_type: "writer_message_deleted",
+      description: `${staff.name} deleted a private writer message for everyone`,
       actor_type: "staff",
       actor_name: staff.name,
       visibility: "internal",

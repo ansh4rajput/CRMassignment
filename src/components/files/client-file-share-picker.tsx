@@ -24,8 +24,8 @@ import {
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { formatBytes, formatDateTime } from "@/lib/format";
 import { cn } from "@/lib/utils";
+import { MAX_CHAT_FILE_SIZE } from "@/lib/chat-limits";
 
-const MAX_FILE_SIZE = 50 * 1024 * 1024;
 type FileFilter = "all" | "client" | "writer" | "staff";
 
 const FILTERS: Array<{ value: FileFilter; label: string }> = [
@@ -80,8 +80,8 @@ export function ClientFileSharePicker({
         toast.error(`${file.name} is empty`);
         continue;
       }
-      if (file.size > MAX_FILE_SIZE) {
-        toast.error(`${file.name} exceeds 50 MB`);
+      if (file.size > MAX_CHAT_FILE_SIZE) {
+        toast.error(`${file.name} exceeds 500 MB`);
         continue;
       }
       accepted.push(file);
@@ -261,7 +261,7 @@ export function ClientFileSharePicker({
               <div className="mt-1 text-xs text-muted-foreground">
                 {localFiles.length > 0
                   ? "Click to add more"
-                  : "PDF, DOCX, images, ZIP and other documents · Maximum 50 MB each"}
+                  : "PDF, DOCX, images, ZIP and other documents · Maximum 500 MB each"}
               </div>
             </button>
             {localFiles.length > 0 && (

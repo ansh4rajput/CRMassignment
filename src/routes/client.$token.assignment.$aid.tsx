@@ -7,6 +7,7 @@ import {
   clientSendMessage,
   clientGetFileUrl,
   clientMarkMessagesRead,
+  clientDeleteMessage,
 } from "@/lib/portal.functions";
 import { StatusBadge } from "@/components/status-badge";
 import { ChatPanel, type ChatAttachment } from "@/components/chat-panel";
@@ -34,6 +35,7 @@ function ClientAssignmentPage() {
   const sendMsg = useServerFn(clientSendMessage);
   const getUrl = useServerFn(clientGetFileUrl);
   const markRead = useServerFn(clientMarkMessagesRead);
+  const deleteMsg = useServerFn(clientDeleteMessage);
   const [tab, setTab] = useState("chat");
   const [uploading, setUploading] = useState(false);
   const fileInputRef = useRef<HTMLInputElement>(null);
@@ -54,7 +56,9 @@ function ClientAssignmentPage() {
 
   const { assignment, client, messages, files, timeline } = data;
   const lastEvent = timeline[timeline.length - 1];
-  const chatUnreadCount = messages.filter((m) => m.sender_type === "staff" && !m.read_at).length;
+  const chatUnreadCount = messages.filter(
+    (m) => m.sender_type === "staff" && !m.read_at && !m.deleted_at,
+  ).length;
 
   async function responseMessage(response: Response, fallback: string) {
     const text = await response.text().catch(() => "");
@@ -67,7 +71,10 @@ function ClientAssignmentPage() {
     }
   }
 
-  async function uploadClientFile(file: File): Promise<ChatAttachment> {
+  async function uploadClientFile(
+    file: File,
+    uploadPurpose: "file" | "chat" = "chat",
+  ): Promise<ChatAttachment> {
     const prepareResponse = await fetch("/api/upload", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
@@ -78,6 +85,7 @@ function ClientAssignmentPage() {
         fileName: file.name,
         fileSize: file.size,
         mimeType: file.type || null,
+        uploadPurpose,
       }),
     });
     if (!prepareResponse.ok) {
@@ -108,6 +116,7 @@ function ClientAssignmentPage() {
         fileSize: file.size,
         mimeType: file.type || null,
         storagePath: prepared.storagePath,
+        uploadPurpose,
       }),
     });
     if (!finalizeResponse.ok) {
@@ -151,7 +160,7 @@ function ClientAssignmentPage() {
   async function uploadFile(file: File) {
     setUploading(true);
     try {
-      await uploadClientFile(file);
+      await uploadClientFile(file, "file");
       await refetch();
       toast.success("Uploaded");
     } catch (err) {
@@ -214,10 +223,20 @@ function ClientAssignmentPage() {
               me={{ type: "client", name: client.name }}
               initialMessages={messages as never}
               refetch={refetch}
-              send={async (body, fileIds) => {
+              send={async (body, fileIds, replyToMessageId) => {
                 await sendMsg({
-                  data: { token, assignmentId: aid, body, fileIds: fileIds ?? [] },
+                  data: {
+                    token,
+                    assignmentId: aid,
+                    body,
+                    fileIds: fileIds ?? [],
+                    replyToMessageId: replyToMessageId ?? null,
+                  },
                 });
+              }}
+              deleteMessage={async (messageId) => {
+                await deleteMsg({ data: { token, assignmentId: aid, messageId } });
+                await refetch();
               }}
               uploadAttachment={uploadClientFile}
               onPreviewAttachment={previewChatAttachment}

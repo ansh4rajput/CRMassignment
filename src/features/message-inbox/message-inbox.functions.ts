@@ -52,6 +52,7 @@ type ClientMessageRecord = {
   file_id: string | null;
   read_at: string | null;
   created_at: string;
+  deleted_at: string | null;
 };
 
 type WriterMessageRecord = ClientMessageRecord;
@@ -69,7 +70,9 @@ export const getStaffMessageInbox = createServerFn({ method: "GET" })
       loadClients
         ? supabase
             .from("messages")
-            .select("id, assignment_id, sender_name, body, file_id, read_at, created_at")
+            .select(
+              "id, assignment_id, sender_name, body, file_id, read_at, deleted_at, created_at",
+            )
             .eq("sender_type", "client")
             .not("assignment_id", "is", null)
             .order("created_at", { ascending: false })
@@ -78,7 +81,9 @@ export const getStaffMessageInbox = createServerFn({ method: "GET" })
       loadWriters
         ? supabase
             .from("assignment_writer_messages")
-            .select("id, assignment_id, sender_name, body, file_id, read_at, created_at")
+            .select(
+              "id, assignment_id, sender_name, body, file_id, read_at, deleted_at, created_at",
+            )
             .eq("sender_type", "writer")
             .order("created_at", { ascending: false })
             .limit(500)
@@ -88,12 +93,14 @@ export const getStaffMessageInbox = createServerFn({ method: "GET" })
         .select("id", { count: "exact", head: true })
         .eq("sender_type", "client")
         .not("assignment_id", "is", null)
-        .is("read_at", null),
+        .is("read_at", null)
+        .is("deleted_at", null),
       supabase
         .from("assignment_writer_messages")
         .select("id", { count: "exact", head: true })
         .eq("sender_type", "writer")
-        .is("read_at", null),
+        .is("read_at", null)
+        .is("deleted_at", null),
     ]);
 
     for (const result of [clientResult, writerResult, unreadClientResult, unreadWriterResult]) {
@@ -128,8 +135,8 @@ export const getStaffMessageInbox = createServerFn({ method: "GET" })
         assignmentId: message.assignment_id,
         assignmentTitle: assignmentTitles.get(message.assignment_id) ?? "Deleted assignment",
         senderName: message.sender_name,
-        body: message.body,
-        hasAttachment: Boolean(message.file_id),
+        body: message.deleted_at ? "This message was deleted." : message.body,
+        hasAttachment: !message.deleted_at && Boolean(message.file_id),
         createdAt: message.created_at,
         readAt: message.read_at,
       }))

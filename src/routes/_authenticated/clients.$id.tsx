@@ -58,6 +58,7 @@ import {
   ExternalLink,
   Trash2,
   TriangleAlert,
+  UserRound,
 } from "lucide-react";
 import { toast } from "sonner";
 import {
@@ -196,6 +197,19 @@ function UserDetailPage() {
                   <span>·</span>
                   <span>{formatPrice(a.price, a.currency)}</span>
                   <PriorityBadge priority={a.priority} />
+                  <span
+                    className={`inline-flex min-w-0 items-center gap-1 rounded-full border px-2 py-0.5 font-medium ${
+                      a.writer_name
+                        ? "border-violet-200 bg-violet-100 text-violet-700 dark:border-violet-800 dark:bg-violet-950/60 dark:text-violet-300"
+                        : "border-border bg-muted text-muted-foreground"
+                    }`}
+                  >
+                    <UserRound className="size-3.5 shrink-0" />
+                    <span className="truncate">
+                      {a.writer_name ?? "Unassigned"}
+                      {a.writer_code ? ` (${a.writer_code})` : ""}
+                    </span>
+                  </span>
                 </div>
               </div>
               <div className="flex items-center gap-3">
@@ -292,7 +306,10 @@ function AssignmentRowMenu({
         </DropdownMenuContent>
       </DropdownMenu>
 
-      <AlertDialog open={isDeleteOpen} onOpenChange={(open) => !isDeleting && setIsDeleteOpen(open)}>
+      <AlertDialog
+        open={isDeleteOpen}
+        onOpenChange={(open) => !isDeleting && setIsDeleteOpen(open)}
+      >
         <AlertDialogContent
           className="max-w-sm text-center sm:text-center"
           onClick={(event) => event.stopPropagation()}

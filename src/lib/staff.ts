@@ -9,7 +9,12 @@ async function responseMessage(response: Response, fallback: string) {
   }
 }
 
-export async function uploadStaffFile(assignmentId: string, file: File, visibility: "shared" | "internal" = "shared") {
+export async function uploadStaffFile(
+  assignmentId: string,
+  file: File,
+  visibility: "shared" | "internal" = "shared",
+  uploadPurpose: "file" | "chat" = "file",
+) {
   const prepareResponse = await fetch("/api/upload", {
     method: "POST",
     headers: { "Content-Type": "application/json" },
@@ -20,6 +25,7 @@ export async function uploadStaffFile(assignmentId: string, file: File, visibili
       fileSize: file.size,
       mimeType: file.type || null,
       visibility,
+      uploadPurpose,
     }),
   });
   if (!prepareResponse.ok) {
@@ -49,6 +55,7 @@ export async function uploadStaffFile(assignmentId: string, file: File, visibili
       fileSize: file.size,
       mimeType: file.type || null,
       visibility,
+      uploadPurpose,
       storagePath: prepared.storagePath,
     }),
   });

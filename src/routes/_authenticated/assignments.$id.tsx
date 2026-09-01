@@ -9,6 +9,7 @@ import {
   getTimeline,
   updateAssignmentStatus,
   sendStaffMessage,
+  deleteStaffMessage,
   deleteAssignment as deleteAssignmentFn,
   updateAssignmentNotes,
   updateMessageWriterVisibility,
@@ -71,6 +72,7 @@ import { invalidateAssignmentDashboards } from "@/lib/dashboard-invalidation";
 import {
   getStaffWriterConversation,
   sendStaffWriterMessage,
+  deleteStaffWriterMessage,
   markWriterChatMessagesRead,
   type WriterConversationMessage,
 } from "@/lib/writer-chat.functions";
@@ -109,6 +111,7 @@ function AssignmentDetailPage() {
   const getTimelineFn = useServerFn(getTimeline);
   const doUpdateStatus = useServerFn(updateAssignmentStatus);
   const doSendMessage = useServerFn(sendStaffMessage);
+  const doDeleteStaffMessage = useServerFn(deleteStaffMessage);
   const doDeleteAssignment = useServerFn(deleteAssignmentFn);
   const doUpdateNotes = useServerFn(updateAssignmentNotes);
   const doUpdateChatVisibility = useServerFn(updateClientChatWriterVisibility);
@@ -118,6 +121,7 @@ function AssignmentDetailPage() {
   const doVerifySubmission = useServerFn(verifySubmissionWordCount);
   const getWriterConversation = useServerFn(getStaffWriterConversation);
   const doSendWriterMessage = useServerFn(sendStaffWriterMessage);
+  const doDeleteStaffWriterMessage = useServerFn(deleteStaffWriterMessage);
   const doMarkClientChatRead = useServerFn(markClientChatMessagesRead);
   const doMarkWriterChatRead = useServerFn(markWriterChatMessagesRead);
   const [isClientFilePickerOpen, setIsClientFilePickerOpen] = useState(false);
@@ -166,10 +170,10 @@ function AssignmentDetailPage() {
     staleTime: 8 * 60 * 1000,
   });
   const clientChatUnreadCount = messages.filter(
-    (m) => m.sender_type === "client" && !m.read_at,
+    (m) => m.sender_type === "client" && !m.read_at && !m.deleted_at,
   ).length;
   const writerChatUnreadCount = writerMessages.filter(
-    (m) => m.sender_type === "writer" && !m.read_at,
+    (m) => m.sender_type === "writer" && !m.read_at && !m.deleted_at,
   ).length;
 
   const { data: files = [], refetch: refetchFiles } = useQuery({
@@ -210,11 +214,27 @@ function AssignmentDetailPage() {
     }
   }
 
-  async function sendMessage(body: string, fileIds?: string[]) {
-    await doSendMessage({ data: { assignmentId: id, body, fileIds: fileIds ?? [] } });
+  async function sendMessage(body: string, fileIds?: string[], replyToMessageId?: string | null) {
+    await doSendMessage({
+      data: {
+        assignmentId: id,
+        body,
+        fileIds: fileIds ?? [],
+        replyToMessageId: replyToMessageId ?? null,
+      },
+    });
     await Promise.all([
       refetchFiles(),
       qc.invalidateQueries({ queryKey: ["assignment-timeline", id] }),
+    ]);
+  }
+
+  async function deleteClientChatMessage(messageId: string) {
+    await doDeleteStaffMessage({ data: { assignmentId: id, messageId } });
+    await Promise.all([
+      refetchMessages(),
+      qc.invalidateQueries({ queryKey: ["assignment-timeline", id] }),
+      qc.invalidateQueries({ queryKey: ["staff-message-inbox"] }),
     ]);
   }
 
@@ -224,7 +244,7 @@ function AssignmentDetailPage() {
   }
 
   async function uploadClientChatAttachment(file: File): Promise<ChatAttachment> {
-    const uploaded = (await uploadStaffFile(id, file, "internal")) as {
+    const uploaded = (await uploadStaffFile(id, file, "internal", "chat")) as {
       id: string;
       fileName: string;
       fileSize: number;
@@ -261,13 +281,33 @@ function AssignmentDetailPage() {
     await qc.invalidateQueries({ queryKey: ["staff-message-inbox"] });
   }
 
-  async function sendWriterMessage(body: string, fileIds?: string[]) {
-    await doSendWriterMessage({ data: { assignmentId: id, body, fileIds: fileIds ?? [] } });
+  async function sendWriterMessage(
+    body: string,
+    fileIds?: string[],
+    replyToMessageId?: string | null,
+  ) {
+    await doSendWriterMessage({
+      data: {
+        assignmentId: id,
+        body,
+        fileIds: fileIds ?? [],
+        replyToMessageId: replyToMessageId ?? null,
+      },
+    });
     qc.invalidateQueries({ queryKey: ["assignment-timeline", id] });
   }
 
+  async function deleteWriterChatMessage(messageId: string) {
+    await doDeleteStaffWriterMessage({ data: { assignmentId: id, messageId } });
+    await Promise.all([
+      refetchWriterMessages(),
+      qc.invalidateQueries({ queryKey: ["assignment-timeline", id] }),
+      qc.invalidateQueries({ queryKey: ["staff-message-inbox"] }),
+    ]);
+  }
+
   async function uploadWriterChatAttachment(file: File) {
-    const uploaded = (await uploadStaffFile(id, file, "internal")) as {
+    const uploaded = (await uploadStaffFile(id, file, "internal", "chat")) as {
       id: string;
       fileName: string;
       fileSize: number;
@@ -558,6 +598,7 @@ function AssignmentDetailPage() {
           <ChatPanel
             me={{ type: "staff", name: staffName }}
             send={sendMessage}
+            deleteMessage={deleteClientChatMessage}
             initialMessages={messages}
             refetch={refetchMessages}
             uploadAttachment={uploadClientChatAttachment}
@@ -591,6 +632,7 @@ function AssignmentDetailPage() {
             <ChatPanel
               me={{ type: "staff", name: staffName }}
               send={sendWriterMessage}
+              deleteMessage={deleteWriterChatMessage}
               initialMessages={writerMessages}
               refetch={refetchWriterMessages}
               uploadAttachment={uploadWriterChatAttachment}

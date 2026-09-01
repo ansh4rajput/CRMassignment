@@ -41,6 +41,7 @@ import {
 } from "@/components/ui/dropdown-menu";
 import { Textarea } from "@/components/ui/textarea";
 import { OfficeFilePreview } from "@/components/office-file-preview";
+import { MAX_STANDARD_FILE_SIZE } from "@/lib/chat-limits";
 
 export type FileItem = {
   id: string;
@@ -230,7 +231,13 @@ function FileRow({
   );
 }
 
-function ShareBadgeMenu({ file, onOpenShare }: { file: FileItem; onOpenShare: (file: FileItem) => void }) {
+function ShareBadgeMenu({
+  file,
+  onOpenShare,
+}: {
+  file: FileItem;
+  onOpenShare: (file: FileItem) => void;
+}) {
   const isShared = file.visibility === "shared";
   return (
     <DropdownMenu>
@@ -518,8 +525,8 @@ export function FilesPanel({
       setUploading(true);
       try {
         for (const f of accepted) {
-          if (f.size > 50 * 1024 * 1024) {
-            toast.error(`${f.name} exceeds 50 MB`);
+          if (f.size > MAX_STANDARD_FILE_SIZE) {
+            toast.error(`${f.name} exceeds 500 MB`);
             continue;
           }
           await onUpload(f);
@@ -644,7 +651,7 @@ export function FilesPanel({
               {isDragActive ? "Drop to upload" : uploadLabel}
             </p>
             <p className="mt-1 text-xs text-muted-foreground">
-              PDF, DOCX, images, ZIP · up to 50 MB
+              PDF, DOCX, images, ZIP · up to 500 MB
             </p>
           </div>
         )}
@@ -832,7 +839,9 @@ export function FilesPanel({
             <>
               <DialogHeader>
                 <DialogTitle>Share file to client</DialogTitle>
-                <DialogDescription>You are about to share this file with the client.</DialogDescription>
+                <DialogDescription>
+                  You are about to share this file with the client.
+                </DialogDescription>
               </DialogHeader>
               <div className="flex items-center gap-3 rounded-xl border border-border bg-muted/40 p-3">
                 <div className="grid size-9 shrink-0 place-items-center rounded-lg bg-accent">
@@ -849,7 +858,9 @@ export function FilesPanel({
                 </div>
               </div>
               <div className="space-y-1.5">
-                <label className="text-sm font-medium">Add a message for the client (optional)</label>
+                <label className="text-sm font-medium">
+                  Add a message for the client (optional)
+                </label>
                 <Textarea
                   rows={3}
                   maxLength={500}

@@ -1,0 +1,4 @@
+export const MAX_CHAT_MESSAGE_CHARACTERS = 12_000;
+export const MAX_CHAT_FILE_SIZE = 500 * 1024 * 1024;
+export const MAX_STANDARD_FILE_SIZE = 500 * 1024 * 1024;
+export const MAX_MARKS_FILE_SIZE = 10 * 1024 * 1024;
