@@ -8,7 +8,14 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Checkbox } from "@/components/ui/checkbox";
-import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger, DialogFooter } from "@/components/ui/dialog";
+import {
+  Dialog,
+  DialogContent,
+  DialogHeader,
+  DialogTitle,
+  DialogTrigger,
+  DialogFooter,
+} from "@/components/ui/dialog";
 import {
   AlertDialog,
   AlertDialogAction,
@@ -103,9 +110,7 @@ function ClientsPage() {
       toast.success(`Deleted ${succeeded.length} client${succeeded.length === 1 ? "" : "s"}`);
     } else {
       const skippedList = failed.map((f) => `${f.name} (${f.reason})`).join(", ");
-      toast.error(
-        `Deleted ${succeeded.length} of ${targets.length}. Skipped: ${skippedList}`,
-      );
+      toast.error(`Deleted ${succeeded.length} of ${targets.length}. Skipped: ${skippedList}`);
     }
   }
 
@@ -148,11 +153,7 @@ function ClientsPage() {
             <Button variant="outline" size="sm" onClick={() => setSelectedIds(new Set())}>
               <X className="size-3.5" /> Clear
             </Button>
-            <Button
-              variant="destructive"
-              size="sm"
-              onClick={() => setIsBulkDeleteOpen(true)}
-            >
+            <Button variant="destructive" size="sm" onClick={() => setIsBulkDeleteOpen(true)}>
               <Trash2 className="size-3.5" /> Delete selected
             </Button>
           </div>
@@ -166,7 +167,9 @@ function ClientsPage() {
           </div>
         ) : filtered.length === 0 ? (
           <div className="p-12 text-center">
-            <p className="text-sm text-muted-foreground">{q ? "No matches." : "No clients yet. Add your first one."}</p>
+            <p className="text-sm text-muted-foreground">
+              {q ? "No matches." : "No clients yet. Add your first one."}
+            </p>
           </div>
         ) : (
           <>
@@ -176,7 +179,11 @@ function ClientsPage() {
                 <thead className="bg-muted/40 text-xs uppercase tracking-wide text-muted-foreground">
                   <tr>
                     <th className="w-10 px-5 py-3 text-left">
-                      <Checkbox checked={allSelected} onCheckedChange={toggleSelectAll} aria-label="Select all" />
+                      <Checkbox
+                        checked={allSelected}
+                        onCheckedChange={toggleSelectAll}
+                        aria-label="Select all"
+                      />
                     </th>
                     <th className="px-5 py-3 text-left">Name</th>
                     <th className="px-5 py-3 text-left">Phone</th>
@@ -197,12 +204,16 @@ function ClientsPage() {
                         />
                       </td>
                       <td className="px-5 py-3.5 font-medium">
-                        <Link to="/clients/$id" params={{ id: c.id }}>{c.name}</Link>
+                        <Link to="/clients/$id" params={{ id: c.id }}>
+                          {c.name}
+                        </Link>
                       </td>
                       <td className="px-5 py-3.5 text-muted-foreground">{c.phone}</td>
                       <td className="px-5 py-3.5 text-muted-foreground">{c.email ?? "—"}</td>
                       <td className="px-5 py-3.5">{c.assignment_count}</td>
-                      <td className="px-5 py-3.5 text-muted-foreground">{formatDate(c.created_at)}</td>
+                      <td className="px-5 py-3.5 text-muted-foreground">
+                        {formatDate(c.created_at)}
+                      </td>
                       <td className="px-5 py-3.5 text-right">
                         <UserActionsMenu user={c} />
                       </td>
@@ -236,13 +247,18 @@ function ClientsPage() {
         )}
       </div>
 
-      <AlertDialog open={isBulkDeleteOpen} onOpenChange={(open) => !isBulkDeleting && setIsBulkDeleteOpen(open)}>
+      <AlertDialog
+        open={isBulkDeleteOpen}
+        onOpenChange={(open) => !isBulkDeleting && setIsBulkDeleteOpen(open)}
+      >
         <AlertDialogContent className="max-w-sm text-center sm:text-center">
           <div className="mx-auto grid size-11 place-items-center rounded-full bg-destructive/10 text-destructive">
             <TriangleAlert className="size-6" />
           </div>
           <AlertDialogHeader className="text-center sm:text-center">
-            <AlertDialogTitle>Delete {selectedIds.size} client{selectedIds.size === 1 ? "" : "s"}?</AlertDialogTitle>
+            <AlertDialogTitle>
+              Delete {selectedIds.size} client{selectedIds.size === 1 ? "" : "s"}?
+            </AlertDialogTitle>
             <AlertDialogDescription>
               This cannot be undone. Each client&apos;s account, portal access, and general chat
               will be permanently deleted.
@@ -288,11 +304,18 @@ function NewClientDialog({ onCreated }: { onCreated: () => void }) {
     e.preventDefault();
     setLoading(true);
     try {
+      const trimmedEmail = email.trim();
       const client = await doCreateClient({
-        data: { name: name.trim(), phone: phone.trim(), email: email.trim() || null },
+        data: { name: name.trim(), phone: phone.trim(), email: trimmedEmail || null },
       });
       setCreatedToken(client.client_token);
-      toast.success("Client created");
+      if (!trimmedEmail) {
+        toast.success("Client created. Add an email to send the portal link automatically.");
+      } else if (client.emailSent) {
+        toast.success(`Client created. Portal link emailed to ${trimmedEmail}.`);
+      } else {
+        toast.warning("Client created, but the portal link email could not be sent.");
+      }
     } catch (err) {
       toast.error(err instanceof Error ? err.message : "Failed");
     } finally {
@@ -307,7 +330,9 @@ function NewClientDialog({ onCreated }: { onCreated: () => void }) {
       </DialogHeader>
       {createdToken ? (
         <div className="space-y-4">
-          <p className="text-sm text-muted-foreground">Share this link privately with the client. No sign-up needed.</p>
+          <p className="text-sm text-muted-foreground">
+            Share this link privately with the client. No sign-up needed.
+          </p>
           <div className="rounded-xl border border-border bg-muted/40 p-3 font-mono text-xs break-all">
             {clientPortalUrl(createdToken)}
           </div>
@@ -322,26 +347,47 @@ function NewClientDialog({ onCreated }: { onCreated: () => void }) {
             >
               <Copy className="mr-1.5 size-4" /> Copy link
             </Button>
-            <Button className="rounded-full" onClick={onCreated}>Done</Button>
+            <Button className="rounded-full" onClick={onCreated}>
+              Done
+            </Button>
           </DialogFooter>
         </div>
       ) : (
         <form onSubmit={save} className="space-y-4">
           <div className="space-y-2">
             <Label htmlFor="name">Name</Label>
-            <Input id="name" required value={name} onChange={(e) => setName(e.target.value)} className="h-11 rounded-xl" />
+            <Input
+              id="name"
+              required
+              value={name}
+              onChange={(e) => setName(e.target.value)}
+              className="h-11 rounded-xl"
+            />
           </div>
           <div className="space-y-2">
             <Label htmlFor="phone">Phone</Label>
-            <Input id="phone" required value={phone} onChange={(e) => setPhone(e.target.value)} className="h-11 rounded-xl" />
+            <Input
+              id="phone"
+              required
+              value={phone}
+              onChange={(e) => setPhone(e.target.value)}
+              className="h-11 rounded-xl"
+            />
           </div>
           <div className="space-y-2">
             <Label htmlFor="email">Email (optional)</Label>
-            <Input id="email" type="email" value={email} onChange={(e) => setEmail(e.target.value)} className="h-11 rounded-xl" />
+            <Input
+              id="email"
+              type="email"
+              value={email}
+              onChange={(e) => setEmail(e.target.value)}
+              className="h-11 rounded-xl"
+            />
           </div>
           <DialogFooter>
             <Button type="submit" disabled={loading} className="h-11 w-full rounded-full">
-              {loading && <Loader2 className="mr-2 size-4 animate-spin" />} Create client & generate link
+              {loading && <Loader2 className="mr-2 size-4 animate-spin" />} Create client & generate
+              link
             </Button>
           </DialogFooter>
         </form>

@@ -157,7 +157,13 @@ function WriterDetailPage() {
                   const link = writerPortalUrl(result.portalToken);
                   setNewLink(link);
                   await navigator.clipboard.writeText(link);
-                  toast.success("New link generated and copied");
+                  if (result.emailSent) {
+                    toast.success("New link generated, copied, and emailed to the writer");
+                  } else {
+                    toast.warning(
+                      "New link generated and copied, but the email could not be sent — share it manually.",
+                    );
+                  }
                 } catch (error) {
                   toast.error(error instanceof Error ? error.message : "Failed");
                 } finally {
@@ -207,9 +213,17 @@ function WriterDetailPage() {
             onClick={async () => {
               setSaving(true);
               try {
-                await resetPassword({ data: { id, accessPassword: newPassword } });
+                const result = await resetPassword({
+                  data: { id, accessPassword: newPassword },
+                });
                 setNewPassword("");
-                toast.success("Access password reset");
+                if (result.emailSent) {
+                  toast.success("Access password reset and emailed to the writer");
+                } else {
+                  toast.warning(
+                    "Access password reset, but the email could not be sent — share it manually.",
+                  );
+                }
               } catch (error) {
                 toast.error(error instanceof Error ? error.message : "Failed");
               } finally {

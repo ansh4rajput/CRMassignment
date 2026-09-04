@@ -56,7 +56,11 @@ export function WriterForm({ onCreated, onDone }: { onCreated: () => void; onDon
         portalToken: result.portalToken,
       });
       onCreated();
-      toast.success("Writer created");
+      if (result.emailSent) {
+        toast.success(`Writer created. Portal link and password emailed to ${email.trim()}.`);
+      } else {
+        toast.warning("Writer created, but the welcome email could not be sent.");
+      }
     } catch (error) {
       console.error("Create Writer request failed", error);
       toast.error(getErrorMessage(error));
