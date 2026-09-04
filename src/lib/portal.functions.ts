@@ -18,7 +18,7 @@ async function serverDeps() {
   return { supabase, storage };
 }
 
-async function requireClient(token: string) {
+export async function requireClient(token: string) {
   const { supabase } = await serverDeps();
   const { data: client } = await supabase
     .from("clients")
@@ -260,6 +260,18 @@ export const clientSendMessage = createServerFn({ method: "POST" })
       actor_type: "client",
       actor_name: client.name,
       visibility: "shared",
+    });
+
+    const { notificationPreview, notifyStaff } = await import("@/lib/push-notifications.server");
+    await notifyStaff({
+      title: `New client message from ${client.name}`,
+      body: notificationPreview(
+        data.body,
+        data.fileIds.length > 0 ? "The client attached a new document" : assignment.title,
+      ),
+      url: `/assignments/${assignment.id}?tab=chat`,
+      tag: `client-message-${assignment.id}`,
+      category: "client_message",
     });
     return { ok: true };
   });

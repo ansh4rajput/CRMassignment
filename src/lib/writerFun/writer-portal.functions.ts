@@ -57,7 +57,7 @@ async function findWriterByToken(token: string) {
   return writer;
 }
 
-async function requireWriterPortalAccess(token: string) {
+export async function requireWriterPortalAccess(token: string) {
   const writer = await findWriterByToken(token);
 
   if (writer.portal_password_hash) {
@@ -106,7 +106,8 @@ export const getWriterPortalHome = createServerFn({
               assessment_type,
               deadline,
               created_at,
-              client_id
+              client_id,
+              client_chat_visible_to_writer
             `,
           )
           .eq("assigned_writer_id", writer.id)
@@ -119,6 +120,57 @@ export const getWriterPortalHome = createServerFn({
     }
 
     const assignments = assignmentResult.data ?? [];
+
+    const assignmentIds = assignments.map((assignment) => assignment.id);
+    const sharedAssignmentIds = assignments
+      .filter((assignment) => assignment.client_chat_visible_to_writer)
+      .map((assignment) => assignment.id);
+
+    const [adminUnreadResult, clientUnreadResult] = locked
+      ? [
+          { data: [], error: null },
+          { data: [], error: null },
+        ]
+      : await Promise.all([
+          assignmentIds.length > 0
+            ? supabase
+                .from("assignment_writer_messages")
+                .select("assignment_id")
+                .eq("writer_id", writer.id)
+                .eq("sender_type", "staff")
+                .in("assignment_id", assignmentIds)
+                .is("read_at", null)
+                .is("deleted_at", null)
+            : Promise.resolve({ data: [], error: null }),
+          sharedAssignmentIds.length > 0
+            ? supabase
+                .from("messages")
+                .select("assignment_id")
+                .in("assignment_id", sharedAssignmentIds)
+                .eq("visible_to_writer", true)
+                .is("writer_seen_at", null)
+                .is("deleted_at", null)
+            : Promise.resolve({ data: [], error: null }),
+        ]);
+
+    if (adminUnreadResult.error) throw adminUnreadResult.error;
+    if (clientUnreadResult.error) throw clientUnreadResult.error;
+
+    const adminUnreadCounts = new Map<string, number>();
+    for (const message of adminUnreadResult.data ?? []) {
+      adminUnreadCounts.set(
+        message.assignment_id,
+        (adminUnreadCounts.get(message.assignment_id) ?? 0) + 1,
+      );
+    }
+
+    const clientUnreadCounts = new Map<string, number>();
+    for (const message of clientUnreadResult.data ?? []) {
+      clientUnreadCounts.set(
+        message.assignment_id,
+        (clientUnreadCounts.get(message.assignment_id) ?? 0) + 1,
+      );
+    }
 
     const clientIds = [...new Set(assignments.map((assignment) => assignment.client_id))];
 
@@ -148,17 +200,25 @@ export const getWriterPortalHome = createServerFn({
 
       locked,
 
-      assignments: assignments.map((assignment) => ({
-        id: assignment.id,
-        title: assignment.title,
-        status: assignment.status,
-        priority: assignment.priority,
-        word_count: assignment.word_count == null ? null : Number(assignment.word_count),
-        assessment_type: assignment.assessment_type as AssessmentType,
-        deadline: assignment.deadline,
-        created_at: assignment.created_at,
-        client_name: clientNames.get(assignment.client_id) ?? null,
-      })),
+      assignments: assignments.map((assignment) => {
+        const adminUnreadCount = adminUnreadCounts.get(assignment.id) ?? 0;
+        const clientUnreadCount = clientUnreadCounts.get(assignment.id) ?? 0;
+
+        return {
+          id: assignment.id,
+          title: assignment.title,
+          status: assignment.status,
+          priority: assignment.priority,
+          word_count: assignment.word_count == null ? null : Number(assignment.word_count),
+          assessment_type: assignment.assessment_type as AssessmentType,
+          deadline: assignment.deadline,
+          created_at: assignment.created_at,
+          client_name: clientNames.get(assignment.client_id) ?? null,
+          admin_unread_count: adminUnreadCount,
+          client_unread_count: clientUnreadCount,
+          unread_count: adminUnreadCount + clientUnreadCount,
+        };
+      }),
     };
   });
 
@@ -909,7 +969,7 @@ export const sendWriterPrivateMessage = createServerFn({ method: "POST" })
     const { supabase } = await serverDeps();
     const { data: assignment, error: assignmentError } = await supabase
       .from("assignments")
-      .select("id")
+      .select("id, title")
       .eq("id", data.assignmentId)
       .eq("assigned_writer_id", writer.id)
       .maybeSingle();
@@ -976,6 +1036,18 @@ export const sendWriterPrivateMessage = createServerFn({ method: "POST" })
       actor_type: "writer",
       actor_name: writer.name,
       visibility: "internal",
+    });
+
+    const { notificationPreview, notifyStaff } = await import("@/lib/push-notifications.server");
+    await notifyStaff({
+      title: `New writer message from ${writer.name}`,
+      body: notificationPreview(
+        data.body,
+        data.fileIds.length > 0 ? "The writer attached a new file" : assignment.title,
+      ),
+      url: `/assignments/${assignment.id}?tab=writer-chat`,
+      tag: `writer-message-${assignment.id}`,
+      category: "writer_message",
     });
     return { ok: true };
   });

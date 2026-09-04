@@ -1,13 +1,11 @@
 import type { ReactNode } from "react";
 import { Link, useRouterState } from "@tanstack/react-router";
-import {
-  FolderKanban,
-  LayoutDashboard,
-  LockKeyhole,
-  WholeWord,
-} from "lucide-react";
+import { FolderKanban, LayoutDashboard, LockKeyhole, WholeWord } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
+import { PortalMessageInboxMenu } from "@/components/portal-message-inbox-menu";
+import { ThemeMenu } from "@/components/theme-menu";
+import { PushNotificationManager } from "@/components/push-notification-manager";
 
 export function WriterShell({
   token,
@@ -49,6 +47,7 @@ export function WriterShell({
 
   return (
     <div className="min-h-screen bg-background">
+      <PushNotificationManager role="writer" token={token} />
       <aside className="fixed inset-y-0 left-0 hidden w-64 flex-col border-r border-border bg-sidebar md:flex">
         <div className="flex h-16 items-center gap-3 px-5">
           <div className="grid size-9 place-items-center rounded-xl bg-primary text-primary-foreground">
@@ -73,8 +72,7 @@ export function WriterShell({
                   : `/writer/${token}/word-count`;
 
             const active = item.exact
-              ? pathname === destination ||
-                pathname === `${destination}/`
+              ? pathname === destination || pathname === `${destination}/`
               : pathname.startsWith(destination);
 
             const Icon = item.icon;
@@ -99,11 +97,7 @@ export function WriterShell({
         </nav>
 
         <div className="border-t border-border p-4">
-          <Button
-            variant="ghost"
-            className="w-full justify-start gap-2"
-            onClick={onLock}
-          >
+          <Button variant="ghost" className="w-full justify-start gap-2" onClick={onLock}>
             <LockKeyhole className="size-4" />
             Lock Portal
           </Button>
@@ -118,15 +112,21 @@ export function WriterShell({
           </div>
         </div>
 
-        <Button variant="ghost" size="sm" onClick={onLock}>
-          <LockKeyhole className="size-4" />
-        </Button>
+        <div className="flex items-center gap-2">
+          <PortalMessageInboxMenu role="writer" token={token} />
+          <ThemeMenu />
+          <Button variant="ghost" size="sm" onClick={onLock}>
+            <LockKeyhole className="size-4" />
+          </Button>
+        </div>
       </header>
 
       <main className="md:pl-64">
-        <div className="mx-auto max-w-6xl px-4 py-6 md:px-8 md:py-10">
-          {children}
+        <div className="mx-auto hidden max-w-6xl items-center justify-end gap-2 px-8 pt-5 md:flex">
+          <PortalMessageInboxMenu role="writer" token={token} />
+          <ThemeMenu />
         </div>
+        <div className="mx-auto max-w-6xl px-4 py-6 md:px-8 md:pb-10 md:pt-4">{children}</div>
       </main>
     </div>
   );

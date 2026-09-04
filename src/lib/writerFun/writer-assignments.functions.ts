@@ -131,7 +131,7 @@ export const assignWriterToAssignment = createServerFn({ method: "POST" })
         supabase.from("writers").select("id, name, status").eq("id", data.writerId).maybeSingle(),
         supabase
           .from("assignments")
-          .select("assigned_writer_id, word_count, assessment_type")
+          .select("title, assigned_writer_id, word_count, assessment_type")
           .eq("id", data.assignmentId)
           .maybeSingle(),
       ]);
@@ -233,6 +233,17 @@ export const assignWriterToAssignment = createServerFn({ method: "POST" })
       visibility: "internal",
     });
 
+    const { notifyWriter } = await import("@/lib/push-notifications.server");
+    await notifyWriter(writer.id, data.assignmentId, {
+      title: isInitialAssignment || isReassignment ? "New assignment" : "Assignment updated",
+      body:
+        isInitialAssignment || isReassignment
+          ? `You were assigned: ${currentAssignment.title}`
+          : `Your access or requirements changed: ${currentAssignment.title}`,
+      tag: `writer-assignment-${data.assignmentId}`,
+      category: "assignment",
+    });
+
     return { ok: true };
   });
 
@@ -252,7 +263,7 @@ export const quickAssignWriterToAssignment = createServerFn({ method: "POST" })
         supabase.from("writers").select("id, name, status").eq("id", data.writerId).maybeSingle(),
         supabase
           .from("assignments")
-          .select("assigned_writer_id, word_count, assessment_type")
+          .select("title, assigned_writer_id, word_count, assessment_type")
           .eq("id", data.assignmentId)
           .maybeSingle(),
       ]);
@@ -305,6 +316,17 @@ export const quickAssignWriterToAssignment = createServerFn({ method: "POST" })
       visibility: "internal",
     });
 
+    const { notifyWriter } = await import("@/lib/push-notifications.server");
+    await notifyWriter(writer.id, data.assignmentId, {
+      title: isInitialAssignment || isReassignment ? "New assignment" : "Assignment updated",
+      body:
+        isInitialAssignment || isReassignment
+          ? `You were assigned: ${currentAssignment.title}`
+          : `Your assignment was updated: ${currentAssignment.title}`,
+      tag: `writer-assignment-${data.assignmentId}`,
+      category: "assignment",
+    });
+
     return { ok: true };
   });
 
@@ -321,7 +343,7 @@ export const updateWriterFileAccess = createServerFn({ method: "POST" })
 
     const { data: assignment, error: assignmentError } = await supabase
       .from("assignments")
-      .select("assigned_writer_id")
+      .select("title, assigned_writer_id")
       .eq("id", data.assignmentId)
       .maybeSingle();
     if (assignmentError) throw assignmentError;
@@ -352,6 +374,17 @@ export const updateWriterFileAccess = createServerFn({ method: "POST" })
       );
       if (insertError) throw insertError;
     }
+
+    const { notifyWriter } = await import("@/lib/push-notifications.server");
+    await notifyWriter(assignment.assigned_writer_id, data.assignmentId, {
+      title: "Assignment files updated",
+      body:
+        verifiedFileIds.length > 0
+          ? `${verifiedFileIds.length} file${verifiedFileIds.length === 1 ? " is" : "s are"} now available for ${assignment.title}`
+          : `File access was updated for ${assignment.title}`,
+      tag: `writer-files-${data.assignmentId}`,
+      category: "file",
+    });
 
     return { ok: true };
   });

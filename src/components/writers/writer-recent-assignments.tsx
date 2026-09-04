@@ -1,7 +1,5 @@
 import { Link } from "@tanstack/react-router";
-import type {
-  WriterAssignmentSummary,
-} from "@/lib/writerFun/writers.types";
+import type { WriterAssignmentSummary } from "@/lib/writerFun/writers.types";
 import { WriterAssignmentCard } from "@/components/writers/writer-assignment-card";
 
 export function WriterRecentAssignments({
@@ -15,12 +13,8 @@ export function WriterRecentAssignments({
     <section className="space-y-4">
       <div className="flex items-center justify-between gap-3">
         <div>
-          <h2 className="text-lg font-semibold">
-            Recent assignments
-          </h2>
-          <p className="text-sm text-muted-foreground">
-            Your most recently assigned work.
-          </p>
+          <h2 className="text-lg font-semibold">Recent assignments</h2>
+          <p className="text-sm text-muted-foreground">Your most recently assigned work.</p>
         </div>
 
         <Link
@@ -37,13 +31,9 @@ export function WriterRecentAssignments({
           No assignments are currently assigned to you.
         </div>
       ) : (
-        <div className="grid gap-4 md:grid-cols-2">
+        <div className="space-y-3">
           {assignments.map((assignment) => (
-            <WriterAssignmentCard
-              key={assignment.id}
-              token={token}
-              assignment={assignment}
-            />
+            <WriterAssignmentCard key={assignment.id} token={token} assignment={assignment} />
           ))}
         </div>
       )}

@@ -27,8 +27,14 @@ import { Button } from "@/components/ui/button";
 import { formatDate } from "@/lib/format";
 import type { FileRow } from "@/lib/assignments.functions";
 import { uploadWriterFileDirect } from "@/lib/writer-direct-upload";
+import { PortalMessageInboxMenu } from "@/components/portal-message-inbox-menu";
+import { ThemeMenu } from "@/components/theme-menu";
+import { z } from "zod";
+
+const writerAssignmentTabSchema = z.enum(["chat", "admin-chat", "documents", "submissions"]);
 
 export const Route = createFileRoute("/writer/$token/assignment/$aid")({
+  validateSearch: z.object({ tab: writerAssignmentTabSchema.optional().catch(undefined) }),
   ssr: false,
   head: () => ({
     meta: [
@@ -41,6 +47,9 @@ export const Route = createFileRoute("/writer/$token/assignment/$aid")({
 
 function WriterAssignmentPage() {
   const { token, aid } = Route.useParams();
+  const { tab: requestedTab } = Route.useSearch();
+  const navigate = Route.useNavigate();
+  const activeTab = requestedTab ?? "chat";
   const getAssignment = useServerFn(getWriterPortalAssignment);
   const getFileUrl = useServerFn(getWriterFileUrl);
   const getPrivateConversation = useServerFn(getWriterPrivateConversation);
@@ -332,13 +341,19 @@ function WriterAssignmentPage() {
     <div className="min-h-screen bg-background pb-12">
       <header className="border-b border-border bg-background/80 backdrop-blur">
         <div className="mx-auto max-w-4xl px-4 py-4">
-          <Link
-            to="/writer/$token"
-            params={{ token }}
-            className="inline-flex items-center gap-1.5 text-sm text-muted-foreground hover:text-foreground"
-          >
-            <ArrowLeft className="size-4" /> Back to assignments
-          </Link>
+          <div className="flex items-center justify-between gap-3">
+            <Link
+              to="/writer/$token"
+              params={{ token }}
+              className="inline-flex items-center gap-1.5 text-sm text-muted-foreground hover:text-foreground"
+            >
+              <ArrowLeft className="size-4" /> Back to assignments
+            </Link>
+            <div className="flex items-center gap-2">
+              <PortalMessageInboxMenu role="writer" token={token} />
+              <ThemeMenu />
+            </div>
+          </div>
           <div className="mt-4 flex flex-wrap items-start justify-between gap-3">
             <div>
               <h1 className="text-2xl font-semibold tracking-tight">{data.assignment.title}</h1>
@@ -398,7 +413,15 @@ function WriterAssignmentPage() {
           </div>
         )}
 
-        <Tabs defaultValue="chat">
+        <Tabs
+          value={activeTab}
+          onValueChange={(tab) =>
+            void navigate({
+              search: { tab: writerAssignmentTabSchema.parse(tab) },
+              replace: true,
+            })
+          }
+        >
           <TabsList className="grid h-auto w-full grid-cols-2 rounded-2xl bg-muted p-1 sm:grid-cols-4">
             <TabsTrigger value="chat" className="relative rounded-full">
               Client Requirements

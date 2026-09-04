@@ -8,6 +8,8 @@ import { ClientBottomNav } from "@/components/client-bottom-nav";
 import { Input } from "@/components/ui/input";
 import { formatDate, formatPrice } from "@/lib/format";
 import { ArrowRight, Loader2, PieChart, BarChart3, FileText, Search } from "lucide-react";
+import { PortalMessageInboxMenu } from "@/components/portal-message-inbox-menu";
+import { ThemeMenu } from "@/components/theme-menu";
 
 export const Route = createFileRoute("/client/$token/")({
   ssr: false,
@@ -79,6 +81,10 @@ function ClientPortalPage() {
               <div className="text-sm font-semibold">Assignment CRM</div>
               <div className="text-xs text-muted-foreground">Your workspace</div>
             </div>
+          </div>
+          <div className="flex items-center gap-2">
+            <PortalMessageInboxMenu role="client" token={token} />
+            <ThemeMenu />
           </div>
         </div>
       </header>
@@ -164,7 +170,9 @@ function ClientPortalPage() {
                       <span
                         className={`font-medium ${a.remainingDue > 0 ? "text-warning-foreground" : "text-success"}`}
                       >
-                        {a.remainingDue > 0 ? formatPrice(a.remainingDue, a.currency) : "Paid in full"}
+                        {a.remainingDue > 0
+                          ? formatPrice(a.remainingDue, a.currency)
+                          : "Paid in full"}
                       </span>
                     </div>
                   )}
