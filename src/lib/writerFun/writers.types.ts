@@ -31,6 +31,9 @@ export interface WriterAssignmentSummary {
   word_count?: number | null;
   assessment_type?: AssessmentType;
   client_name?: string | null;
+  admin_unread_count: number;
+  client_unread_count: number;
+  unread_count: number;
 }
 
 export interface WriterOption {

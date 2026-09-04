@@ -314,6 +314,16 @@ export const createAssignment = createServerFn({ method: "POST" })
       visibility: "shared",
     });
 
+    if (writer) {
+      const { notifyWriter } = await import("@/lib/push-notifications.server");
+      await notifyWriter(writer.id, assignment.id, {
+        title: "New assignment",
+        body: `You were assigned: ${data.title}`,
+        tag: `writer-assignment-${assignment.id}`,
+        category: "assignment",
+      });
+    }
+
     return { id: assignment.id };
   });
 
@@ -484,6 +494,7 @@ export const updateAssignmentStatus = createServerFn({ method: "POST" })
       actor_name: staffUser.name,
       visibility: "shared",
     });
+
     return { ok: true };
   });
 
@@ -766,6 +777,24 @@ export const sendStaffMessage = createServerFn({ method: "POST" })
       actor_name: staffUser.name,
       visibility: "shared",
     });
+
+    const { data: pushAssignment } = await supabase
+      .from("assignments")
+      .select("client_id")
+      .eq("id", data.assignmentId)
+      .maybeSingle();
+    if (pushAssignment) {
+      const { notificationPreview, notifyClient } = await import("@/lib/push-notifications.server");
+      await notifyClient(pushAssignment.client_id, data.assignmentId, {
+        title: `New message from ${staffUser.name}`,
+        body: notificationPreview(
+          data.body,
+          data.fileIds.length > 0 ? "A new file was shared with you" : "Open the assignment chat",
+        ),
+        tag: `client-message-${data.assignmentId}`,
+        category: data.fileIds.length > 0 ? "file" : "admin_message",
+      });
+    }
     return { ok: true };
   });
 

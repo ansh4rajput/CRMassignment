@@ -53,6 +53,7 @@ import {
 } from "./dashboard-filter-forms";
 import { GlobalSearchBar } from "./global-search-bar";
 import { MessageInboxMenu } from "@/components/message-inbox-menu";
+import { ThemeMenu } from "@/components/theme-menu";
 
 type Drawer = "deadlines" | "payments" | "activity" | "workload" | null;
 const periodLabels: Record<ReportingPeriod, string> = {
@@ -315,6 +316,7 @@ export function AdminDashboardPage() {
         <div className="flex items-center gap-2 self-end">
           <ReportingPeriodPicker filters={filters} onChange={update} />
           <MessageInboxMenu />
+          <ThemeMenu />
         </div>
       </div>
       <GlobalSearchBar />
