@@ -150,7 +150,7 @@ export const sendStaffWriterMessage = createServerFn({ method: "POST" })
     const staff = await requireStaffUser();
     const { data: assignment, error: assignmentError } = await supabase
       .from("assignments")
-      .select("id, assigned_writer_id")
+      .select("id, title, assigned_writer_id")
       .eq("id", data.assignmentId)
       .maybeSingle();
     if (assignmentError) throw assignmentError;
@@ -239,6 +239,22 @@ export const sendStaffWriterMessage = createServerFn({ method: "POST" })
       actor_name: staff.name,
       visibility: "internal",
     });
+
+    const { notificationPreview, notifyWriter } = await import("@/lib/push-notifications.server");
+    await notifyWriter(
+      assignment.assigned_writer_id,
+      data.assignmentId,
+      {
+        title: `New message from ${staff.name}`,
+        body: notificationPreview(
+          data.body,
+          data.fileIds.length > 0 ? "A new file was shared with you" : assignment.title,
+        ),
+        tag: `writer-message-${data.assignmentId}`,
+        category: data.fileIds.length > 0 ? "file" : "admin_message",
+      },
+      "admin-chat",
+    );
     return { ok: true };
   });
 

@@ -715,7 +715,7 @@ export function ChatPanel({
         ))}
       </div>
 
-      <div className="border-t border-border bg-background p-3">
+      <div className="shrink-0 border-t border-border bg-background p-3">
         {!controlledAttachment && (
           <input
             ref={fileInputRef}
@@ -752,33 +752,57 @@ export function ChatPanel({
 
         {activeSelections.length > 0 && (
           <div className="mb-2 space-y-1.5">
-            {activeSelections.map((selection, index) => (
-              <div
-                key={index}
-                className="flex items-center gap-2 rounded-xl border border-border bg-muted/40 px-3 py-2 text-xs"
-              >
-                <FileText className="size-4 shrink-0" />
-                <div className="min-w-0 flex-1">
-                  <div className="truncate font-medium">
-                    {selection.kind === "existing"
-                      ? selection.attachment.file_name
-                      : selection.file.name}
-                  </div>
-                  <div className="text-[10px] text-muted-foreground">
-                    {selection.kind === "existing"
-                      ? "Existing assignment file"
-                      : "From your computer"}
-                  </div>
-                </div>
+            <div className="flex items-center justify-between gap-3 px-1 text-xs">
+              <span className="font-medium text-muted-foreground">
+                {activeSelections.length} file{activeSelections.length === 1 ? "" : "s"} selected
+              </span>
+              {activeSelections.length > 1 && (
                 <button
                   type="button"
-                  onClick={() => removeSelection(index)}
-                  className="text-muted-foreground hover:text-foreground"
+                  onClick={() => {
+                    setSelectedFiles([]);
+                    onAttachmentSelectionsChange?.([]);
+                  }}
+                  className="font-medium text-destructive hover:underline"
                 >
-                  <X className="size-4" />
+                  Remove all
                 </button>
-              </div>
-            ))}
+              )}
+            </div>
+            <div className="max-h-32 space-y-1.5 overflow-y-auto overscroll-contain pr-1">
+              {activeSelections.map((selection, index) => (
+                <div
+                  key={index}
+                  className="flex items-center gap-2 rounded-xl border border-border bg-muted/40 px-3 py-2 text-xs"
+                >
+                  <FileText className="size-4 shrink-0" />
+                  <div className="min-w-0 flex-1">
+                    <div className="truncate font-medium">
+                      {selection.kind === "existing"
+                        ? selection.attachment.file_name
+                        : selection.file.name}
+                    </div>
+                    <div className="text-[10px] text-muted-foreground">
+                      {selection.kind === "existing"
+                        ? "Existing assignment file"
+                        : "From your computer"}
+                    </div>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => removeSelection(index)}
+                    className="shrink-0 text-muted-foreground hover:text-foreground"
+                    aria-label={`Remove ${
+                      selection.kind === "existing"
+                        ? selection.attachment.file_name
+                        : selection.file.name
+                    }`}
+                  >
+                    <X className="size-4" />
+                  </button>
+                </div>
+              ))}
+            </div>
           </div>
         )}
 

@@ -104,9 +104,14 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
 
 function RootShell({ children }: { children: ReactNode }) {
   return (
-    <html lang="en">
+    <html lang="en" suppressHydrationWarning>
       <head>
         <HeadContent />
+        <script
+          dangerouslySetInnerHTML={{
+            __html: `(function(){try{var t=localStorage.getItem("assignment-crm-theme");var r=document.documentElement;if(t&&t!=="normal"){r.classList.add("dark")}if(t==="soft-purple"){r.classList.add("theme-soft-purple")}if(t==="deep-purple"){r.classList.add("theme-deep-purple")}if(t){r.dataset.theme=t}}catch(e){}})();`,
+          }}
+        />
       </head>
       <body>
         {children}

@@ -17,6 +17,8 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { ArrowLeft, Loader2, Clock, Calendar, User, Upload, FileIcon } from "lucide-react";
 import { formatDate, formatDateTime, formatBytes, formatPrice } from "@/lib/format";
 import { toast } from "sonner";
+import { PortalMessageInboxMenu } from "@/components/portal-message-inbox-menu";
+import { ThemeMenu } from "@/components/theme-menu";
 
 export const Route = createFileRoute("/client/$token/assignment/$aid")({
   ssr: false,
@@ -173,22 +175,28 @@ function ClientAssignmentPage() {
   return (
     <div className="min-h-screen bg-background pb-12">
       <header className="border-b border-border bg-background/80 backdrop-blur">
-        <div className="mx-auto flex items-center gap-3 max-w-3xl px-4 py-3">
-          <Link
-            to="/client/$token"
-            params={{ token }}
-            className="grid size-8 shrink-0 place-items-center rounded-full text-muted-foreground hover:bg-accent hover:text-foreground"
-          >
-            <ArrowLeft className="size-4" />
-          </Link>
-          <div className="min-w-0">
-            <div className="truncate text-base font-semibold">{assignment.title}</div>
-            <div className="text-xs text-muted-foreground">
-              Due {formatDate(assignment.deadline)}
-              {assignment.price != null && (
-                <> · {formatPrice(assignment.price, assignment.currency)}</>
-              )}
+        <div className="mx-auto flex max-w-3xl items-center justify-between gap-3 px-4 py-3">
+          <div className="flex min-w-0 flex-1 items-center gap-3">
+            <Link
+              to="/client/$token"
+              params={{ token }}
+              className="grid size-8 shrink-0 place-items-center rounded-full text-muted-foreground hover:bg-accent hover:text-foreground"
+            >
+              <ArrowLeft className="size-4" />
+            </Link>
+            <div className="min-w-0">
+              <div className="truncate text-base font-semibold">{assignment.title}</div>
+              <div className="text-xs text-muted-foreground">
+                Due {formatDate(assignment.deadline)}
+                {assignment.price != null && (
+                  <> · {formatPrice(assignment.price, assignment.currency)}</>
+                )}
+              </div>
             </div>
+          </div>
+          <div className="flex shrink-0 items-center gap-2">
+            <PortalMessageInboxMenu role="client" token={token} />
+            <ThemeMenu />
           </div>
         </div>
       </header>

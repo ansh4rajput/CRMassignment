@@ -12,6 +12,7 @@ import {
 } from "@/lib/writerFun/writer-portal.functions";
 
 import { WriterDashboardCards } from "@/components/writers/writer-dashboard-cards";
+import { WriterNeedsAttention } from "@/components/writers/writer-needs-attention";
 import { WriterRecentAssignments } from "@/components/writers/writer-recent-assignments";
 import { WriterShell } from "@/components/writers/writer-shell";
 
@@ -48,12 +49,7 @@ function WriterPortalPage() {
   const [unlocking, setUnlocking] = useState(false);
   const [locking, setLocking] = useState(false);
 
-  const {
-    data,
-    isLoading,
-    error,
-    refetch,
-  } = useQuery({
+  const { data, isLoading, error, refetch } = useQuery({
     queryKey: ["writer-portal", token],
 
     queryFn: () =>
@@ -73,28 +69,18 @@ function WriterPortalPage() {
   const dashboardStats = useMemo(() => {
     const assignments = data?.assignments ?? [];
 
-    const activeAssignments = assignments.filter(
-      (assignment) => assignment.status !== "cancelled",
-    );
+    const activeAssignments = assignments.filter((assignment) => assignment.status !== "cancelled");
 
     return {
       total: activeAssignments.length,
 
-      pending: activeAssignments.filter(
-        (assignment) => assignment.status === "pending",
-      ).length,
+      pending: activeAssignments.filter((assignment) => assignment.status === "pending").length,
 
       inProgress: activeAssignments.filter((assignment) =>
-        [
-          "in_progress",
-          "draft_ready",
-          "revision",
-        ].includes(assignment.status),
+        ["in_progress", "draft_ready", "revision"].includes(assignment.status),
       ).length,
 
-      completed: activeAssignments.filter(
-        (assignment) => assignment.status === "completed",
-      ).length,
+      completed: activeAssignments.filter((assignment) => assignment.status === "completed").length,
     };
   }, [data?.assignments]);
 
@@ -108,9 +94,7 @@ function WriterPortalPage() {
       .slice(0, 5);
   }, [data?.assignments]);
 
-  async function handleUnlock(
-    event: React.FormEvent<HTMLFormElement>,
-  ) {
+  async function handleUnlock(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
 
     if (!password.trim()) {
@@ -135,9 +119,7 @@ function WriterPortalPage() {
       toast.success("Writer portal unlocked");
     } catch (unlockError) {
       toast.error(
-        unlockError instanceof Error
-          ? unlockError.message
-          : "Unable to unlock the Writer portal",
+        unlockError instanceof Error ? unlockError.message : "Unable to unlock the Writer portal",
       );
     } finally {
       setUnlocking(false);
@@ -155,9 +137,7 @@ function WriterPortalPage() {
       toast.success("Writer portal locked");
     } catch (lockError) {
       toast.error(
-        lockError instanceof Error
-          ? lockError.message
-          : "Unable to lock the Writer portal",
+        lockError instanceof Error ? lockError.message : "Unable to lock the Writer portal",
       );
     } finally {
       setLocking(false);
@@ -173,9 +153,7 @@ function WriterPortalPage() {
         <div className="flex flex-col items-center gap-3">
           <Loader2 className="size-6 animate-spin text-muted-foreground" />
 
-          <p className="text-sm text-muted-foreground">
-            Loading Writer portal...
-          </p>
+          <p className="text-sm text-muted-foreground">Loading Writer portal...</p>
         </div>
       </div>
     );
@@ -192,9 +170,7 @@ function WriterPortalPage() {
             <LockKeyhole className="size-5" />
           </div>
 
-          <h1 className="mt-5 text-xl font-semibold">
-            Writer link unavailable
-          </h1>
+          <h1 className="mt-5 text-xl font-semibold">Writer link unavailable</h1>
 
           <p className="mt-2 text-sm leading-6 text-muted-foreground">
             {error instanceof Error
@@ -212,22 +188,15 @@ function WriterPortalPage() {
   if (data.locked) {
     return (
       <div className="grid min-h-screen place-items-center bg-background px-4 py-8">
-        <form
-          className="card-soft w-full max-w-sm space-y-5 p-6"
-          onSubmit={handleUnlock}
-        >
+        <form className="card-soft w-full max-w-sm space-y-5 p-6" onSubmit={handleUnlock}>
           <div className="mx-auto grid size-12 place-items-center rounded-xl bg-primary text-primary-foreground">
             <LockKeyhole className="size-5" />
           </div>
 
           <div className="text-center">
-            <div className="font-mono text-xs text-muted-foreground">
-              {data.writer.writer_code}
-            </div>
+            <div className="font-mono text-xs text-muted-foreground">{data.writer.writer_code}</div>
 
-            <h1 className="mt-1 text-xl font-semibold">
-              Welcome, {data.writer.name}
-            </h1>
+            <h1 className="mt-1 text-xl font-semibold">Welcome, {data.writer.name}</h1>
 
             <p className="mt-1 text-sm leading-6 text-muted-foreground">
               Enter the access password supplied by the administrator.
@@ -235,17 +204,13 @@ function WriterPortalPage() {
           </div>
 
           <div className="space-y-2">
-            <Label htmlFor="writer-access-password">
-              Access password
-            </Label>
+            <Label htmlFor="writer-access-password">Access password</Label>
 
             <Input
               id="writer-access-password"
               type="password"
               value={password}
-              onChange={(event) =>
-                setPassword(event.target.value)
-              }
+              onChange={(event) => setPassword(event.target.value)}
               placeholder="Enter your password"
               autoComplete="current-password"
               required
@@ -259,13 +224,9 @@ function WriterPortalPage() {
             className="h-11 w-full rounded-full"
             disabled={unlocking || !password.trim()}
           >
-            {unlocking && (
-              <Loader2 className="mr-2 size-4 animate-spin" />
-            )}
+            {unlocking && <Loader2 className="mr-2 size-4 animate-spin" />}
 
-            {unlocking
-              ? "Opening portal..."
-              : "Open Writer portal"}
+            {unlocking ? "Opening portal..." : "Open Writer portal"}
           </Button>
         </form>
       </div>
@@ -284,17 +245,12 @@ function WriterPortalPage() {
     >
       <div className="space-y-8">
         <div>
-          <p className="text-sm font-medium text-primary">
-            Welcome back, {data.writer.name}
-          </p>
+          <p className="text-sm font-medium text-primary">Welcome back, {data.writer.name}</p>
 
-          <h1 className="mt-1 text-3xl font-semibold tracking-tight">
-            Dashboard
-          </h1>
+          <h1 className="mt-1 text-3xl font-semibold tracking-tight">Dashboard</h1>
 
           <p className="mt-2 text-sm text-muted-foreground">
-            View an overview of your assigned work and open your
-            recent assignments.
+            View an overview of your assigned work and open your recent assignments.
           </p>
 
           {locking && (
@@ -305,14 +261,11 @@ function WriterPortalPage() {
           )}
         </div>
 
-        <WriterDashboardCards
-          stats={dashboardStats}
-        />
+        <WriterDashboardCards stats={dashboardStats} />
 
-        <WriterRecentAssignments
-          token={token}
-          assignments={recentAssignments}
-        />
+        <WriterNeedsAttention token={token} assignments={data.assignments} />
+
+        <WriterRecentAssignments token={token} assignments={recentAssignments} />
       </div>
     </WriterShell>
   );

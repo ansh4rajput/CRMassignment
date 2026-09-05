@@ -4,14 +4,13 @@ import { useQuery } from "@tanstack/react-query";
 import { getClientPortal } from "@/lib/portal.functions";
 import { ClientBottomNav } from "@/components/client-bottom-nav";
 import { Loader2, User } from "lucide-react";
+import { PortalMessageInboxMenu } from "@/components/portal-message-inbox-menu";
+import { ThemeMenu } from "@/components/theme-menu";
 
 export const Route = createFileRoute("/client/$token/profile")({
   ssr: false,
   head: () => ({
-    meta: [
-      { title: "Profile — Assignment CRM" },
-      { name: "robots", content: "noindex, nofollow" },
-    ],
+    meta: [{ title: "Profile — Assignment CRM" }, { name: "robots", content: "noindex, nofollow" }],
   }),
   component: ClientProfilePage,
 });
@@ -36,8 +35,12 @@ function ClientProfilePage() {
   return (
     <div className="min-h-screen bg-background pb-24">
       <header className="border-b border-border bg-background/80 backdrop-blur">
-        <div className="mx-auto max-w-3xl px-4 py-4">
+        <div className="mx-auto flex max-w-3xl items-center justify-between px-4 py-4">
           <h1 className="text-xl font-semibold tracking-tight">Profile</h1>
+          <div className="flex items-center gap-2">
+            <PortalMessageInboxMenu role="client" token={token} />
+            <ThemeMenu />
+          </div>
         </div>
       </header>
 

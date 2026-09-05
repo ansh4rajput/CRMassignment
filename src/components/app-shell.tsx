@@ -13,6 +13,8 @@ import { useServerFn } from "@tanstack/react-start";
 import { logout } from "@/lib/staff-auth.functions";
 import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
+import { ThemeMenu } from "@/components/theme-menu";
+import { PushNotificationManager } from "@/components/push-notification-manager";
 import type { ReactNode } from "react";
 
 const NAV = [
@@ -41,6 +43,7 @@ export function AppShell({
 
   return (
     <div className="min-h-screen bg-background">
+      <PushNotificationManager role="staff" />
       {/* Desktop sidebar */}
       <aside className="fixed inset-y-0 left-0 z-30 hidden w-64 flex-col border-r border-border bg-sidebar md:flex">
         <div className="flex h-16 items-center gap-2.5 px-6">
@@ -94,9 +97,12 @@ export function AppShell({
           </div>
           <span className="text-sm font-semibold">Assignment CRM</span>
         </div>
-        <Button variant="ghost" size="sm" onClick={signOut}>
-          <LogOut className="size-4" />
-        </Button>
+        <div className="flex items-center gap-2">
+          <ThemeMenu />
+          <Button variant="ghost" size="sm" onClick={signOut}>
+            <LogOut className="size-4" />
+          </Button>
+        </div>
       </header>
 
       <main className="md:pl-64 md:pb-0 pb-20">
