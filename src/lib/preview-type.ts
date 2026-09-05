@@ -1,4 +1,4 @@
-export type PreviewType = "pdf" | "image" | "docx" | "pptx" | "unsupported";
+export type PreviewType = "pdf" | "image" | "docx" | "pptx" | "text" | "unsupported";
 
 export function previewType(fileName: string, mimeType: string | null): PreviewType {
   const extension = fileName.split(".").pop()?.toLowerCase();
@@ -21,6 +21,13 @@ export function previewType(fileName: string, mimeType: string | null): PreviewT
     extension === "pptx"
   ) {
     return "pptx";
+  }
+  if (
+    mimeType === "text/markdown" ||
+    mimeType === "text/x-markdown" ||
+    ["md", "markdown"].includes(extension ?? "")
+  ) {
+    return "text";
   }
 
   return "unsupported";

@@ -80,7 +80,8 @@ export async function handleWriterDirectUpload(request: Request, mode: UploadMod
     const input = parsed.data;
     const maximumSize = mode === "chat" ? MAX_CHAT_FILE_SIZE : MAX_STANDARD_FILE_SIZE;
     if (input.fileSize > maximumSize) {
-      return new Response("File exceeds the 500 MB upload limit", { status: 400 });
+      const limit = mode === "chat" ? "1 GB chat" : "500 MB";
+      return new Response(`${input.fileName} exceeds the ${limit} upload limit`, { status: 400 });
     }
     const writer = await requireWriterAccess(input.writerToken, input.assignmentId);
 

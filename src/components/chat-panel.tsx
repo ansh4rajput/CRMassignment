@@ -244,13 +244,29 @@ export function ChatPanel({
     setSending(true);
     try {
       const attachments: ChatAttachment[] = [];
+      const failedSelections: Array<Extract<ChatAttachmentSelection, { kind: "local" }>> = [];
       for (const selection of activeSelections) {
         if (selection.kind === "existing") {
           attachments.push(selection.attachment);
         } else {
-          if (!uploadAttachment) throw new Error("Document upload is unavailable");
-          attachments.push(await uploadAttachment(selection.file));
+          try {
+            if (!uploadAttachment) throw new Error("Document upload is unavailable");
+            attachments.push(await uploadAttachment(selection.file));
+          } catch (uploadError) {
+            failedSelections.push(selection);
+            const reason =
+              uploadError instanceof Error ? uploadError.message : "File upload failed";
+            toast.error(`Could not upload ${selection.file.name}`, { description: reason });
+          }
         }
+      }
+
+      if (attachments.length === 0 && failedSelections.length > 0) {
+        onAttachmentSelectionsChange?.(failedSelections);
+        if (!controlledAttachment) {
+          setSelectedFiles(failedSelections.map((selection) => selection.file));
+        }
+        return;
       }
 
       const fallbackBody =
@@ -267,8 +283,13 @@ export function ChatPanel({
       );
       setText("");
       setReplyTo(null);
-      setSelectedFiles([]);
-      onAttachmentSelectionsChange?.([]);
+      setSelectedFiles(failedSelections.map((selection) => selection.file));
+      onAttachmentSelectionsChange?.(failedSelections);
+      if (failedSelections.length > 0) {
+        toast.warning(
+          `${failedSelections.length} file${failedSelections.length === 1 ? " was" : "s were"} not uploaded and remain selected for retry`,
+        );
+      }
       refetch?.();
     } catch (error) {
       toast.error(error instanceof Error ? error.message : "Failed to send");
@@ -283,7 +304,7 @@ export function ChatPanel({
       return;
     }
     if (file.size > MAX_CHAT_FILE_SIZE) {
-      toast.error(`${file.name} exceeds the 500 MB chat upload limit`);
+      toast.error(`${file.name} exceeds the 1 GB chat upload limit`);
       return;
     }
     if (controlledAttachment) {
