@@ -65,6 +65,10 @@ export function ClientFileSharePicker({
     [files, filter],
   );
   const selectedFile = files.find((file) => file.id === selectedId) ?? null;
+  const localFilesTotalSize = useMemo(
+    () => localFiles.reduce((total, file) => total + file.size, 0),
+    [localFiles],
+  );
 
   function close() {
     onOpenChange(false);
@@ -81,7 +85,7 @@ export function ClientFileSharePicker({
         continue;
       }
       if (file.size > MAX_CHAT_FILE_SIZE) {
-        toast.error(`${file.name} exceeds 500 MB`);
+        toast.error(`${file.name} exceeds the 1 GB chat upload limit`);
         continue;
       }
       accepted.push(file);
@@ -117,7 +121,7 @@ export function ClientFileSharePicker({
 
   return (
     <Dialog open={open} onOpenChange={(nextOpen) => (nextOpen ? onOpenChange(true) : close())}>
-      <DialogContent className="flex max-h-[88dvh] w-[calc(100vw-2rem)] min-w-0 flex-col overflow-hidden rounded-2xl sm:max-w-2xl">
+      <DialogContent className="flex h-[min(88dvh,46rem)] w-[calc(100vw-2rem)] min-w-0 flex-col overflow-hidden rounded-2xl sm:max-w-2xl">
         <DialogHeader className="shrink-0">
           <DialogTitle>Share a file with the client</DialogTitle>
           <DialogDescription>
@@ -245,7 +249,10 @@ export function ClientFileSharePicker({
             )}
           </TabsContent>
 
-          <TabsContent value="computer" className="mt-4 min-h-0 min-w-0 overflow-y-auto">
+          <TabsContent
+            value="computer"
+            className="mt-4 min-h-0 min-w-0 flex-1 flex-col overflow-hidden data-[state=active]:flex"
+          >
             <input
               ref={inputRef}
               type="file"
@@ -258,10 +265,18 @@ export function ClientFileSharePicker({
             />
             <button
               type="button"
-              className="flex w-full flex-col items-center rounded-2xl border-2 border-dashed border-primary/30 p-10 text-center hover:bg-accent/30"
+              className={cn(
+                "flex w-full shrink-0 flex-col items-center rounded-2xl border-2 border-dashed border-primary/30 text-center hover:bg-accent/30",
+                localFiles.length > 0 ? "p-5" : "p-10",
+              )}
               onClick={() => inputRef.current?.click()}
             >
-              <div className="grid size-12 place-items-center rounded-xl bg-primary/10 text-primary">
+              <div
+                className={cn(
+                  "grid place-items-center rounded-xl bg-primary/10 text-primary",
+                  localFiles.length > 0 ? "size-10" : "size-12",
+                )}
+              >
                 <Upload className="size-6" />
               </div>
               <div className="mt-3 font-medium">
@@ -272,36 +287,53 @@ export function ClientFileSharePicker({
               <div className="mt-1 text-xs text-muted-foreground">
                 {localFiles.length > 0
                   ? "Click to add more"
-                  : "PDF, DOCX, images, ZIP and other documents · Maximum 500 MB each"}
+                  : "Any file type, including Markdown (.md) · Maximum 1 GB each"}
               </div>
             </button>
             {localFiles.length > 0 && (
-              <div className="mt-3 space-y-1.5">
-                {localFiles.map((file, index) => (
-                  <div
-                    key={`${file.name}-${index}`}
-                    className="flex items-center gap-2 rounded-xl border border-border bg-muted/40 px-3 py-2 text-xs"
+              <div className="mt-3 flex min-h-0 min-w-0 flex-1 flex-col gap-2">
+                <div className="flex shrink-0 items-center justify-between gap-3 text-xs text-muted-foreground">
+                  <span>
+                    {localFiles.length} file{localFiles.length === 1 ? "" : "s"} ·{" "}
+                    {formatBytes(localFilesTotalSize)}
+                  </span>
+                  <button
+                    type="button"
+                    className="shrink-0 font-medium text-destructive hover:underline"
+                    onClick={() => setLocalFiles([])}
                   >
-                    <FileText className="size-4 shrink-0 text-muted-foreground" />
-                    <div className="min-w-0 flex-1">
-                      <div className="truncate font-medium">{file.name}</div>
-                      <div className="text-[10px] text-muted-foreground">{formatBytes(file.size)}</div>
-                    </div>
-                    <Button
-                      type="button"
-                      variant="ghost"
-                      size="icon"
-                      className="size-6 shrink-0"
-                      onClick={() => removeLocalFile(index)}
-                      aria-label={`Remove ${file.name}`}
+                    Remove all
+                  </button>
+                </div>
+                <div className="min-h-0 flex-1 space-y-1.5 overflow-y-auto overscroll-contain pr-1">
+                  {localFiles.map((file, index) => (
+                    <div
+                      key={`${file.name}-${index}`}
+                      className="flex min-w-0 items-center gap-2 rounded-xl border border-border bg-muted/40 px-3 py-2 text-xs"
                     >
-                      <X className="size-3.5" />
-                    </Button>
-                  </div>
-                ))}
-                <div className="flex items-center gap-2 rounded-xl bg-success/10 p-3 text-xs text-success">
-                  <ShieldCheck className="size-4 shrink-0" /> These files will be shared with the client
-                  when the message is sent.
+                      <FileText className="size-4 shrink-0 text-muted-foreground" />
+                      <div className="min-w-0 flex-1">
+                        <div className="truncate font-medium">{file.name}</div>
+                        <div className="text-[10px] text-muted-foreground">
+                          {formatBytes(file.size)}
+                        </div>
+                      </div>
+                      <Button
+                        type="button"
+                        variant="ghost"
+                        size="icon"
+                        className="size-6 shrink-0"
+                        onClick={() => removeLocalFile(index)}
+                        aria-label={`Remove ${file.name}`}
+                      >
+                        <X className="size-3.5" />
+                      </Button>
+                    </div>
+                  ))}
+                </div>
+                <div className="flex shrink-0 items-center gap-2 rounded-xl bg-success/10 p-3 text-xs text-success">
+                  <ShieldCheck className="size-4 shrink-0" /> These files will be shared with the
+                  client when the message is sent.
                 </div>
               </div>
             )}
