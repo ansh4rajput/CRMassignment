@@ -8,6 +8,8 @@ import {
   LogOut,
   GraduationCap,
   WholeWord,
+  BadgeDollarSign,
+  MessageSquare,
 } from "lucide-react";
 import { useServerFn } from "@tanstack/react-start";
 import { logout } from "@/lib/staff-auth.functions";
@@ -23,6 +25,8 @@ const NAV = [
   { to: "/writers", label: "Writers", icon: PenTool },
   { to: "/assignments", label: "Assignments", icon: ClipboardList },
   { to: "/word-count", label: "Word Count", icon: WholeWord },
+  { to: "/partners", label: "Partners", icon: BadgeDollarSign },
+  { to: "/messages", label: "Messages", icon: MessageSquare },
   { to: "/settings", label: "Settings", icon: SettingsIcon },
 ] as const;
 
@@ -110,7 +114,7 @@ export function AppShell({
       </main>
 
       {/* Mobile bottom nav */}
-      <nav className="fixed inset-x-0 bottom-0 z-30 grid grid-cols-7 border-t border-border bg-background/95 backdrop-blur md:hidden">
+      <nav className="fixed inset-x-0 bottom-0 z-30 flex overflow-x-auto border-t border-border bg-background/95 backdrop-blur md:hidden">
         {NAV.map((item) => {
           const active = pathname === item.to || pathname.startsWith(item.to + "/");
           const Icon = item.icon;
@@ -119,7 +123,7 @@ export function AppShell({
               key={item.to}
               to={item.to}
               className={cn(
-                "flex flex-col items-center justify-center gap-1 py-2.5 text-[11px] font-medium",
+                "flex min-w-[4.5rem] flex-1 flex-col items-center justify-center gap-1 py-2.5 text-[11px] font-medium",
                 active ? "text-foreground" : "text-muted-foreground",
               )}
             >

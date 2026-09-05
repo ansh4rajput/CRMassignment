@@ -1,7 +1,7 @@
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 
-const roleSchema = z.enum(["staff", "client", "writer"]);
+const roleSchema = z.enum(["staff", "client", "writer", "partner"]);
 const identitySchema = z.object({
   role: roleSchema,
   token: z.string().optional(),
@@ -12,7 +12,14 @@ export interface PushHistoryItem {
   title: string;
   body: string;
   url: string;
-  category: "client_message" | "writer_message" | "admin_message" | "assignment" | "file" | "test";
+  category:
+    | "client_message"
+    | "writer_message"
+    | "partner_message"
+    | "admin_message"
+    | "assignment"
+    | "file"
+    | "test";
   createdAt: string;
 }
 
@@ -31,9 +38,16 @@ async function requirePushIdentity(role: z.infer<typeof roleSchema>, token?: str
     return { recipientType: role, recipientId: client.id };
   }
 
-  const { requireWriterPortalAccess } = await import("@/lib/writerFun/writer-portal.functions");
-  const writer = await requireWriterPortalAccess(token);
-  return { recipientType: role, recipientId: writer.id };
+  if (role === "writer") {
+    const { requireWriterPortalAccess } = await import("@/lib/writerFun/writer-portal.functions");
+    const writer = await requireWriterPortalAccess(token);
+    return { recipientType: role, recipientId: writer.id };
+  }
+
+  const { requirePartnerAccess } =
+    await import("@/features/partner-support/partner-support.functions");
+  const partner = await requirePartnerAccess(token);
+  return { recipientType: role, recipientId: partner.id };
 }
 
 export const getPushConfiguration = createServerFn({ method: "GET" })
@@ -123,7 +137,12 @@ export const sendTestPushNotification = createServerFn({ method: "POST" })
       payload: {
         title: "Notifications enabled",
         body: "You’ll receive alerts for new messages, assignments, and files.",
-        url: data.role === "staff" ? "/dashboard" : "/",
+        url:
+          data.role === "staff"
+            ? "/dashboard"
+            : data.role === "partner"
+              ? `/partner/${encodeURIComponent(data.token ?? "")}/contact-admin`
+              : "/",
         tag: "notification-test",
         category: "test",
       },

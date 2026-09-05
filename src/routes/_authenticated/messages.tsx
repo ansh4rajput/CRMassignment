@@ -35,7 +35,9 @@ function TypeBadge({ type }: { type: StaffInboxMessage["type"] }) {
         "rounded-full px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide",
         type === "writer"
           ? "bg-violet-100 text-violet-700 dark:bg-violet-950 dark:text-violet-300"
-          : "bg-emerald-100 text-emerald-700 dark:bg-emerald-950 dark:text-emerald-300",
+          : type === "partner"
+            ? "bg-amber-100 text-amber-800 dark:bg-amber-950 dark:text-amber-300"
+            : "bg-emerald-100 text-emerald-700 dark:bg-emerald-950 dark:text-emerald-300",
       )}
     >
       {type}
@@ -68,6 +70,7 @@ function MessagesPage() {
           data: {
             id: message.id,
             assignmentId: message.assignmentId,
+            partnerId: message.partnerId,
             type: message.type,
           },
         });
@@ -76,11 +79,17 @@ function MessagesPage() {
         // The chat page retries the read receipt when the message becomes visible.
       }
     }
-    await navigate({
-      to: "/assignments/$id",
-      params: { id: message.assignmentId },
-      search: { tab: message.type === "client" ? "chat" : "writer-chat" },
-    });
+    if (message.type === "partner" && message.partnerId) {
+      await navigate({ to: "/partner-support/$id", params: { id: message.partnerId } });
+      return;
+    }
+    if (message.assignmentId) {
+      await navigate({
+        to: "/assignments/$id",
+        params: { id: message.assignmentId },
+        search: { tab: message.type === "client" ? "chat" : "writer-chat" },
+      });
+    }
   }
 
   const unread = inbox.data?.unread;
@@ -96,7 +105,7 @@ function MessagesPage() {
             <div>
               <h1 className="text-2xl font-semibold tracking-tight md:text-3xl">Messages</h1>
               <p className="mt-0.5 text-sm text-muted-foreground">
-                Incoming conversations from clients and writers.
+                Incoming conversations from clients, writers, and Commission Partners.
               </p>
             </div>
           </div>
@@ -115,8 +124,8 @@ function MessagesPage() {
             onValueChange={(value) => setType(value as MessageInboxType)}
             className="w-full md:w-auto"
           >
-            <TabsList className="grid w-full grid-cols-3 rounded-full md:w-[360px]">
-              {(["all", "writer", "client"] as const).map((item) => {
+            <TabsList className="grid w-full grid-cols-4 rounded-full md:w-[480px]">
+              {(["all", "writer", "client", "partner"] as const).map((item) => {
                 const count = unread?.[item] ?? 0;
                 return (
                   <TabsTrigger key={item} value={item} className="rounded-full capitalize">
@@ -198,7 +207,9 @@ function MessagesPage() {
                         "grid size-10 shrink-0 place-items-center rounded-full text-xs font-semibold",
                         message.type === "writer"
                           ? "bg-violet-100 text-violet-700 dark:bg-violet-950 dark:text-violet-300"
-                          : "bg-emerald-100 text-emerald-700 dark:bg-emerald-950 dark:text-emerald-300",
+                          : message.type === "partner"
+                            ? "bg-amber-100 text-amber-800 dark:bg-amber-950 dark:text-amber-300"
+                            : "bg-emerald-100 text-emerald-700 dark:bg-emerald-950 dark:text-emerald-300",
                       )}
                     >
                       {initials || "?"}
