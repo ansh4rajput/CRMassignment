@@ -117,26 +117,37 @@ export function ClientFileSharePicker({
 
   return (
     <Dialog open={open} onOpenChange={(nextOpen) => (nextOpen ? onOpenChange(true) : close())}>
-      <DialogContent className="max-h-[88vh] overflow-hidden rounded-2xl sm:max-w-2xl">
-        <DialogHeader>
+      <DialogContent className="flex max-h-[88dvh] w-[calc(100vw-2rem)] min-w-0 flex-col overflow-hidden rounded-2xl sm:max-w-2xl">
+        <DialogHeader className="shrink-0">
           <DialogTitle>Share a file with the client</DialogTitle>
           <DialogDescription>
             Choose an assignment file or attach a new file from your computer.
           </DialogDescription>
         </DialogHeader>
 
-        <Tabs value={tab} onValueChange={setTab} className="min-h-0">
-          <TabsList className="grid w-full grid-cols-2 rounded-xl">
-            <TabsTrigger value="files" className="rounded-lg">
-              <FileText className="mr-2 size-4" /> From Files
+        <Tabs
+          value={tab}
+          onValueChange={setTab}
+          className="flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden"
+        >
+          <TabsList className="grid w-full min-w-0 shrink-0 grid-cols-2 rounded-xl">
+            <TabsTrigger value="files" className="min-w-0 rounded-lg px-2 sm:px-3">
+              <FileText className="mr-2 size-4 shrink-0" />
+              <span className="sm:hidden">Files</span>
+              <span className="hidden sm:inline">From Files</span>
             </TabsTrigger>
-            <TabsTrigger value="computer" className="rounded-lg">
-              <HardDriveUpload className="mr-2 size-4" /> From My Computer
+            <TabsTrigger value="computer" className="min-w-0 rounded-lg px-2 sm:px-3">
+              <HardDriveUpload className="mr-2 size-4 shrink-0" />
+              <span className="sm:hidden">Upload</span>
+              <span className="hidden sm:inline">From My Computer</span>
             </TabsTrigger>
           </TabsList>
 
-          <TabsContent value="files" className="mt-4 space-y-3">
-            <div className="flex gap-2 overflow-x-auto pb-1">
+          <TabsContent
+            value="files"
+            className="mt-4 flex min-h-0 min-w-0 flex-1 flex-col gap-3 overflow-hidden"
+          >
+            <div className="flex min-w-0 shrink-0 gap-2 overflow-x-auto pb-1">
               {FILTERS.map((item) => {
                 const count =
                   item.value === "all"
@@ -157,7 +168,7 @@ export function ClientFileSharePicker({
               })}
             </div>
 
-            <div className="max-h-[42vh] space-y-2 overflow-y-auto pr-1">
+            <div className="min-h-0 min-w-0 flex-1 space-y-2 overflow-y-auto pr-1">
               {visibleFiles.length === 0 ? (
                 <div className="rounded-xl border border-dashed p-8 text-center text-sm text-muted-foreground">
                   No files in this category.
@@ -169,7 +180,7 @@ export function ClientFileSharePicker({
                     <div
                       key={file.id}
                       className={cn(
-                        "flex items-center gap-3 rounded-xl border p-3 transition-colors",
+                        "flex min-w-0 items-center gap-3 overflow-hidden rounded-xl border p-3 transition-colors",
                         selected
                           ? "border-primary bg-primary/5"
                           : "border-border hover:bg-accent/40",
@@ -200,7 +211,7 @@ export function ClientFileSharePicker({
                         </span>
                         <span
                           className={cn(
-                            "rounded-full border px-2 py-0.5 text-[10px] font-medium",
+                            "hidden shrink-0 rounded-full border px-2 py-0.5 text-[10px] font-medium sm:inline-flex",
                             file.visibility === "shared"
                               ? "border-success/30 bg-success/10 text-success"
                               : "border-amber-300 bg-amber-50 text-amber-700",
@@ -234,7 +245,7 @@ export function ClientFileSharePicker({
             )}
           </TabsContent>
 
-          <TabsContent value="computer" className="mt-4">
+          <TabsContent value="computer" className="mt-4 min-h-0 min-w-0 overflow-y-auto">
             <input
               ref={inputRef}
               type="file"
@@ -297,12 +308,13 @@ export function ClientFileSharePicker({
           </TabsContent>
         </Tabs>
 
-        <DialogFooter className="gap-2 sm:gap-0">
-          <Button type="button" variant="outline" onClick={close}>
+        <DialogFooter className="min-w-0 shrink-0 gap-2 sm:gap-0">
+          <Button type="button" variant="outline" className="w-full sm:w-auto" onClick={close}>
             Cancel
           </Button>
           <Button
             type="button"
+            className="w-full sm:w-auto"
             disabled={tab === "files" ? !selectedFile : localFiles.length === 0}
             onClick={attachSelection}
           >
