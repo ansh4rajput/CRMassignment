@@ -18,12 +18,15 @@ export const Route = createFileRoute("/partner/$token/clients/$clientId")({
 
 function PartnerClientDetailPage() {
   const { token, clientId } = Route.useParams();
+
   return (
     <PartnerPortalFrame token={token}>
       {(data) => {
         const client = data.clients.find((item) => item.id === clientId);
-        if (!client)
+        if (!client) {
           return <PartnerEmpty>This client is not assigned to your portfolio.</PartnerEmpty>;
+        }
+
         const currencies = [...new Set(client.assignments.map((item) => item.currency))];
         const values = (field: "price" | "paid" | "balance" | "earnedCommission") =>
           currencies.map((currency) => ({
@@ -33,6 +36,7 @@ function PartnerClientDetailPage() {
               .reduce((sum, item) => sum + item[field], 0),
           }));
         const payments = data.payments.filter((payment) => payment.clientId === client.id);
+
         return (
           <>
             <Button asChild variant="ghost" size="sm" className="mb-4 gap-2 rounded-full">
@@ -40,6 +44,7 @@ function PartnerClientDetailPage() {
                 <ArrowLeft className="size-4" /> Back to clients
               </Link>
             </Button>
+
             <div className="mb-6">
               <div className="flex items-center gap-3">
                 <h1 className="text-3xl font-bold">{client.name}</h1>
@@ -48,9 +53,12 @@ function PartnerClientDetailPage() {
                 </span>
               </div>
               <p className="mt-1 text-sm text-muted-foreground">
-                {client.email || "No email"} · {client.phone} · {client.commissionRate}% commission
+                {client.email || "No email"} · {client.phone || "No phone"} ·{" "}
+                {client.assignments.length} assignment{client.assignments.length === 1 ? "" : "s"} ·
+                Commission varies by assignment
               </p>
             </div>
+
             <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
               <PartnerMetricCard
                 label="Assignment value"
@@ -75,6 +83,7 @@ function PartnerClientDetailPage() {
                 <MoneyList values={values("earnedCommission")} />
               </PartnerMetricCard>
             </div>
+
             <div className="mt-6 grid gap-6 lg:grid-cols-[1.35fr_0.65fr]">
               <section className="rounded-2xl border bg-white p-5">
                 <h2 className="font-semibold">Assignments</h2>
@@ -93,15 +102,13 @@ function PartnerClientDetailPage() {
                           <div>
                             <div className="font-medium">{assignment.title}</div>
                             <div className="mt-1 text-xs text-muted-foreground">
-                              Due{" "}
-                              {assignment.deadline
-                                ? formatDateTime(assignment.deadline)
-                                : "not set"}
+                              Due {assignment.deadline ? formatDateTime(assignment.deadline) : "not set"}
                             </div>
                           </div>
                           <PartnerStatus status={assignment.status} />
                         </div>
-                        <div className="mt-3 grid grid-cols-3 gap-2 text-xs">
+
+                        <div className="mt-3 grid grid-cols-2 gap-2 text-xs sm:grid-cols-4">
                           <div>
                             Price
                             <br />
@@ -115,7 +122,12 @@ function PartnerClientDetailPage() {
                             </b>
                           </div>
                           <div>
-                            Commission
+                            Commission rate
+                            <br />
+                            <b className="text-violet-700">{assignment.commissionRate}%</b>
+                          </div>
+                          <div>
+                            Commission earned
                             <br />
                             <b className="text-violet-700">
                               {formatPrice(assignment.earnedCommission, assignment.currency)}
@@ -127,6 +139,7 @@ function PartnerClientDetailPage() {
                   )}
                 </div>
               </section>
+
               <section className="rounded-2xl border bg-white p-5">
                 <h2 className="font-semibold">Payment timeline</h2>
                 <div className="mt-4 space-y-4">
@@ -142,6 +155,7 @@ function PartnerClientDetailPage() {
                           {formatDateTime(payment.createdAt)}
                         </div>
                         <div className="mt-1 text-[11px] text-violet-700">
+                          {payment.commissionRate}% ·{" "}
                           {formatPrice(payment.commissionEarned, payment.currency)} earned
                         </div>
                       </div>
