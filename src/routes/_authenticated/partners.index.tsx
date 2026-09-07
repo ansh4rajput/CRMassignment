@@ -21,6 +21,7 @@ import {
   recordCommissionPartnerPayout,
   updateCommissionPartnerAccess,
 } from "@/features/partner-support/partner-admin.functions";
+import { PartnerDetailsDialog } from "@/features/partner-support/components/partner-details-dialog";
 import { CURRENCIES, type CurrencyCode } from "@/lib/format";
 
 export const Route = createFileRoute("/_authenticated/partners/")({
@@ -47,6 +48,7 @@ function PartnersPage() {
   const [payoutDate, setPayoutDate] = useState("");
   const [payoutReference, setPayoutReference] = useState("");
   const [payoutSaving, setPayoutSaving] = useState(false);
+  const [selectedPartnerId, setSelectedPartnerId] = useState<string | null>(null);
   const partners = useQuery({
     queryKey: ["commission-partners"],
     queryFn: () => loadPartners(),
@@ -91,9 +93,9 @@ function PartnersPage() {
     }
   }
 
-  async function setActive(partnerId: string, isActive: boolean, clientIds: string[]) {
+  async function setActive(partnerId: string, isActive: boolean) {
     try {
-      await updateAccess({ data: { partnerId, isActive, clientIds } });
+      await updateAccess({ data: { partnerId, isActive } });
       await partners.refetch();
       toast.success(isActive ? "Partner access enabled" : "Partner access disabled");
     } catch (error) {
@@ -177,7 +179,13 @@ function PartnersPage() {
               <div className="flex items-start justify-between gap-3">
                 <div>
                   <div className="flex items-center gap-2">
-                    <h2 className="font-semibold">{partner.name}</h2>
+                    <button
+                      type="button"
+                      className="font-semibold text-left transition-colors hover:text-violet-700 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-violet-500 focus-visible:ring-offset-2"
+                      onClick={() => setSelectedPartnerId(partner.id)}
+                    >
+                      {partner.name}
+                    </button>
                     {partner.unreadMessages > 0 && (
                       <span className="rounded-full bg-amber-100 px-2 py-0.5 text-[10px] font-bold text-amber-800">
                         {partner.unreadMessages} new
@@ -190,9 +198,7 @@ function PartnersPage() {
                 </div>
                 <Switch
                   checked={partner.isActive}
-                  onCheckedChange={(checked) =>
-                    void setActive(partner.id, checked, partner.clientIds)
-                  }
+                  onCheckedChange={(checked) => void setActive(partner.id, checked)}
                   aria-label={`Toggle ${partner.name} access`}
                 />
               </div>
@@ -201,7 +207,7 @@ function PartnersPage() {
                   {partner.clientIds.length} assigned client
                   {partner.clientIds.length === 1 ? "" : "s"}
                 </span>
-                <span>{partner.defaultCommissionRate}% commission</span>
+                <span>Starting {partner.defaultCommissionRate}%</span>
                 <span className={partner.isActive ? "text-emerald-700" : "text-muted-foreground"}>
                   {partner.isActive ? "Active" : "Disabled"}
                 </span>
@@ -275,7 +281,7 @@ function PartnersPage() {
                 </div>
               </div>
               <div className="space-y-1.5">
-                <Label htmlFor="partner-rate">Default commission rate (%)</Label>
+                <Label htmlFor="partner-rate">Starting commission rate (%)</Label>
                 <Input
                   id="partner-rate"
                   type="number"
@@ -286,27 +292,38 @@ function PartnersPage() {
                   onChange={(event) => setCommissionRate(event.target.value)}
                   required
                 />
+                <p className="text-xs leading-5 text-muted-foreground">
+                  Existing assignments for selected clients start at this rate. Any assignment
+                  created later starts at 0% until Admin edits it.
+                </p>
               </div>
               <div>
                 <Label>Assigned clients</Label>
                 <p className="mt-1 text-xs text-muted-foreground">
-                  The partner can only reference selected clients in support requests.
+                  Only unassigned clients are shown. A client can belong to one Commission Partner
+                  at a time.
                 </p>
                 <div className="mt-2 max-h-52 space-y-1 overflow-y-auto rounded-xl border p-2">
-                  {partners.data?.clients.map((client) => (
-                    <label
-                      key={client.id}
-                      className="flex cursor-pointer items-center gap-3 rounded-lg px-3 py-2 text-sm hover:bg-muted"
-                    >
-                      <input
-                        type="checkbox"
-                        checked={selectedClients.includes(client.id)}
-                        onChange={() => toggleClient(client.id)}
-                        className="size-4 accent-violet-600"
-                      />
-                      {client.name}
-                    </label>
-                  ))}
+                  {!partners.data?.clients.length ? (
+                    <div className="px-3 py-6 text-center text-sm text-muted-foreground">
+                      No unassigned clients available.
+                    </div>
+                  ) : (
+                    partners.data.clients.map((client) => (
+                      <label
+                        key={client.id}
+                        className="flex cursor-pointer items-center gap-3 rounded-lg px-3 py-2 text-sm hover:bg-muted"
+                      >
+                        <input
+                          type="checkbox"
+                          checked={selectedClients.includes(client.id)}
+                          onChange={() => toggleClient(client.id)}
+                          className="size-4 accent-violet-600"
+                        />
+                        {client.name}
+                      </label>
+                    ))
+                  )}
                 </div>
               </div>
             </div>
@@ -426,6 +443,17 @@ function PartnersPage() {
           </form>
         </DialogContent>
       </Dialog>
+
+      <PartnerDetailsDialog
+        partnerId={selectedPartnerId}
+        open={Boolean(selectedPartnerId)}
+        onOpenChange={(open) => {
+          if (!open) setSelectedPartnerId(null);
+        }}
+        onChanged={async () => {
+          await partners.refetch();
+        }}
+      />
     </div>
   );
 }
