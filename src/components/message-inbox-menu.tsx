@@ -22,7 +22,9 @@ function MessageTypeBadge({ type }: { type: StaffInboxMessage["type"] }) {
         "rounded-full px-1.5 py-0.5 text-[9px] font-bold uppercase tracking-wide",
         type === "writer"
           ? "bg-violet-100 text-violet-700 dark:bg-violet-950 dark:text-violet-300"
-          : "bg-emerald-100 text-emerald-700 dark:bg-emerald-950 dark:text-emerald-300",
+          : type === "partner"
+            ? "bg-amber-100 text-amber-800 dark:bg-amber-950 dark:text-amber-300"
+            : "bg-emerald-100 text-emerald-700 dark:bg-emerald-950 dark:text-emerald-300",
       )}
     >
       {type}
@@ -58,7 +60,9 @@ function InboxRow({
           "grid size-9 shrink-0 place-items-center rounded-full text-[11px] font-semibold",
           message.type === "writer"
             ? "bg-violet-100 text-violet-700 dark:bg-violet-950 dark:text-violet-300"
-            : "bg-emerald-100 text-emerald-700 dark:bg-emerald-950 dark:text-emerald-300",
+            : message.type === "partner"
+              ? "bg-amber-100 text-amber-800 dark:bg-amber-950 dark:text-amber-300"
+              : "bg-emerald-100 text-emerald-700 dark:bg-emerald-950 dark:text-emerald-300",
         )}
       >
         {initials || "?"}
@@ -114,6 +118,7 @@ export function MessageInboxMenu() {
           data: {
             id: message.id,
             assignmentId: message.assignmentId,
+            partnerId: message.partnerId,
             type: message.type,
           },
         });
@@ -123,11 +128,17 @@ export function MessageInboxMenu() {
         // should still continue if this eager update fails.
       }
     }
-    await navigate({
-      to: "/assignments/$id",
-      params: { id: message.assignmentId },
-      search: { tab: message.type === "client" ? "chat" : "writer-chat" },
-    });
+    if (message.type === "partner" && message.partnerId) {
+      await navigate({ to: "/partner-support/$id", params: { id: message.partnerId } });
+      return;
+    }
+    if (message.assignmentId) {
+      await navigate({
+        to: "/assignments/$id",
+        params: { id: message.assignmentId },
+        search: { tab: message.type === "client" ? "chat" : "writer-chat" },
+      });
+    }
   }
 
   return (
@@ -153,8 +164,8 @@ export function MessageInboxMenu() {
         className="w-[calc(100vw-2rem)] max-w-[390px] overflow-hidden rounded-2xl p-0 shadow-xl"
       >
         <Tabs value={type} onValueChange={(value) => setType(value as MessageInboxType)}>
-          <TabsList className="grid h-12 w-full grid-cols-3 rounded-none border-b bg-background p-0">
-            {(["all", "writer", "client"] as const).map((item) => {
+          <TabsList className="grid h-12 w-full grid-cols-4 rounded-none border-b bg-background p-0">
+            {(["all", "writer", "client", "partner"] as const).map((item) => {
               const count = unread?.[item] ?? 0;
               return (
                 <TabsTrigger

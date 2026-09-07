@@ -1,9 +1,15 @@
 import webPush from "web-push";
 import { supabase } from "@/lib/supabase.server";
 
-export type PushRecipientType = "staff" | "client" | "writer";
+export type PushRecipientType = "staff" | "client" | "writer" | "partner";
 export type PushCategory =
-  "client_message" | "writer_message" | "admin_message" | "assignment" | "file" | "test";
+  | "client_message"
+  | "writer_message"
+  | "partner_message"
+  | "admin_message"
+  | "assignment"
+  | "file"
+  | "test";
 
 export interface PushPayload {
   title: string;
@@ -174,6 +180,21 @@ export async function notifyWriter(
     payload: {
       ...payload,
       url: await getWriterPushPath(writerId, assignmentId, tab),
+    },
+  });
+}
+
+export async function notifyPartner(
+  partnerId: string,
+  accessToken: string,
+  payload: Omit<PushPayload, "url">,
+) {
+  await sendPushNotification({
+    recipientType: "partner",
+    recipientId: partnerId,
+    payload: {
+      ...payload,
+      url: `/partner/${encodeURIComponent(accessToken)}/contact-admin`,
     },
   });
 }

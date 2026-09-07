@@ -14,7 +14,7 @@ import {
 } from "@/lib/push-notifications.functions";
 import { formatRelative } from "@/lib/format";
 
-type PushRole = "staff" | "client" | "writer";
+type PushRole = "staff" | "client" | "writer" | "partner";
 
 function urlBase64ToUint8Array(value: string) {
   const padding = "=".repeat((4 - (value.length % 4)) % 4);
@@ -28,6 +28,7 @@ function playNotificationSound(category: PushHistoryItem["category"] = "test") {
   const patterns: Record<PushHistoryItem["category"], number[]> = {
     client_message: [620, 760],
     writer_message: [520, 520, 720],
+    partner_message: [660, 820, 980],
     admin_message: [880, 1040],
     assignment: [520, 720, 980],
     file: [700, 900, 700],
@@ -56,6 +57,7 @@ function playNotificationSound(category: PushHistoryItem["category"] = "test") {
 const CATEGORY_LABEL: Record<PushHistoryItem["category"], string> = {
   client_message: "Client",
   writer_message: "Writer",
+  partner_message: "Partner",
   admin_message: "Admin",
   assignment: "Assignment",
   file: "File",
@@ -65,7 +67,11 @@ const CATEGORY_LABEL: Record<PushHistoryItem["category"], string> = {
 function HistoryIcon({ category }: { category: PushHistoryItem["category"] }) {
   if (category === "file") return <FileText className="size-4" />;
   if (category === "assignment") return <BellRing className="size-4" />;
-  if (category === "client_message" || category === "writer_message") {
+  if (
+    category === "client_message" ||
+    category === "writer_message" ||
+    category === "partner_message"
+  ) {
     return <UserRound className="size-4" />;
   }
   return <MessageCircle className="size-4" />;
@@ -120,6 +126,8 @@ export function PushNotificationManager({ role, token }: { role: PushRole; token
         void queryClient.invalidateQueries({ queryKey: [role, "portal-message-inbox", token] });
         if (role === "writer") {
           void queryClient.invalidateQueries({ queryKey: ["writer-portal", token] });
+        } else if (role === "partner") {
+          void queryClient.invalidateQueries({ queryKey: ["partner-support", token] });
         }
       }
       if (document.visibilityState === "visible") {

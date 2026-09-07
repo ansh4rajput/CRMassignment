@@ -13,27 +13,40 @@ import { Route as AuthRouteImport } from './routes/auth'
 import { Route as AuthenticatedRouteRouteImport } from './routes/_authenticated/route'
 import { Route as IndexRouteImport } from './routes/index'
 import { Route as WriterTokenRouteImport } from './routes/writer.$token'
+import { Route as PartnerTokenRouteImport } from './routes/partner.$token'
 import { Route as ClientTokenRouteImport } from './routes/client.$token'
 import { Route as ApiWriterUploadRouteImport } from './routes/api/writer-upload'
 import { Route as ApiWriterChatUploadRouteImport } from './routes/api/writer-chat-upload'
 import { Route as ApiUploadRouteImport } from './routes/api/upload'
+import { Route as ApiPartnerSupportUploadRouteImport } from './routes/api/partner-support-upload'
 import { Route as AuthenticatedWordCountRouteImport } from './routes/_authenticated/word-count'
 import { Route as AuthenticatedSettingsRouteImport } from './routes/_authenticated/settings'
 import { Route as AuthenticatedMessagesRouteImport } from './routes/_authenticated/messages'
 import { Route as AuthenticatedFilesRouteImport } from './routes/_authenticated/files'
 import { Route as AuthenticatedDashboardRouteImport } from './routes/_authenticated/dashboard'
 import { Route as WriterTokenIndexRouteImport } from './routes/writer.$token.index'
+import { Route as PartnerTokenIndexRouteImport } from './routes/partner.$token.index'
 import { Route as ClientTokenIndexRouteImport } from './routes/client.$token.index'
 import { Route as AuthenticatedWritersIndexRouteImport } from './routes/_authenticated/writers.index'
+import { Route as AuthenticatedPartnersIndexRouteImport } from './routes/_authenticated/partners.index'
 import { Route as AuthenticatedClientsIndexRouteImport } from './routes/_authenticated/clients.index'
 import { Route as AuthenticatedAssignmentsIndexRouteImport } from './routes/_authenticated/assignments.index'
 import { Route as WriterTokenWordCountRouteImport } from './routes/writer.$token.word-count'
 import { Route as WriterTokenAssignmentsRouteImport } from './routes/writer.$token.assignments'
+import { Route as PartnerTokenProfileRouteImport } from './routes/partner.$token.profile'
+import { Route as PartnerTokenPaymentsRouteImport } from './routes/partner.$token.payments'
+import { Route as PartnerTokenDashboardRouteImport } from './routes/partner.$token.dashboard'
+import { Route as PartnerTokenContactAdminRouteImport } from './routes/partner.$token.contact-admin'
+import { Route as PartnerTokenCommissionsRouteImport } from './routes/partner.$token.commissions'
+import { Route as PartnerTokenClientsRouteImport } from './routes/partner.$token.clients'
 import { Route as ClientTokenProfileRouteImport } from './routes/client.$token.profile'
 import { Route as AuthenticatedWritersIdRouteImport } from './routes/_authenticated/writers.$id'
+import { Route as AuthenticatedPartnerSupportIdRouteImport } from './routes/_authenticated/partner-support.$id'
 import { Route as AuthenticatedClientsIdRouteImport } from './routes/_authenticated/clients.$id'
 import { Route as AuthenticatedAssignmentsIdRouteImport } from './routes/_authenticated/assignments.$id'
 import { Route as WriterTokenAssignmentAidRouteImport } from './routes/writer.$token.assignment.$aid'
+import { Route as PartnerTokenClientsClientIdRouteImport } from './routes/partner.$token.clients.$clientId'
+import { Route as PartnerTokenAssignmentAssignmentIdRouteImport } from './routes/partner.$token.assignment.$assignmentId'
 import { Route as ClientTokenAssignmentAidRouteImport } from './routes/client.$token.assignment.$aid'
 
 const AuthRoute = AuthRouteImport.update({
@@ -55,6 +68,11 @@ const WriterTokenRoute = WriterTokenRouteImport.update({
   path: '/writer/$token',
   getParentRoute: () => rootRouteImport,
 } as any)
+const PartnerTokenRoute = PartnerTokenRouteImport.update({
+  id: '/partner/$token',
+  path: '/partner/$token',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ClientTokenRoute = ClientTokenRouteImport.update({
   id: '/client/$token',
   path: '/client/$token',
@@ -73,6 +91,11 @@ const ApiWriterChatUploadRoute = ApiWriterChatUploadRouteImport.update({
 const ApiUploadRoute = ApiUploadRouteImport.update({
   id: '/api/upload',
   path: '/api/upload',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiPartnerSupportUploadRoute = ApiPartnerSupportUploadRouteImport.update({
+  id: '/api/partner-support-upload',
+  path: '/api/partner-support-upload',
   getParentRoute: () => rootRouteImport,
 } as any)
 const AuthenticatedWordCountRoute = AuthenticatedWordCountRouteImport.update({
@@ -105,6 +128,11 @@ const WriterTokenIndexRoute = WriterTokenIndexRouteImport.update({
   path: '/',
   getParentRoute: () => WriterTokenRoute,
 } as any)
+const PartnerTokenIndexRoute = PartnerTokenIndexRouteImport.update({
+  id: '/',
+  path: '/',
+  getParentRoute: () => PartnerTokenRoute,
+} as any)
 const ClientTokenIndexRoute = ClientTokenIndexRouteImport.update({
   id: '/',
   path: '/',
@@ -114,6 +142,12 @@ const AuthenticatedWritersIndexRoute =
   AuthenticatedWritersIndexRouteImport.update({
     id: '/writers/',
     path: '/writers/',
+    getParentRoute: () => AuthenticatedRouteRoute,
+  } as any)
+const AuthenticatedPartnersIndexRoute =
+  AuthenticatedPartnersIndexRouteImport.update({
+    id: '/partners/',
+    path: '/partners/',
     getParentRoute: () => AuthenticatedRouteRoute,
   } as any)
 const AuthenticatedClientsIndexRoute =
@@ -138,6 +172,37 @@ const WriterTokenAssignmentsRoute = WriterTokenAssignmentsRouteImport.update({
   path: '/assignments',
   getParentRoute: () => WriterTokenRoute,
 } as any)
+const PartnerTokenProfileRoute = PartnerTokenProfileRouteImport.update({
+  id: '/profile',
+  path: '/profile',
+  getParentRoute: () => PartnerTokenRoute,
+} as any)
+const PartnerTokenPaymentsRoute = PartnerTokenPaymentsRouteImport.update({
+  id: '/payments',
+  path: '/payments',
+  getParentRoute: () => PartnerTokenRoute,
+} as any)
+const PartnerTokenDashboardRoute = PartnerTokenDashboardRouteImport.update({
+  id: '/dashboard',
+  path: '/dashboard',
+  getParentRoute: () => PartnerTokenRoute,
+} as any)
+const PartnerTokenContactAdminRoute =
+  PartnerTokenContactAdminRouteImport.update({
+    id: '/contact-admin',
+    path: '/contact-admin',
+    getParentRoute: () => PartnerTokenRoute,
+  } as any)
+const PartnerTokenCommissionsRoute = PartnerTokenCommissionsRouteImport.update({
+  id: '/commissions',
+  path: '/commissions',
+  getParentRoute: () => PartnerTokenRoute,
+} as any)
+const PartnerTokenClientsRoute = PartnerTokenClientsRouteImport.update({
+  id: '/clients',
+  path: '/clients',
+  getParentRoute: () => PartnerTokenRoute,
+} as any)
 const ClientTokenProfileRoute = ClientTokenProfileRouteImport.update({
   id: '/profile',
   path: '/profile',
@@ -148,6 +213,12 @@ const AuthenticatedWritersIdRoute = AuthenticatedWritersIdRouteImport.update({
   path: '/writers/$id',
   getParentRoute: () => AuthenticatedRouteRoute,
 } as any)
+const AuthenticatedPartnerSupportIdRoute =
+  AuthenticatedPartnerSupportIdRouteImport.update({
+    id: '/partner-support/$id',
+    path: '/partner-support/$id',
+    getParentRoute: () => AuthenticatedRouteRoute,
+  } as any)
 const AuthenticatedClientsIdRoute = AuthenticatedClientsIdRouteImport.update({
   id: '/clients/$id',
   path: '/clients/$id',
@@ -165,6 +236,18 @@ const WriterTokenAssignmentAidRoute =
     path: '/assignment/$aid',
     getParentRoute: () => WriterTokenRoute,
   } as any)
+const PartnerTokenClientsClientIdRoute =
+  PartnerTokenClientsClientIdRouteImport.update({
+    id: '/$clientId',
+    path: '/$clientId',
+    getParentRoute: () => PartnerTokenClientsRoute,
+  } as any)
+const PartnerTokenAssignmentAssignmentIdRoute =
+  PartnerTokenAssignmentAssignmentIdRouteImport.update({
+    id: '/assignment/$assignmentId',
+    path: '/assignment/$assignmentId',
+    getParentRoute: () => PartnerTokenRoute,
+  } as any)
 const ClientTokenAssignmentAidRoute =
   ClientTokenAssignmentAidRouteImport.update({
     id: '/assignment/$aid',
@@ -180,23 +263,36 @@ export interface FileRoutesByFullPath {
   '/messages': typeof AuthenticatedMessagesRoute
   '/settings': typeof AuthenticatedSettingsRoute
   '/word-count': typeof AuthenticatedWordCountRoute
+  '/api/partner-support-upload': typeof ApiPartnerSupportUploadRoute
   '/api/upload': typeof ApiUploadRoute
   '/api/writer-chat-upload': typeof ApiWriterChatUploadRoute
   '/api/writer-upload': typeof ApiWriterUploadRoute
   '/client/$token': typeof ClientTokenRouteWithChildren
+  '/partner/$token': typeof PartnerTokenRouteWithChildren
   '/writer/$token': typeof WriterTokenRouteWithChildren
   '/assignments/$id': typeof AuthenticatedAssignmentsIdRoute
   '/clients/$id': typeof AuthenticatedClientsIdRoute
+  '/partner-support/$id': typeof AuthenticatedPartnerSupportIdRoute
   '/writers/$id': typeof AuthenticatedWritersIdRoute
   '/client/$token/profile': typeof ClientTokenProfileRoute
+  '/partner/$token/clients': typeof PartnerTokenClientsRouteWithChildren
+  '/partner/$token/commissions': typeof PartnerTokenCommissionsRoute
+  '/partner/$token/contact-admin': typeof PartnerTokenContactAdminRoute
+  '/partner/$token/dashboard': typeof PartnerTokenDashboardRoute
+  '/partner/$token/payments': typeof PartnerTokenPaymentsRoute
+  '/partner/$token/profile': typeof PartnerTokenProfileRoute
   '/writer/$token/assignments': typeof WriterTokenAssignmentsRoute
   '/writer/$token/word-count': typeof WriterTokenWordCountRoute
   '/assignments/': typeof AuthenticatedAssignmentsIndexRoute
   '/clients/': typeof AuthenticatedClientsIndexRoute
+  '/partners/': typeof AuthenticatedPartnersIndexRoute
   '/writers/': typeof AuthenticatedWritersIndexRoute
   '/client/$token/': typeof ClientTokenIndexRoute
+  '/partner/$token/': typeof PartnerTokenIndexRoute
   '/writer/$token/': typeof WriterTokenIndexRoute
   '/client/$token/assignment/$aid': typeof ClientTokenAssignmentAidRoute
+  '/partner/$token/assignment/$assignmentId': typeof PartnerTokenAssignmentAssignmentIdRoute
+  '/partner/$token/clients/$clientId': typeof PartnerTokenClientsClientIdRoute
   '/writer/$token/assignment/$aid': typeof WriterTokenAssignmentAidRoute
 }
 export interface FileRoutesByTo {
@@ -207,21 +303,33 @@ export interface FileRoutesByTo {
   '/messages': typeof AuthenticatedMessagesRoute
   '/settings': typeof AuthenticatedSettingsRoute
   '/word-count': typeof AuthenticatedWordCountRoute
+  '/api/partner-support-upload': typeof ApiPartnerSupportUploadRoute
   '/api/upload': typeof ApiUploadRoute
   '/api/writer-chat-upload': typeof ApiWriterChatUploadRoute
   '/api/writer-upload': typeof ApiWriterUploadRoute
   '/assignments/$id': typeof AuthenticatedAssignmentsIdRoute
   '/clients/$id': typeof AuthenticatedClientsIdRoute
+  '/partner-support/$id': typeof AuthenticatedPartnerSupportIdRoute
   '/writers/$id': typeof AuthenticatedWritersIdRoute
   '/client/$token/profile': typeof ClientTokenProfileRoute
+  '/partner/$token/clients': typeof PartnerTokenClientsRouteWithChildren
+  '/partner/$token/commissions': typeof PartnerTokenCommissionsRoute
+  '/partner/$token/contact-admin': typeof PartnerTokenContactAdminRoute
+  '/partner/$token/dashboard': typeof PartnerTokenDashboardRoute
+  '/partner/$token/payments': typeof PartnerTokenPaymentsRoute
+  '/partner/$token/profile': typeof PartnerTokenProfileRoute
   '/writer/$token/assignments': typeof WriterTokenAssignmentsRoute
   '/writer/$token/word-count': typeof WriterTokenWordCountRoute
   '/assignments': typeof AuthenticatedAssignmentsIndexRoute
   '/clients': typeof AuthenticatedClientsIndexRoute
+  '/partners': typeof AuthenticatedPartnersIndexRoute
   '/writers': typeof AuthenticatedWritersIndexRoute
   '/client/$token': typeof ClientTokenIndexRoute
+  '/partner/$token': typeof PartnerTokenIndexRoute
   '/writer/$token': typeof WriterTokenIndexRoute
   '/client/$token/assignment/$aid': typeof ClientTokenAssignmentAidRoute
+  '/partner/$token/assignment/$assignmentId': typeof PartnerTokenAssignmentAssignmentIdRoute
+  '/partner/$token/clients/$clientId': typeof PartnerTokenClientsClientIdRoute
   '/writer/$token/assignment/$aid': typeof WriterTokenAssignmentAidRoute
 }
 export interface FileRoutesById {
@@ -234,23 +342,36 @@ export interface FileRoutesById {
   '/_authenticated/messages': typeof AuthenticatedMessagesRoute
   '/_authenticated/settings': typeof AuthenticatedSettingsRoute
   '/_authenticated/word-count': typeof AuthenticatedWordCountRoute
+  '/api/partner-support-upload': typeof ApiPartnerSupportUploadRoute
   '/api/upload': typeof ApiUploadRoute
   '/api/writer-chat-upload': typeof ApiWriterChatUploadRoute
   '/api/writer-upload': typeof ApiWriterUploadRoute
   '/client/$token': typeof ClientTokenRouteWithChildren
+  '/partner/$token': typeof PartnerTokenRouteWithChildren
   '/writer/$token': typeof WriterTokenRouteWithChildren
   '/_authenticated/assignments/$id': typeof AuthenticatedAssignmentsIdRoute
   '/_authenticated/clients/$id': typeof AuthenticatedClientsIdRoute
+  '/_authenticated/partner-support/$id': typeof AuthenticatedPartnerSupportIdRoute
   '/_authenticated/writers/$id': typeof AuthenticatedWritersIdRoute
   '/client/$token/profile': typeof ClientTokenProfileRoute
+  '/partner/$token/clients': typeof PartnerTokenClientsRouteWithChildren
+  '/partner/$token/commissions': typeof PartnerTokenCommissionsRoute
+  '/partner/$token/contact-admin': typeof PartnerTokenContactAdminRoute
+  '/partner/$token/dashboard': typeof PartnerTokenDashboardRoute
+  '/partner/$token/payments': typeof PartnerTokenPaymentsRoute
+  '/partner/$token/profile': typeof PartnerTokenProfileRoute
   '/writer/$token/assignments': typeof WriterTokenAssignmentsRoute
   '/writer/$token/word-count': typeof WriterTokenWordCountRoute
   '/_authenticated/assignments/': typeof AuthenticatedAssignmentsIndexRoute
   '/_authenticated/clients/': typeof AuthenticatedClientsIndexRoute
+  '/_authenticated/partners/': typeof AuthenticatedPartnersIndexRoute
   '/_authenticated/writers/': typeof AuthenticatedWritersIndexRoute
   '/client/$token/': typeof ClientTokenIndexRoute
+  '/partner/$token/': typeof PartnerTokenIndexRoute
   '/writer/$token/': typeof WriterTokenIndexRoute
   '/client/$token/assignment/$aid': typeof ClientTokenAssignmentAidRoute
+  '/partner/$token/assignment/$assignmentId': typeof PartnerTokenAssignmentAssignmentIdRoute
+  '/partner/$token/clients/$clientId': typeof PartnerTokenClientsClientIdRoute
   '/writer/$token/assignment/$aid': typeof WriterTokenAssignmentAidRoute
 }
 export interface FileRouteTypes {
@@ -263,23 +384,36 @@ export interface FileRouteTypes {
     | '/messages'
     | '/settings'
     | '/word-count'
+    | '/api/partner-support-upload'
     | '/api/upload'
     | '/api/writer-chat-upload'
     | '/api/writer-upload'
     | '/client/$token'
+    | '/partner/$token'
     | '/writer/$token'
     | '/assignments/$id'
     | '/clients/$id'
+    | '/partner-support/$id'
     | '/writers/$id'
     | '/client/$token/profile'
+    | '/partner/$token/clients'
+    | '/partner/$token/commissions'
+    | '/partner/$token/contact-admin'
+    | '/partner/$token/dashboard'
+    | '/partner/$token/payments'
+    | '/partner/$token/profile'
     | '/writer/$token/assignments'
     | '/writer/$token/word-count'
     | '/assignments/'
     | '/clients/'
+    | '/partners/'
     | '/writers/'
     | '/client/$token/'
+    | '/partner/$token/'
     | '/writer/$token/'
     | '/client/$token/assignment/$aid'
+    | '/partner/$token/assignment/$assignmentId'
+    | '/partner/$token/clients/$clientId'
     | '/writer/$token/assignment/$aid'
   fileRoutesByTo: FileRoutesByTo
   to:
@@ -290,21 +424,33 @@ export interface FileRouteTypes {
     | '/messages'
     | '/settings'
     | '/word-count'
+    | '/api/partner-support-upload'
     | '/api/upload'
     | '/api/writer-chat-upload'
     | '/api/writer-upload'
     | '/assignments/$id'
     | '/clients/$id'
+    | '/partner-support/$id'
     | '/writers/$id'
     | '/client/$token/profile'
+    | '/partner/$token/clients'
+    | '/partner/$token/commissions'
+    | '/partner/$token/contact-admin'
+    | '/partner/$token/dashboard'
+    | '/partner/$token/payments'
+    | '/partner/$token/profile'
     | '/writer/$token/assignments'
     | '/writer/$token/word-count'
     | '/assignments'
     | '/clients'
+    | '/partners'
     | '/writers'
     | '/client/$token'
+    | '/partner/$token'
     | '/writer/$token'
     | '/client/$token/assignment/$aid'
+    | '/partner/$token/assignment/$assignmentId'
+    | '/partner/$token/clients/$clientId'
     | '/writer/$token/assignment/$aid'
   id:
     | '__root__'
@@ -316,23 +462,36 @@ export interface FileRouteTypes {
     | '/_authenticated/messages'
     | '/_authenticated/settings'
     | '/_authenticated/word-count'
+    | '/api/partner-support-upload'
     | '/api/upload'
     | '/api/writer-chat-upload'
     | '/api/writer-upload'
     | '/client/$token'
+    | '/partner/$token'
     | '/writer/$token'
     | '/_authenticated/assignments/$id'
     | '/_authenticated/clients/$id'
+    | '/_authenticated/partner-support/$id'
     | '/_authenticated/writers/$id'
     | '/client/$token/profile'
+    | '/partner/$token/clients'
+    | '/partner/$token/commissions'
+    | '/partner/$token/contact-admin'
+    | '/partner/$token/dashboard'
+    | '/partner/$token/payments'
+    | '/partner/$token/profile'
     | '/writer/$token/assignments'
     | '/writer/$token/word-count'
     | '/_authenticated/assignments/'
     | '/_authenticated/clients/'
+    | '/_authenticated/partners/'
     | '/_authenticated/writers/'
     | '/client/$token/'
+    | '/partner/$token/'
     | '/writer/$token/'
     | '/client/$token/assignment/$aid'
+    | '/partner/$token/assignment/$assignmentId'
+    | '/partner/$token/clients/$clientId'
     | '/writer/$token/assignment/$aid'
   fileRoutesById: FileRoutesById
 }
@@ -340,10 +499,12 @@ export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
   AuthenticatedRouteRoute: typeof AuthenticatedRouteRouteWithChildren
   AuthRoute: typeof AuthRoute
+  ApiPartnerSupportUploadRoute: typeof ApiPartnerSupportUploadRoute
   ApiUploadRoute: typeof ApiUploadRoute
   ApiWriterChatUploadRoute: typeof ApiWriterChatUploadRoute
   ApiWriterUploadRoute: typeof ApiWriterUploadRoute
   ClientTokenRoute: typeof ClientTokenRouteWithChildren
+  PartnerTokenRoute: typeof PartnerTokenRouteWithChildren
   WriterTokenRoute: typeof WriterTokenRouteWithChildren
 }
 
@@ -377,6 +538,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof WriterTokenRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/partner/$token': {
+      id: '/partner/$token'
+      path: '/partner/$token'
+      fullPath: '/partner/$token'
+      preLoaderRoute: typeof PartnerTokenRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/client/$token': {
       id: '/client/$token'
       path: '/client/$token'
@@ -403,6 +571,13 @@ declare module '@tanstack/react-router' {
       path: '/api/upload'
       fullPath: '/api/upload'
       preLoaderRoute: typeof ApiUploadRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/partner-support-upload': {
+      id: '/api/partner-support-upload'
+      path: '/api/partner-support-upload'
+      fullPath: '/api/partner-support-upload'
+      preLoaderRoute: typeof ApiPartnerSupportUploadRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/_authenticated/word-count': {
@@ -447,6 +622,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof WriterTokenIndexRouteImport
       parentRoute: typeof WriterTokenRoute
     }
+    '/partner/$token/': {
+      id: '/partner/$token/'
+      path: '/'
+      fullPath: '/partner/$token/'
+      preLoaderRoute: typeof PartnerTokenIndexRouteImport
+      parentRoute: typeof PartnerTokenRoute
+    }
     '/client/$token/': {
       id: '/client/$token/'
       path: '/'
@@ -459,6 +641,13 @@ declare module '@tanstack/react-router' {
       path: '/writers'
       fullPath: '/writers/'
       preLoaderRoute: typeof AuthenticatedWritersIndexRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
+    '/_authenticated/partners/': {
+      id: '/_authenticated/partners/'
+      path: '/partners'
+      fullPath: '/partners/'
+      preLoaderRoute: typeof AuthenticatedPartnersIndexRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
     }
     '/_authenticated/clients/': {
@@ -489,6 +678,48 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof WriterTokenAssignmentsRouteImport
       parentRoute: typeof WriterTokenRoute
     }
+    '/partner/$token/profile': {
+      id: '/partner/$token/profile'
+      path: '/profile'
+      fullPath: '/partner/$token/profile'
+      preLoaderRoute: typeof PartnerTokenProfileRouteImport
+      parentRoute: typeof PartnerTokenRoute
+    }
+    '/partner/$token/payments': {
+      id: '/partner/$token/payments'
+      path: '/payments'
+      fullPath: '/partner/$token/payments'
+      preLoaderRoute: typeof PartnerTokenPaymentsRouteImport
+      parentRoute: typeof PartnerTokenRoute
+    }
+    '/partner/$token/dashboard': {
+      id: '/partner/$token/dashboard'
+      path: '/dashboard'
+      fullPath: '/partner/$token/dashboard'
+      preLoaderRoute: typeof PartnerTokenDashboardRouteImport
+      parentRoute: typeof PartnerTokenRoute
+    }
+    '/partner/$token/contact-admin': {
+      id: '/partner/$token/contact-admin'
+      path: '/contact-admin'
+      fullPath: '/partner/$token/contact-admin'
+      preLoaderRoute: typeof PartnerTokenContactAdminRouteImport
+      parentRoute: typeof PartnerTokenRoute
+    }
+    '/partner/$token/commissions': {
+      id: '/partner/$token/commissions'
+      path: '/commissions'
+      fullPath: '/partner/$token/commissions'
+      preLoaderRoute: typeof PartnerTokenCommissionsRouteImport
+      parentRoute: typeof PartnerTokenRoute
+    }
+    '/partner/$token/clients': {
+      id: '/partner/$token/clients'
+      path: '/clients'
+      fullPath: '/partner/$token/clients'
+      preLoaderRoute: typeof PartnerTokenClientsRouteImport
+      parentRoute: typeof PartnerTokenRoute
+    }
     '/client/$token/profile': {
       id: '/client/$token/profile'
       path: '/profile'
@@ -501,6 +732,13 @@ declare module '@tanstack/react-router' {
       path: '/writers/$id'
       fullPath: '/writers/$id'
       preLoaderRoute: typeof AuthenticatedWritersIdRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
+    '/_authenticated/partner-support/$id': {
+      id: '/_authenticated/partner-support/$id'
+      path: '/partner-support/$id'
+      fullPath: '/partner-support/$id'
+      preLoaderRoute: typeof AuthenticatedPartnerSupportIdRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
     }
     '/_authenticated/clients/$id': {
@@ -524,6 +762,20 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof WriterTokenAssignmentAidRouteImport
       parentRoute: typeof WriterTokenRoute
     }
+    '/partner/$token/clients/$clientId': {
+      id: '/partner/$token/clients/$clientId'
+      path: '/$clientId'
+      fullPath: '/partner/$token/clients/$clientId'
+      preLoaderRoute: typeof PartnerTokenClientsClientIdRouteImport
+      parentRoute: typeof PartnerTokenClientsRoute
+    }
+    '/partner/$token/assignment/$assignmentId': {
+      id: '/partner/$token/assignment/$assignmentId'
+      path: '/assignment/$assignmentId'
+      fullPath: '/partner/$token/assignment/$assignmentId'
+      preLoaderRoute: typeof PartnerTokenAssignmentAssignmentIdRouteImport
+      parentRoute: typeof PartnerTokenRoute
+    }
     '/client/$token/assignment/$aid': {
       id: '/client/$token/assignment/$aid'
       path: '/assignment/$aid'
@@ -542,9 +794,11 @@ interface AuthenticatedRouteRouteChildren {
   AuthenticatedWordCountRoute: typeof AuthenticatedWordCountRoute
   AuthenticatedAssignmentsIdRoute: typeof AuthenticatedAssignmentsIdRoute
   AuthenticatedClientsIdRoute: typeof AuthenticatedClientsIdRoute
+  AuthenticatedPartnerSupportIdRoute: typeof AuthenticatedPartnerSupportIdRoute
   AuthenticatedWritersIdRoute: typeof AuthenticatedWritersIdRoute
   AuthenticatedAssignmentsIndexRoute: typeof AuthenticatedAssignmentsIndexRoute
   AuthenticatedClientsIndexRoute: typeof AuthenticatedClientsIndexRoute
+  AuthenticatedPartnersIndexRoute: typeof AuthenticatedPartnersIndexRoute
   AuthenticatedWritersIndexRoute: typeof AuthenticatedWritersIndexRoute
 }
 
@@ -556,9 +810,11 @@ const AuthenticatedRouteRouteChildren: AuthenticatedRouteRouteChildren = {
   AuthenticatedWordCountRoute: AuthenticatedWordCountRoute,
   AuthenticatedAssignmentsIdRoute: AuthenticatedAssignmentsIdRoute,
   AuthenticatedClientsIdRoute: AuthenticatedClientsIdRoute,
+  AuthenticatedPartnerSupportIdRoute: AuthenticatedPartnerSupportIdRoute,
   AuthenticatedWritersIdRoute: AuthenticatedWritersIdRoute,
   AuthenticatedAssignmentsIndexRoute: AuthenticatedAssignmentsIndexRoute,
   AuthenticatedClientsIndexRoute: AuthenticatedClientsIndexRoute,
+  AuthenticatedPartnersIndexRoute: AuthenticatedPartnersIndexRoute,
   AuthenticatedWritersIndexRoute: AuthenticatedWritersIndexRoute,
 }
 
@@ -579,6 +835,44 @@ const ClientTokenRouteChildren: ClientTokenRouteChildren = {
 
 const ClientTokenRouteWithChildren = ClientTokenRoute._addFileChildren(
   ClientTokenRouteChildren,
+)
+
+interface PartnerTokenClientsRouteChildren {
+  PartnerTokenClientsClientIdRoute: typeof PartnerTokenClientsClientIdRoute
+}
+
+const PartnerTokenClientsRouteChildren: PartnerTokenClientsRouteChildren = {
+  PartnerTokenClientsClientIdRoute: PartnerTokenClientsClientIdRoute,
+}
+
+const PartnerTokenClientsRouteWithChildren =
+  PartnerTokenClientsRoute._addFileChildren(PartnerTokenClientsRouteChildren)
+
+interface PartnerTokenRouteChildren {
+  PartnerTokenClientsRoute: typeof PartnerTokenClientsRouteWithChildren
+  PartnerTokenCommissionsRoute: typeof PartnerTokenCommissionsRoute
+  PartnerTokenContactAdminRoute: typeof PartnerTokenContactAdminRoute
+  PartnerTokenDashboardRoute: typeof PartnerTokenDashboardRoute
+  PartnerTokenPaymentsRoute: typeof PartnerTokenPaymentsRoute
+  PartnerTokenProfileRoute: typeof PartnerTokenProfileRoute
+  PartnerTokenIndexRoute: typeof PartnerTokenIndexRoute
+  PartnerTokenAssignmentAssignmentIdRoute: typeof PartnerTokenAssignmentAssignmentIdRoute
+}
+
+const PartnerTokenRouteChildren: PartnerTokenRouteChildren = {
+  PartnerTokenClientsRoute: PartnerTokenClientsRouteWithChildren,
+  PartnerTokenCommissionsRoute: PartnerTokenCommissionsRoute,
+  PartnerTokenContactAdminRoute: PartnerTokenContactAdminRoute,
+  PartnerTokenDashboardRoute: PartnerTokenDashboardRoute,
+  PartnerTokenPaymentsRoute: PartnerTokenPaymentsRoute,
+  PartnerTokenProfileRoute: PartnerTokenProfileRoute,
+  PartnerTokenIndexRoute: PartnerTokenIndexRoute,
+  PartnerTokenAssignmentAssignmentIdRoute:
+    PartnerTokenAssignmentAssignmentIdRoute,
+}
+
+const PartnerTokenRouteWithChildren = PartnerTokenRoute._addFileChildren(
+  PartnerTokenRouteChildren,
 )
 
 interface WriterTokenRouteChildren {
@@ -603,10 +897,12 @@ const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
   AuthenticatedRouteRoute: AuthenticatedRouteRouteWithChildren,
   AuthRoute: AuthRoute,
+  ApiPartnerSupportUploadRoute: ApiPartnerSupportUploadRoute,
   ApiUploadRoute: ApiUploadRoute,
   ApiWriterChatUploadRoute: ApiWriterChatUploadRoute,
   ApiWriterUploadRoute: ApiWriterUploadRoute,
   ClientTokenRoute: ClientTokenRouteWithChildren,
+  PartnerTokenRoute: PartnerTokenRouteWithChildren,
   WriterTokenRoute: WriterTokenRouteWithChildren,
 }
 export const routeTree = rootRouteImport
