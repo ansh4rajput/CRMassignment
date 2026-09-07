@@ -35,7 +35,7 @@ export const listCommissionPartners = createServerFn({ method: "GET" }).handler(
       supabase
         .from("commission_partners")
         .select(
-          "id, name, email, phone, partner_code, access_token, default_commission_rate, is_active, created_at",
+          "id, name, email, phone, partner_code, access_token , is_active, created_at",
         )
         .order("created_at", { ascending: false }),
       supabase.from("commission_partner_clients").select("partner_id, client_id"),
