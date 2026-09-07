@@ -43,7 +43,6 @@ export interface PartnerPortalClient {
   email: string | null;
   phone: string;
   status: string;
-  commissionRate: number;
   assignments: PartnerPortalAssignment[];
 }
 
@@ -103,6 +102,7 @@ export const getPartnerPortalData = createServerFn({ method: "GET" })
     const { requirePartnerAccess } =
       await import("@/features/partner-support/partner-support.functions");
     const identity = await requirePartnerAccess(data.token);
+
     const { data: partner, error: partnerError } = await supabase
       .from("commission_partners")
       .select("id, name, email, phone, partner_code, default_commission_rate, created_at")
@@ -112,9 +112,10 @@ export const getPartnerPortalData = createServerFn({ method: "GET" })
 
     const { data: links, error: linksError } = await supabase
       .from("commission_partner_clients")
-      .select("client_id, commission_rate")
+      .select("client_id")
       .eq("partner_id", identity.id);
     if (linksError) throw linksError;
+
     const clientIds = (links ?? []).map((link) => link.client_id);
 
     const [clientsResult, assignmentsResult, payoutsResult, unreadResult] = await Promise.all([
@@ -147,12 +148,34 @@ export const getPartnerPortalData = createServerFn({ method: "GET" })
         .eq("sender_type", "staff")
         .is("read_at", null),
     ]);
+
     for (const result of [clientsResult, assignmentsResult, payoutsResult, unreadResult]) {
       if (result.error) throw result.error;
     }
 
-    const assignmentRows = assignmentsResult.data ?? [];
+    const candidateAssignmentRows = assignmentsResult.data ?? [];
+    const candidateAssignmentIds = candidateAssignmentRows.map((assignment) => assignment.id);
+
+    const { data: settingRows, error: settingsError } = candidateAssignmentIds.length
+      ? await supabase
+          .from("commission_partner_assignment_settings")
+          .select("assignment_id, commission_rate, is_included")
+          .eq("partner_id", identity.id)
+          .in("assignment_id", candidateAssignmentIds)
+      : { data: [], error: null };
+    if (settingsError) throw settingsError;
+
+    const settingByAssignmentId = new Map(
+      (settingRows ?? []).map((setting) => [setting.assignment_id, setting]),
+    );
+
+    // No settings row means a new assignment: visible to the partner at 0% commission.
+    // An explicit is_included=false removes only that assignment from the partner portfolio.
+    const assignmentRows = candidateAssignmentRows.filter(
+      (assignment) => settingByAssignmentId.get(assignment.id)?.is_included !== false,
+    );
     const assignmentIds = assignmentRows.map((assignment) => assignment.id);
+
     const { data: paymentRows, error: paymentsError } = assignmentIds.length
       ? await supabase
           .from("payments")
@@ -163,20 +186,17 @@ export const getPartnerPortalData = createServerFn({ method: "GET" })
     if (paymentsError) throw paymentsError;
 
     const clientMap = new Map((clientsResult.data ?? []).map((client) => [client.id, client]));
-    const linkRate = new Map(
-      (links ?? []).map((link) => [
-        link.client_id,
-        money(link.commission_rate ?? partner.default_commission_rate),
-      ]),
-    );
     const assignmentMap = new Map(assignmentRows.map((assignment) => [assignment.id, assignment]));
+
     const assignments: PartnerPortalAssignment[] = assignmentRows.map((assignment) => {
-      const rate = linkRate.get(assignment.client_id) ?? money(partner.default_commission_rate);
+      const setting = settingByAssignmentId.get(assignment.id);
+      const rate = setting ? money(setting.commission_rate) : 0;
       const price = money(assignment.price);
       const paid = (paymentRows ?? [])
         .filter((payment) => payment.assignment_id === assignment.id)
         .reduce((sum, payment) => sum + money(payment.amount), 0);
       const cappedPaid = Math.min(price, paid);
+
       return {
         id: assignment.id,
         clientId: assignment.client_id,
@@ -198,9 +218,13 @@ export const getPartnerPortalData = createServerFn({ method: "GET" })
         updatedAt: assignment.updated_at,
       };
     });
+
     const computedAssignmentMap = new Map(
       assignments.map((assignment) => [assignment.id, assignment]),
     );
+
+    // Commission on each payment is capped so total commissionable receipts cannot
+    // exceed the assignment price.
     const commissionByPayment = new Map<string, number>();
     const commissionableSoFar = new Map<string, number>();
     for (const payment of [...(paymentRows ?? [])].sort(
@@ -216,11 +240,12 @@ export const getPartnerPortalData = createServerFn({ method: "GET" })
       commissionableSoFar.set(payment.assignment_id, alreadyCommissionable + commissionable);
       commissionByPayment.set(payment.id, (commissionable * assignment.commissionRate) / 100);
     }
+
     const payments: PartnerPortalPayment[] = (paymentRows ?? []).flatMap((payment) => {
       const assignment = assignmentMap.get(payment.assignment_id);
       const computed = computedAssignmentMap.get(payment.assignment_id);
       if (!assignment || !computed) return [];
-      const amount = money(payment.amount);
+
       return [
         {
           id: payment.id,
@@ -228,7 +253,7 @@ export const getPartnerPortalData = createServerFn({ method: "GET" })
           assignmentTitle: assignment.title,
           clientId: assignment.client_id,
           clientName: computed.clientName,
-          amount,
+          amount: money(payment.amount),
           currency: computed.currency,
           commissionRate: computed.commissionRate,
           commissionEarned: commissionByPayment.get(payment.id) ?? 0,
@@ -237,15 +262,16 @@ export const getPartnerPortalData = createServerFn({ method: "GET" })
         },
       ];
     });
+
     const clients: PartnerPortalClient[] = (clientsResult.data ?? []).map((client) => ({
       id: client.id,
       name: client.name,
       email: client.email,
       phone: client.phone,
       status: client.status,
-      commissionRate: linkRate.get(client.id) ?? money(partner.default_commission_rate),
       assignments: assignments.filter((assignment) => assignment.clientId === client.id),
     }));
+
     const payouts: PartnerPayout[] = (payoutsResult.data ?? []).map((payout) => ({
       id: payout.id,
       amount: money(payout.amount),
@@ -257,12 +283,14 @@ export const getPartnerPortalData = createServerFn({ method: "GET" })
       note: payout.note,
       createdAt: payout.created_at,
     }));
+
     const currencies = [
       ...new Set([
         ...assignments.map((assignment) => assignment.currency),
         ...payouts.map((payout) => payout.currency),
       ]),
     ];
+
     const totals = currencies.map((currency): PartnerCurrencyTotals => {
       const currencyAssignments = assignments.filter(
         (assignment) => assignment.currency === currency,
@@ -278,6 +306,7 @@ export const getPartnerPortalData = createServerFn({ method: "GET" })
       const scheduledCommission = currencyPayouts
         .filter((payout) => payout.status === "scheduled")
         .reduce((sum, payout) => sum + payout.amount, 0);
+
       return {
         currency,
         assignmentValue: currencyAssignments.reduce((sum, assignment) => sum + assignment.price, 0),
