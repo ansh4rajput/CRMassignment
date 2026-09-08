@@ -3,7 +3,11 @@ import { z } from "zod";
 import type { ClientRow } from "@/lib/clients.functions";
 import type { supabase as SupabaseAdminClient } from "@/lib/supabase.server";
 import { CURRENCIES, formatPrice, type CurrencyCode } from "@/lib/format";
-import { MAX_CHAT_MESSAGE_CHARACTERS } from "@/lib/chat-limits";
+import {
+  CHAT_MESSAGE_EDIT_WINDOW_MS,
+  MAX_CHAT_MESSAGE_CHARACTERS,
+  isWithinChatMessageEditWindow,
+} from "@/lib/chat-limits";
 
 const currencySchema = z.enum(CURRENCIES.map((c) => c.code) as [CurrencyCode, ...CurrencyCode[]]);
 
@@ -67,6 +71,7 @@ export interface MessageRow {
   reply_to_message_id: string | null;
   deleted_at: string | null;
   deleted_by_type: "staff" | "client" | "writer" | null;
+  edited_at: string | null;
   /** @deprecated use `attachments` */
   attachment?: ChatAttachmentRow | null;
   attachments?: ChatAttachmentRow[];
@@ -894,6 +899,56 @@ export const deleteStaffMessage = createServerFn({ method: "POST" })
       assignment_id: data.assignmentId,
       event_type: "message_deleted",
       description: `${staff.name} deleted a message for everyone`,
+      actor_type: "staff",
+      actor_name: staff.name,
+      visibility: "internal",
+    });
+    return { ok: true };
+  });
+
+export const editStaffMessage = createServerFn({ method: "POST" })
+  .validator(
+    z.object({
+      assignmentId: z.string().uuid(),
+      messageId: z.string().uuid(),
+      body: z.string().trim().min(1).max(MAX_CHAT_MESSAGE_CHARACTERS),
+    }),
+  )
+  .handler(async ({ data }) => {
+    const { supabase, requireStaffUser } = await serverDeps();
+    const staff = await requireStaffUser();
+    const { data: message, error: lookupError } = await supabase
+      .from("messages")
+      .select("id, sender_type, deleted_at, created_at")
+      .eq("id", data.messageId)
+      .eq("assignment_id", data.assignmentId)
+      .maybeSingle();
+    if (lookupError) throw lookupError;
+    if (!message) throw new Error("Message not found");
+    if (message.sender_type !== "staff") throw new Error("You can edit only staff messages");
+    if (message.deleted_at) throw new Error("Deleted messages cannot be edited");
+    if (!isWithinChatMessageEditWindow(message.created_at)) {
+      throw new Error("Messages can only be edited within 5 minutes of sending");
+    }
+
+    const editCutoff = new Date(Date.now() - CHAT_MESSAGE_EDIT_WINDOW_MS).toISOString();
+    const { data: updated, error } = await supabase
+      .from("messages")
+      .update({ body: data.body, edited_at: new Date().toISOString() })
+      .eq("id", data.messageId)
+      .eq("assignment_id", data.assignmentId)
+      .eq("sender_type", "staff")
+      .is("deleted_at", null)
+      .gte("created_at", editCutoff)
+      .select("id")
+      .maybeSingle();
+    if (error) throw error;
+    if (!updated) throw new Error("The 5-minute editing window has expired");
+
+    await supabase.from("timeline_events").insert({
+      assignment_id: data.assignmentId,
+      event_type: "message_edited",
+      description: `${staff.name} edited a client chat message`,
       actor_type: "staff",
       actor_name: staff.name,
       visibility: "internal",

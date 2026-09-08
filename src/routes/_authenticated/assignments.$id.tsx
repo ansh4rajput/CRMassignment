@@ -10,6 +10,7 @@ import {
   updateAssignmentStatus,
   sendStaffMessage,
   deleteStaffMessage,
+  editStaffMessage,
   deleteAssignment as deleteAssignmentFn,
   updateAssignmentNotes,
   updateMessageWriterVisibility,
@@ -113,6 +114,7 @@ function AssignmentDetailPage() {
   const doUpdateStatus = useServerFn(updateAssignmentStatus);
   const doSendMessage = useServerFn(sendStaffMessage);
   const doDeleteStaffMessage = useServerFn(deleteStaffMessage);
+  const doEditStaffMessage = useServerFn(editStaffMessage);
   const doDeleteAssignment = useServerFn(deleteAssignmentFn);
   const doUpdateNotes = useServerFn(updateAssignmentNotes);
   const doUpdateChatVisibility = useServerFn(updateClientChatWriterVisibility);
@@ -233,6 +235,15 @@ function AssignmentDetailPage() {
 
   async function deleteClientChatMessage(messageId: string) {
     await doDeleteStaffMessage({ data: { assignmentId: id, messageId } });
+    await Promise.all([
+      refetchMessages(),
+      qc.invalidateQueries({ queryKey: ["assignment-timeline", id] }),
+      qc.invalidateQueries({ queryKey: ["staff-message-inbox"] }),
+    ]);
+  }
+
+  async function editClientChatMessage(messageId: string, body: string) {
+    await doEditStaffMessage({ data: { assignmentId: id, messageId, body } });
     await Promise.all([
       refetchMessages(),
       qc.invalidateQueries({ queryKey: ["assignment-timeline", id] }),
@@ -610,6 +621,7 @@ function AssignmentDetailPage() {
             me={{ type: "staff", name: staffName }}
             send={sendMessage}
             deleteMessage={deleteClientChatMessage}
+            editMessage={editClientChatMessage}
             initialMessages={messages}
             refetch={refetchMessages}
             uploadAttachment={uploadClientChatAttachment}

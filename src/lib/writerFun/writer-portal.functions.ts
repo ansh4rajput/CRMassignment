@@ -484,6 +484,7 @@ export const getWriterPortalAssignment = createServerFn({
               reply_to_message_id,
               deleted_at,
               deleted_by_type,
+              edited_at,
               created_at
             `,
           )

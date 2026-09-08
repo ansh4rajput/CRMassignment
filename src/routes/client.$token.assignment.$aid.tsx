@@ -8,6 +8,7 @@ import {
   clientGetFileUrl,
   clientMarkMessagesRead,
   clientDeleteMessage,
+  clientEditMessage,
 } from "@/lib/portal.functions";
 import { StatusBadge } from "@/components/status-badge";
 import { ChatPanel, type ChatAttachment } from "@/components/chat-panel";
@@ -38,6 +39,7 @@ function ClientAssignmentPage() {
   const getUrl = useServerFn(clientGetFileUrl);
   const markRead = useServerFn(clientMarkMessagesRead);
   const deleteMsg = useServerFn(clientDeleteMessage);
+  const editMsg = useServerFn(clientEditMessage);
   const [tab, setTab] = useState("chat");
   const [uploading, setUploading] = useState(false);
   const fileInputRef = useRef<HTMLInputElement>(null);
@@ -244,6 +246,10 @@ function ClientAssignmentPage() {
               }}
               deleteMessage={async (messageId) => {
                 await deleteMsg({ data: { token, assignmentId: aid, messageId } });
+                await refetch();
+              }}
+              editMessage={async (messageId, body) => {
+                await editMsg({ data: { token, assignmentId: aid, messageId, body } });
                 await refetch();
               }}
               uploadAttachment={uploadClientFile}
