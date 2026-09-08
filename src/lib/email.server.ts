@@ -34,7 +34,8 @@ export type EmailType =
   | "payment_recorded"
   | "payment_updated"
   | "assignment_status_changed"
-  | "new_staff_message";
+  | "new_staff_message"
+  | "deadline_reminder";
 
 export interface SendEmailParams {
   to: string | null;
@@ -43,6 +44,7 @@ export interface SendEmailParams {
   text: string;
   type: EmailType;
   relatedId?: string | null;
+  idempotencyKey?: string;
 }
 
 export interface SendEmailResult {
@@ -91,7 +93,10 @@ export async function sendEmail(params: SendEmailParams): Promise<SendEmailResul
   }
 
   try {
-    const { data, error } = await resend.emails.send({ from, to: recipient, subject, html, text });
+    const { data, error } = await resend.emails.send(
+      { from, to: recipient, subject, html, text },
+      params.idempotencyKey ? { idempotencyKey: params.idempotencyKey } : undefined,
+    );
     if (error) throw new Error(error.message);
     await log({
       recipient,

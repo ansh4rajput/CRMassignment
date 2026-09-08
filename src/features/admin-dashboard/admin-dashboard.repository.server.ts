@@ -8,7 +8,9 @@ import type {
   DashboardFilterOptions,
   DashboardOverview,
   DeadlineItem,
+  OutstandingPaymentsDashboard,
   PaymentDashboard,
+  RecentOverdueDashboard,
   WriterWorkloadItem,
 } from "./admin-dashboard.types";
 
@@ -35,7 +37,11 @@ export async function findGlobalSearchResults(query: string): Promise<GlobalSear
         .or(`name.ilike.${pattern},phone.ilike.${pattern},email.ilike.${pattern}`)
         .limit(5),
       supabase.from("writers").select("id, name, writer_code").ilike("name", pattern).limit(5),
-      supabase.from("writers").select("id, name, writer_code").ilike("writer_code", pattern).limit(5),
+      supabase
+        .from("writers")
+        .select("id, name, writer_code")
+        .ilike("writer_code", pattern)
+        .limit(5),
     ]);
 
   if (assignmentsResult.error) throw assignmentsResult.error;
@@ -70,7 +76,14 @@ const CLOSED_STATUSES = new Set(["completed", "cancelled"]);
 // needs-attention, workload) should only surface assignments still
 // being actively worked, so they exclude this set.
 const OUT_OF_PIPELINE_STATUSES = new Set(["completed", "cancelled"]);
-const STATUS_ORDER = ["pending", "in_progress", "draft_ready", "revision", "completed", "cancelled"];
+const STATUS_ORDER = [
+  "pending",
+  "in_progress",
+  "draft_ready",
+  "revision",
+  "completed",
+  "cancelled",
+];
 const PRIORITY_SCORE: Record<string, number> = { urgent: 4, high: 3, normal: 2, low: 1 };
 
 type AssignmentRecord = {
@@ -143,7 +156,7 @@ export async function findDashboardOverview(input: {
   const ranges = getOperationalRanges(input.timezoneOffsetMinutes);
   const { data, error } = await supabase
     .from("assignments")
-    .select("id, status, priority, deadline, price, created_at");
+    .select("id, status, priority, deadline, price, currency, created_at");
   if (error) throw error;
   const assignments = data ?? [];
   const active = assignments.filter(
@@ -169,6 +182,7 @@ export async function findDashboardOverview(input: {
   const payments = await paymentMaps(assignments.map((assignment) => assignment.id));
   let outstanding = 0;
   let outstandingAssignments = 0;
+  const outstandingByCurrency = new Map<CurrencyCode, { amount: number; assignments: number }>();
   for (const assignment of assignments) {
     if (assignment.price == null || assignment.status === "cancelled") continue;
     const remaining = Math.max(
@@ -176,7 +190,14 @@ export async function findDashboardOverview(input: {
       0,
     );
     outstanding += remaining;
-    if (remaining > 0) outstandingAssignments += 1;
+    if (remaining > 0) {
+      outstandingAssignments += 1;
+      const currency = assignment.currency ?? DEFAULT_CURRENCY;
+      const total = outstandingByCurrency.get(currency) ?? { amount: 0, assignments: 0 };
+      total.amount += remaining;
+      total.assignments += 1;
+      outstandingByCurrency.set(currency, total);
+    }
   }
   const oldestOverdueDays = overdueRows.length
     ? Math.max(
@@ -203,6 +224,9 @@ export async function findDashboardOverview(input: {
     oldestOverdueDays,
     outstanding,
     outstandingAssignments,
+    outstandingByCurrency: [...outstandingByCurrency.entries()]
+      .map(([currency, total]) => ({ currency, ...total }))
+      .sort((a, b) => a.currency.localeCompare(b.currency)),
     statuses: STATUS_ORDER.map((status) => {
       const count = statusCounts.get(status) ?? 0;
       return {
@@ -213,6 +237,65 @@ export async function findDashboardOverview(input: {
           : 0,
       };
     }),
+  };
+}
+
+export async function findOutstandingPayments(): Promise<OutstandingPaymentsDashboard> {
+  const { data, error } = await supabase
+    .from("assignments")
+    .select("id, client_id, title, price, currency, deadline, status")
+    .neq("status", "cancelled");
+  if (error) throw error;
+
+  const assignments = data ?? [];
+  const [clients, payments] = await Promise.all([
+    clientNames(assignments.map((assignment) => assignment.client_id)),
+    paymentMaps(assignments.map((assignment) => assignment.id)),
+  ]);
+
+  const items = assignments
+    .flatMap((assignment) => {
+      if (assignment.price == null) return [];
+      const price = Number(assignment.price);
+      const paidAmount = payments.total.get(assignment.id) ?? 0;
+      const outstanding = Math.max(price - paidAmount, 0);
+      if (outstanding <= 0) return [];
+
+      return [
+        {
+          assignmentId: assignment.id,
+          title: assignment.title,
+          clientName: clients.get(assignment.client_id) ?? "Unknown client",
+          status: assignment.status,
+          deadline: assignment.deadline,
+          price,
+          currency: assignment.currency ?? DEFAULT_CURRENCY,
+          paidAmount,
+          outstanding,
+          paymentStatus: paidAmount > 0 ? ("partial" as const) : ("unpaid" as const),
+        },
+      ];
+    })
+    .sort(
+      (a, b) =>
+        a.currency.localeCompare(b.currency) ||
+        b.outstanding - a.outstanding ||
+        a.title.localeCompare(b.title),
+    );
+
+  const totals = new Map<CurrencyCode, { amount: number; assignments: number }>();
+  for (const item of items) {
+    const total = totals.get(item.currency) ?? { amount: 0, assignments: 0 };
+    total.amount += item.outstanding;
+    total.assignments += 1;
+    totals.set(item.currency, total);
+  }
+
+  return {
+    items,
+    currencyTotals: [...totals.entries()]
+      .map(([currency, total]) => ({ currency, ...total }))
+      .sort((a, b) => a.currency.localeCompare(b.currency)),
   };
 }
 
@@ -380,6 +463,49 @@ export async function findDashboardDeadlines(input: {
     status: assignment.status,
     priority: assignment.priority,
   }));
+}
+
+export async function findRecentOverdueAssignments(input: {
+  timezoneOffsetMinutes: number;
+}): Promise<RecentOverdueDashboard> {
+  const ranges = getOperationalRanges(input.timezoneOffsetMinutes);
+  const { data, count, error } = await supabase
+    .from("assignments")
+    .select(
+      "id, client_id, title, deadline, status, priority, assigned_writer_id, created_at, updated_at",
+      { count: "exact" },
+    )
+    .neq("status", "completed")
+    .neq("status", "cancelled")
+    .lt("deadline", ranges.today.start)
+    .order("deadline", { ascending: false })
+    .limit(3);
+  if (error) throw error;
+
+  const assignments = (data ?? []) as AssignmentRecord[];
+  const [clients, writers] = await Promise.all([
+    clientNames(assignments.map((assignment) => assignment.client_id)),
+    writerNames(
+      assignments
+        .map((assignment) => assignment.assigned_writer_id)
+        .filter((id): id is string => Boolean(id)),
+    ),
+  ]);
+
+  return {
+    total: count ?? 0,
+    items: assignments.map((assignment) => ({
+      assignmentId: assignment.id,
+      title: assignment.title,
+      clientName: clients.get(assignment.client_id) ?? "Unknown client",
+      writerName: assignment.assigned_writer_id
+        ? (writers.get(assignment.assigned_writer_id)?.name ?? null)
+        : null,
+      deadline: assignment.deadline,
+      status: assignment.status,
+      priority: assignment.priority,
+    })),
+  };
 }
 
 function computedPaymentStatus(price: number | null, paid: number) {

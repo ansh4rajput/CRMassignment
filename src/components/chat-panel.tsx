@@ -11,6 +11,7 @@ import {
   Loader2,
   MoreVertical,
   Paperclip,
+  Pencil,
   Reply,
   Send,
   Trash2,
@@ -46,6 +47,14 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
 
 export type ChatAttachment = {
   id: string;
@@ -85,6 +94,7 @@ export type ChatMessage = {
   reply_to_message_id?: string | null;
   deleted_at?: string | null;
   deleted_by_type?: "staff" | "client" | "writer" | null;
+  edited_at?: string | null;
   /** @deprecated use `attachments` */
   attachment?: ChatAttachment | null;
   attachments?: ChatAttachment[];
@@ -118,6 +128,7 @@ export function ChatPanel({
   onMessagesRead,
   beforeSend,
   deleteMessage,
+  editMessage,
 }: {
   me: { type: "staff" | "client" | "writer"; name: string };
   send: (body: string, fileIds?: string[], replyToMessageId?: string | null) => Promise<void>;
@@ -139,6 +150,8 @@ export function ChatPanel({
   beforeSend?: (localFileCount: number) => Promise<boolean>;
   /** Soft-delete one of the current participant's messages for everyone. */
   deleteMessage?: (messageId: string) => Promise<void>;
+  /** Edit the body of one of the current participant's messages for everyone. */
+  editMessage?: (messageId: string, body: string) => Promise<void>;
 }) {
   const [messages, setMessages] = useState<ChatMessage[]>(initialMessages);
   const [text, setText] = useState("");
@@ -146,6 +159,9 @@ export function ChatPanel({
   const [sending, setSending] = useState(false);
   const [replyTo, setReplyTo] = useState<ChatMessage | null>(null);
   const [deleteCandidate, setDeleteCandidate] = useState<ChatMessage | null>(null);
+  const [editCandidate, setEditCandidate] = useState<ChatMessage | null>(null);
+  const [editText, setEditText] = useState("");
+  const [editing, setEditing] = useState(false);
   const [mobileActionMessage, setMobileActionMessage] = useState<ChatMessage | null>(null);
   const [deleting, setDeleting] = useState(false);
   const [swipe, setSwipe] = useState<{ id: string; offset: number } | null>(null);
@@ -420,6 +436,55 @@ export function ChatPanel({
     }
   }
 
+  function startEdit(message: ChatMessage) {
+    if (!editMessage || message.deleted_at || !message.body) return;
+    setEditCandidate(message);
+    setEditText(message.body);
+    setMobileActionMessage(null);
+  }
+
+  function closeEdit() {
+    if (editing) return;
+    setEditCandidate(null);
+    setEditText("");
+  }
+
+  async function confirmEdit() {
+    if (!editCandidate || !editMessage) return;
+    const body = editText.trim();
+    if (!body) {
+      toast.error("Message cannot be empty");
+      return;
+    }
+    if (body.length > MAX_CHAT_MESSAGE_CHARACTERS) {
+      toast.error(`Message must be ${MAX_CHAT_MESSAGE_CHARACTERS} characters or fewer`);
+      return;
+    }
+    if (body === editCandidate.body) {
+      closeEdit();
+      return;
+    }
+
+    setEditing(true);
+    try {
+      await editMessage(editCandidate.id, body);
+      const editedAt = new Date().toISOString();
+      setMessages((current) =>
+        current.map((message) =>
+          message.id === editCandidate.id ? { ...message, body, edited_at: editedAt } : message,
+        ),
+      );
+      setEditCandidate(null);
+      setEditText("");
+      await refetch?.();
+      toast.success("Message updated");
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : "Unable to edit message");
+    } finally {
+      setEditing(false);
+    }
+  }
+
   const groups = groupByDay(messages);
 
   async function changeWriterVisibility(message: ChatMessage) {
@@ -511,7 +576,7 @@ export function ChatPanel({
                       >
                         <Reply className="size-4" />
                       </button>
-                      {mine && deleteMessage && (
+                      {mine && (editMessage || deleteMessage) && (
                         <DropdownMenu>
                           <DropdownMenuTrigger asChild>
                             <button
@@ -524,12 +589,19 @@ export function ChatPanel({
                             </button>
                           </DropdownMenuTrigger>
                           <DropdownMenuContent align={mine ? "end" : "start"}>
-                            <DropdownMenuItem
-                              className="text-destructive focus:text-destructive"
-                              onSelect={() => setDeleteCandidate(message)}
-                            >
-                              <Trash2 /> Delete for everyone
-                            </DropdownMenuItem>
+                            {editMessage && message.body && (
+                              <DropdownMenuItem onSelect={() => startEdit(message)}>
+                                <Pencil /> Edit message
+                              </DropdownMenuItem>
+                            )}
+                            {deleteMessage && (
+                              <DropdownMenuItem
+                                className="text-destructive focus:text-destructive"
+                                onSelect={() => setDeleteCandidate(message)}
+                              >
+                                <Trash2 /> Delete for everyone
+                              </DropdownMenuItem>
+                            )}
                           </DropdownMenuContent>
                         </DropdownMenu>
                       )}
@@ -724,6 +796,7 @@ export function ChatPanel({
                           mine ? "text-primary-foreground/70" : "text-muted-foreground",
                         )}
                       >
+                        {message.edited_at && <span>Edited ·</span>}
                         {formatDateTime(message.created_at)}
                         {mine && <MessageTicks message={message} />}
                       </span>
@@ -896,6 +969,18 @@ export function ChatPanel({
                 <Reply className="size-4" /> Reply
               </Button>
             )}
+            {mobileActionMessage?.sender_type === me.type &&
+              editMessage &&
+              mobileActionMessage.body && (
+                <Button
+                  type="button"
+                  variant="outline"
+                  className="justify-start"
+                  onClick={() => startEdit(mobileActionMessage)}
+                >
+                  <Pencil className="size-4" /> Edit message
+                </Button>
+              )}
             {mobileActionMessage?.sender_type === me.type && deleteMessage && (
               <Button
                 type="button"
@@ -915,6 +1000,46 @@ export function ChatPanel({
           </DrawerFooter>
         </DrawerContent>
       </Drawer>
+
+      <Dialog open={Boolean(editCandidate)} onOpenChange={(open) => !open && closeEdit()}>
+        <DialogContent className="sm:max-w-lg">
+          <DialogHeader>
+            <DialogTitle>Edit message</DialogTitle>
+            <DialogDescription>
+              The updated message will be visible to everyone in this conversation.
+            </DialogDescription>
+          </DialogHeader>
+          <Textarea
+            value={editText}
+            onChange={(event) => setEditText(event.target.value)}
+            maxLength={MAX_CHAT_MESSAGE_CHARACTERS}
+            rows={5}
+            autoFocus
+            onKeyDown={(event) => {
+              if ((event.ctrlKey || event.metaKey) && event.key === "Enter") {
+                event.preventDefault();
+                void confirmEdit();
+              }
+            }}
+          />
+          <div className="text-right text-xs text-muted-foreground">
+            {editText.length}/{MAX_CHAT_MESSAGE_CHARACTERS}
+          </div>
+          <DialogFooter>
+            <Button type="button" variant="outline" onClick={closeEdit} disabled={editing}>
+              Cancel
+            </Button>
+            <Button
+              type="button"
+              onClick={() => void confirmEdit()}
+              disabled={editing || !editText.trim()}
+            >
+              {editing && <Loader2 className="size-4 animate-spin" />}
+              Save changes
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
 
       <AlertDialog
         open={Boolean(deleteCandidate)}

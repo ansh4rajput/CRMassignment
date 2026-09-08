@@ -73,6 +73,7 @@ import {
   getStaffWriterConversation,
   sendStaffWriterMessage,
   deleteStaffWriterMessage,
+  editStaffWriterMessage,
   markWriterChatMessagesRead,
   type WriterConversationMessage,
 } from "@/lib/writer-chat.functions";
@@ -122,6 +123,7 @@ function AssignmentDetailPage() {
   const getWriterConversation = useServerFn(getStaffWriterConversation);
   const doSendWriterMessage = useServerFn(sendStaffWriterMessage);
   const doDeleteStaffWriterMessage = useServerFn(deleteStaffWriterMessage);
+  const doEditStaffWriterMessage = useServerFn(editStaffWriterMessage);
   const doMarkClientChatRead = useServerFn(markClientChatMessagesRead);
   const doMarkWriterChatRead = useServerFn(markWriterChatMessagesRead);
   const [isClientFilePickerOpen, setIsClientFilePickerOpen] = useState(false);
@@ -299,6 +301,15 @@ function AssignmentDetailPage() {
 
   async function deleteWriterChatMessage(messageId: string) {
     await doDeleteStaffWriterMessage({ data: { assignmentId: id, messageId } });
+    await Promise.all([
+      refetchWriterMessages(),
+      qc.invalidateQueries({ queryKey: ["assignment-timeline", id] }),
+      qc.invalidateQueries({ queryKey: ["staff-message-inbox"] }),
+    ]);
+  }
+
+  async function editWriterChatMessage(messageId: string, body: string) {
+    await doEditStaffWriterMessage({ data: { assignmentId: id, messageId, body } });
     await Promise.all([
       refetchWriterMessages(),
       qc.invalidateQueries({ queryKey: ["assignment-timeline", id] }),
@@ -633,6 +644,7 @@ function AssignmentDetailPage() {
               me={{ type: "staff", name: staffName }}
               send={sendWriterMessage}
               deleteMessage={deleteWriterChatMessage}
+              editMessage={editWriterChatMessage}
               initialMessages={writerMessages}
               refetch={refetchWriterMessages}
               uploadAttachment={uploadWriterChatAttachment}

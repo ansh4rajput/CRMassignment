@@ -7,17 +7,16 @@ import {
   getOverdueStats,
 } from "@/features/assignment-dashboard/assignment-dashboard.functions";
 import { AssignmentListDialog } from "./assignment-list-dialog";
+import { OutstandingPaymentsDialog } from "./outstanding-payments-dialog";
 import {
   AlertCircle,
   CalendarDays,
   ChevronLeft,
   ChevronRight,
-  CheckCircle2,
   CircleDollarSign,
   Clock3,
   FileUp,
   Filter,
-  Flag,
   ListTodo,
   MessageSquare,
   RefreshCw,
@@ -36,12 +35,12 @@ import { cn } from "@/lib/utils";
 import { getAdminWordCountReport } from "@/lib/word-count.functions";
 import {
   getAdminDashboardActivity,
-  getAdminDashboardAttention,
   getAdminDashboardDeadlines,
   getAdminDashboardFilterOptions,
   getAdminDashboardOverview,
   getAdminDashboardPayments,
   getAdminDashboardWorkload,
+  getAdminRecentOverdueAssignments,
 } from "../admin-dashboard.functions";
 import type { DashboardSearch, ReportingPeriod } from "../admin-dashboard.types";
 import { useAdminDashboardFilters } from "../hooks/use-admin-dashboard-filters";
@@ -54,6 +53,8 @@ import {
 import { GlobalSearchBar } from "./global-search-bar";
 import { MessageInboxMenu } from "@/components/message-inbox-menu";
 import { ThemeMenu } from "@/components/theme-menu";
+import { UpcomingDeadlinesList } from "./upcoming-deadlines-list";
+import { OverdueAssignmentsList } from "./overdue-assignments-list";
 
 type Drawer = "deadlines" | "payments" | "activity" | "workload" | null;
 const periodLabels: Record<ReportingPeriod, string> = {
@@ -149,16 +150,18 @@ export function AdminDashboardPage() {
   const [drawer, setDrawer] = useState<Drawer>(null);
   const [rankingMonth, setRankingMonth] = useState(dashboardMonth);
   const [rankingMetric, setRankingMetric] = useState<"completed" | "assigned">("completed");
-  const [activeModal, setActiveModal] = useState<"active" | "due-today" | "overdue" | null>(null);
+  const [activeModal, setActiveModal] = useState<
+    "active" | "due-today" | "overdue" | "outstanding" | null
+  >(null);
   const timezoneOffsetMinutes = new Date().getTimezoneOffset();
   const overviewFn = useServerFn(getAdminDashboardOverview),
-    attentionFn = useServerFn(getAdminDashboardAttention),
     deadlinesFn = useServerFn(getAdminDashboardDeadlines),
     paymentsFn = useServerFn(getAdminDashboardPayments),
     activityFn = useServerFn(getAdminDashboardActivity),
     workloadFn = useServerFn(getAdminDashboardWorkload),
     optionsFn = useServerFn(getAdminDashboardFilterOptions),
     wordCountFn = useServerFn(getAdminWordCountReport),
+    recentOverdueFn = useServerFn(getAdminRecentOverdueAssignments),
     dueTodayStatsFn = useServerFn(getDueTodayStats),
     overdueStatsFn = useServerFn(getOverdueStats);
   const period = {
@@ -182,9 +185,9 @@ export function AdminDashboardPage() {
     queryFn: () => overdueStatsFn({ data: { timezoneOffsetMinutes } }),
     enabled: activeModal === "overdue",
   });
-  const attention = useQuery({
-    queryKey: ["admin-dashboard", "attention", timezoneOffsetMinutes],
-    queryFn: () => attentionFn({ data: { timezoneOffsetMinutes } }),
+  const recentOverdue = useQuery({
+    queryKey: ["admin-dashboard", "recent-overdue", timezoneOffsetMinutes],
+    queryFn: () => recentOverdueFn({ data: { timezoneOffsetMinutes } }),
   });
   const deadlineInput = {
     deadlineScope: filters.deadlineScope,
@@ -366,72 +369,50 @@ export function AdminDashboardPage() {
           icon={CircleDollarSign}
           tone="green"
           label="Outstanding payment"
-          value={overview.data ? formatPrice(overview.data.outstanding) : undefined}
+          value={
+            overview.data
+              ? overview.data.outstandingByCurrency.length === 1
+                ? formatPrice(
+                    overview.data.outstandingByCurrency[0].amount,
+                    overview.data.outstandingByCurrency[0].currency,
+                  )
+                : overview.data.outstandingByCurrency.length > 1
+                  ? `${overview.data.outstandingByCurrency.length} currencies`
+                  : formatPrice(0)
+              : undefined
+          }
           note={`Across ${overview.data?.outstandingAssignments ?? 0} assignments`}
           loading={overview.isLoading}
+          onClick={() => setActiveModal("outstanding")}
         />
       </div>
       <div className="grid gap-5 xl:grid-cols-2">
-        <Widget title="Needs attention" count={attention.data?.length}>
-          {attention.isLoading ? (
-            <LoadingRows />
-          ) : !attention.data?.length ? (
-            <Empty text="Nothing needs attention right now." />
-          ) : (
-            <div className="divide-y">
-              {attention.data.map((item) => (
-                <Link
-                  key={`${item.assignmentId}-${item.issue}`}
-                  to="/assignments/$id"
-                  params={{ id: item.assignmentId }}
-                  className="grid grid-cols-[auto_1fr_auto] items-center gap-3 px-4 py-2.5 text-xs hover:bg-muted/50"
-                >
-                  <AttentionIcon issue={item.issue} />
-                  <div className="min-w-0">
-                    <div className="truncate font-medium">{item.issueLabel}</div>
-                    <div className="truncate text-muted-foreground">
-                      {item.title} · {item.clientName}
-                    </div>
-                  </div>
-                  <span className="rounded-md border px-2 py-1 capitalize">{item.action}</span>
-                </Link>
-              ))}
-            </div>
-          )}
-        </Widget>
         <Widget
           title="Upcoming deadlines"
           count={deadlines.data?.length}
           filters={deadlineCount}
           active={drawer === "deadlines"}
           onFilter={() => setDrawer("deadlines")}
+          className="xl:col-span-2"
         >
           {deadlines.isLoading ? (
             <LoadingRows />
           ) : !deadlines.data?.length ? (
             <Empty text="No deadlines match these filters." />
           ) : (
-            <div className="divide-y">
-              {deadlines.data.map((item) => (
-                <Link
-                  key={item.assignmentId}
-                  to="/assignments/$id"
-                  params={{ id: item.assignmentId }}
-                  className="grid grid-cols-[1fr_auto] gap-3 px-4 py-2.5 text-xs hover:bg-muted/50"
-                >
-                  <div className="min-w-0">
-                    <div className="truncate font-medium">{item.title}</div>
-                    <div className="truncate text-muted-foreground">
-                      {item.clientName} · {item.writerName ?? "Unassigned"}
-                    </div>
-                  </div>
-                  <div className="text-right">
-                    <div>{formatDate(item.deadline, { month: "short", day: "numeric" })}</div>
-                    <div className="capitalize text-muted-foreground">{item.priority}</div>
-                  </div>
-                </Link>
-              ))}
-            </div>
+            <UpcomingDeadlinesList items={deadlines.data} />
+          )}
+        </Widget>
+        <Widget title="Overdue assignments" count={recentOverdue.data?.total}>
+          {recentOverdue.isLoading ? (
+            <LoadingRows />
+          ) : !recentOverdue.data?.items.length ? (
+            <Empty text="There are no overdue assignments." />
+          ) : (
+            <OverdueAssignmentsList
+              items={recentOverdue.data.items}
+              onViewAll={() => setActiveModal("overdue")}
+            />
           )}
         </Widget>
         <Widget title="Assignment status breakdown">
@@ -737,6 +718,10 @@ export function AdminDashboardPage() {
           { label: "Outstanding", value: formatPrice(overdueStats.data?.outstanding ?? 0) },
         ]}
       />
+      <OutstandingPaymentsDialog
+        open={activeModal === "outstanding"}
+        onClose={() => setActiveModal(null)}
+      />
     </div>
   );
 }
@@ -795,17 +780,6 @@ function Kpi({
       </div>
     </div>
   );
-}
-function AttentionIcon({ issue }: { issue: string }) {
-  const map = {
-    overdue: Clock3,
-    unassigned: UserRound,
-    no_files: FileUp,
-    urgent: Flag,
-    submission: CheckCircle2,
-  };
-  const Icon = map[issue as keyof typeof map] ?? AlertCircle;
-  return <Icon className="size-4 text-orange-500" />;
 }
 function ActivityIcon({ group }: { group: string }) {
   const map = {

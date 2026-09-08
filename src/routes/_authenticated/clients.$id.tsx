@@ -1,6 +1,6 @@
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { useServerFn } from "@tanstack/react-start";
 import { getClient } from "@/lib/clients.functions";
 import {
@@ -64,7 +64,6 @@ import { toast } from "sonner";
 import {
   formatDate,
   formatPrice,
-  minimumFutureDateTimeLocal,
   ASSIGNMENT_STATUSES,
   STATUS_LABEL,
   PRIORITIES,
@@ -360,12 +359,10 @@ function CreateAssignmentDialog({
   const [price, setPrice] = useState("");
   const [currency, setCurrency] = useState<CurrencyCode>(DEFAULT_CURRENCY);
   const [deadline, setDeadline] = useState("");
-  const [minimumDeadline, setMinimumDeadline] = useState("");
   const [status, setStatus] = useState("pending");
   const [priority, setPriority] = useState("normal");
   const [writerId, setWriterId] = useState("none");
   const [wordCount, setWordCount] = useState("");
-  const [assessmentType, setAssessmentType] = useState("other");
   const [notes, setNotes] = useState("");
   const [loading, setLoading] = useState(false);
   const listWriters = useServerFn(listActiveWriters);
@@ -373,10 +370,6 @@ function CreateAssignmentDialog({
     queryKey: ["active-writers"],
     queryFn: () => listWriters(),
   });
-
-  useEffect(() => {
-    setMinimumDeadline(minimumFutureDateTimeLocal());
-  }, []);
 
   async function save(e: React.FormEvent) {
     e.preventDefault();
@@ -390,13 +383,12 @@ function CreateAssignmentDialog({
           description: description.trim() || null,
           price: price ? parseFloat(price) : null,
           currency,
-          deadline: deadline ? new Date(deadline).toISOString() : null,
+          deadline: new Date(deadline).toISOString(),
           status,
           priority,
           assignedStaff: null,
           writerId: writerId === "none" ? null : writerId,
           wordCount: wordCount ? Number(wordCount) : null,
-          assessmentType: assessmentType as "dissertation" | "ppt" | "poster" | "other",
           internalNotes: notes.trim() || null,
         },
       });
@@ -462,13 +454,12 @@ function CreateAssignmentDialog({
             </div>
           </div>
           <div className="space-y-2">
-            <Label htmlFor="deadline">Deadline</Label>
+            <Label htmlFor="deadline">Deadline *</Label>
             <Input
               id="deadline"
               type="datetime-local"
-              min={minimumDeadline || undefined}
+              required
               value={deadline}
-              onFocus={() => setMinimumDeadline(minimumFutureDateTimeLocal())}
               onChange={(e) => setDeadline(e.target.value)}
               className="h-11 rounded-xl"
             />
@@ -522,34 +513,18 @@ function CreateAssignmentDialog({
             </SelectContent>
           </Select>
         </div>
-        <div className="grid grid-cols-2 gap-3">
-          <div className="space-y-2">
-            <Label htmlFor="word-count">Estimated words (optional)</Label>
-            <Input
-              id="word-count"
-              type="number"
-              min={1}
-              step={1}
-              placeholder="e.g. 5000"
-              value={wordCount}
-              onChange={(e) => setWordCount(e.target.value)}
-              className="h-11 rounded-xl"
-            />
-          </div>
-          <div className="space-y-2">
-            <Label>Assessment type</Label>
-            <Select value={assessmentType} onValueChange={setAssessmentType}>
-              <SelectTrigger className="h-11 rounded-xl">
-                <SelectValue />
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem value="dissertation">Dissertation</SelectItem>
-                <SelectItem value="ppt">PPT</SelectItem>
-                <SelectItem value="poster">Poster</SelectItem>
-                <SelectItem value="other">Other</SelectItem>
-              </SelectContent>
-            </Select>
-          </div>
+        <div className="space-y-2">
+          <Label htmlFor="word-count">Estimated words (optional)</Label>
+          <Input
+            id="word-count"
+            type="number"
+            min={1}
+            step={1}
+            placeholder="e.g. 5000"
+            value={wordCount}
+            onChange={(e) => setWordCount(e.target.value)}
+            className="h-11 rounded-xl"
+          />
         </div>
         <div className="space-y-2">
           <Label htmlFor="notes">Internal notes</Label>

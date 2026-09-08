@@ -296,9 +296,7 @@ export function newStaffMessageEmail(params: {
     html: layout(
       "You have a new message",
       [
-        paragraph(
-          `Hi ${clientName}, our team has sent you a message regarding your assignment.`,
-        ),
+        paragraph(`Hi ${clientName}, our team has sent you a message regarding your assignment.`),
         paragraph(`Assignment: ${assignmentTitle}`),
         button(portalUrl, "Read the message"),
       ].join("\n"),
@@ -311,6 +309,80 @@ export function newStaffMessageEmail(params: {
       `Assignment: ${assignmentTitle}`,
       "",
       portalUrl,
+    ].join("\n"),
+  };
+}
+
+export interface DeadlineReminderAssignment {
+  title: string;
+  clientName: string;
+  writerName: string;
+  priority: string;
+  deadline: string;
+  remaining: string;
+}
+
+export function deadlineReminderOverviewEmail(params: {
+  assignments: DeadlineReminderAssignment[];
+  dashboardUrl: string;
+  timeZone: string;
+}): EmailContent {
+  const { assignments, dashboardUrl, timeZone } = params;
+  const count = assignments.length;
+  const rows = assignments
+    .map(
+      (assignment) => `<tr>
+        <td style="padding:12px 8px;border-bottom:1px solid #e4e4e7;vertical-align:top;">
+          <strong style="display:block;color:#18181b;">${escapeHtml(assignment.title)}</strong>
+          <span style="display:block;margin-top:3px;color:#71717a;font-size:12px;">${escapeHtml(assignment.clientName)} · ${escapeHtml(assignment.writerName)}</span>
+        </td>
+        <td style="padding:12px 8px;border-bottom:1px solid #e4e4e7;vertical-align:top;white-space:nowrap;">
+          <strong style="display:block;color:#b91c1c;">${escapeHtml(assignment.remaining)}</strong>
+          <span style="display:block;margin-top:3px;color:#71717a;font-size:12px;">${escapeHtml(assignment.deadline)}</span>
+          <span style="display:block;margin-top:3px;color:#71717a;font-size:12px;text-transform:capitalize;">${escapeHtml(assignment.priority)}</span>
+        </td>
+      </tr>`,
+    )
+    .join("\n");
+
+  const html = [
+    paragraph(
+      `${count} active assignment${count === 1 ? " is" : "s are"} due within the next four days.`,
+    ),
+    `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin:4px 0 20px;border-collapse:collapse;">
+      <thead>
+        <tr>
+          <th style="padding:8px;text-align:left;border-bottom:2px solid #d4d4d8;font-size:12px;color:#52525b;">Assignment</th>
+          <th style="padding:8px;text-align:left;border-bottom:2px solid #d4d4d8;font-size:12px;color:#52525b;">Deadline</th>
+        </tr>
+      </thead>
+      <tbody>${rows}</tbody>
+    </table>`,
+    button(dashboardUrl, "Open admin dashboard"),
+    paragraph(`Reminder schedule timezone: ${timeZone}.`),
+  ].join("\n");
+
+  const textRows = assignments.flatMap((assignment, index) => [
+    `${index + 1}. ${assignment.title}`,
+    `   Client: ${assignment.clientName}`,
+    `   Writer: ${assignment.writerName}`,
+    `   Priority: ${assignment.priority}`,
+    `   Deadline: ${assignment.deadline}`,
+    `   Remaining: ${assignment.remaining}`,
+    "",
+  ]);
+
+  return {
+    subject: `Deadline reminder: ${count} assignment${count === 1 ? "" : "s"} due soon`,
+    html: layout("Upcoming deadline reminder", html),
+    text: [
+      "Upcoming deadline reminder",
+      "",
+      `${count} active assignment${count === 1 ? " is" : "s are"} due within the next four days.`,
+      "",
+      ...textRows,
+      `Open admin dashboard: ${dashboardUrl}`,
+      `Reminder schedule timezone: ${timeZone}.`,
     ].join("\n"),
   };
 }

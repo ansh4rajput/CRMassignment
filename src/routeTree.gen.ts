@@ -40,6 +40,8 @@ import { Route as PartnerTokenContactAdminRouteImport } from './routes/partner.$
 import { Route as PartnerTokenCommissionsRouteImport } from './routes/partner.$token.commissions'
 import { Route as PartnerTokenClientsRouteImport } from './routes/partner.$token.clients'
 import { Route as ClientTokenProfileRouteImport } from './routes/client.$token.profile'
+import { Route as ApiDeadlineRemindersMorningRouteImport } from './routes/api/deadline-reminders.morning'
+import { Route as ApiDeadlineRemindersEveningRouteImport } from './routes/api/deadline-reminders.evening'
 import { Route as AuthenticatedWritersIdRouteImport } from './routes/_authenticated/writers.$id'
 import { Route as AuthenticatedPartnerSupportIdRouteImport } from './routes/_authenticated/partner-support.$id'
 import { Route as AuthenticatedClientsIdRouteImport } from './routes/_authenticated/clients.$id'
@@ -208,6 +210,18 @@ const ClientTokenProfileRoute = ClientTokenProfileRouteImport.update({
   path: '/profile',
   getParentRoute: () => ClientTokenRoute,
 } as any)
+const ApiDeadlineRemindersMorningRoute =
+  ApiDeadlineRemindersMorningRouteImport.update({
+    id: '/api/deadline-reminders/morning',
+    path: '/api/deadline-reminders/morning',
+    getParentRoute: () => rootRouteImport,
+  } as any)
+const ApiDeadlineRemindersEveningRoute =
+  ApiDeadlineRemindersEveningRouteImport.update({
+    id: '/api/deadline-reminders/evening',
+    path: '/api/deadline-reminders/evening',
+    getParentRoute: () => rootRouteImport,
+  } as any)
 const AuthenticatedWritersIdRoute = AuthenticatedWritersIdRouteImport.update({
   id: '/writers/$id',
   path: '/writers/$id',
@@ -274,6 +288,8 @@ export interface FileRoutesByFullPath {
   '/clients/$id': typeof AuthenticatedClientsIdRoute
   '/partner-support/$id': typeof AuthenticatedPartnerSupportIdRoute
   '/writers/$id': typeof AuthenticatedWritersIdRoute
+  '/api/deadline-reminders/evening': typeof ApiDeadlineRemindersEveningRoute
+  '/api/deadline-reminders/morning': typeof ApiDeadlineRemindersMorningRoute
   '/client/$token/profile': typeof ClientTokenProfileRoute
   '/partner/$token/clients': typeof PartnerTokenClientsRouteWithChildren
   '/partner/$token/commissions': typeof PartnerTokenCommissionsRoute
@@ -311,6 +327,8 @@ export interface FileRoutesByTo {
   '/clients/$id': typeof AuthenticatedClientsIdRoute
   '/partner-support/$id': typeof AuthenticatedPartnerSupportIdRoute
   '/writers/$id': typeof AuthenticatedWritersIdRoute
+  '/api/deadline-reminders/evening': typeof ApiDeadlineRemindersEveningRoute
+  '/api/deadline-reminders/morning': typeof ApiDeadlineRemindersMorningRoute
   '/client/$token/profile': typeof ClientTokenProfileRoute
   '/partner/$token/clients': typeof PartnerTokenClientsRouteWithChildren
   '/partner/$token/commissions': typeof PartnerTokenCommissionsRoute
@@ -353,6 +371,8 @@ export interface FileRoutesById {
   '/_authenticated/clients/$id': typeof AuthenticatedClientsIdRoute
   '/_authenticated/partner-support/$id': typeof AuthenticatedPartnerSupportIdRoute
   '/_authenticated/writers/$id': typeof AuthenticatedWritersIdRoute
+  '/api/deadline-reminders/evening': typeof ApiDeadlineRemindersEveningRoute
+  '/api/deadline-reminders/morning': typeof ApiDeadlineRemindersMorningRoute
   '/client/$token/profile': typeof ClientTokenProfileRoute
   '/partner/$token/clients': typeof PartnerTokenClientsRouteWithChildren
   '/partner/$token/commissions': typeof PartnerTokenCommissionsRoute
@@ -395,6 +415,8 @@ export interface FileRouteTypes {
     | '/clients/$id'
     | '/partner-support/$id'
     | '/writers/$id'
+    | '/api/deadline-reminders/evening'
+    | '/api/deadline-reminders/morning'
     | '/client/$token/profile'
     | '/partner/$token/clients'
     | '/partner/$token/commissions'
@@ -432,6 +454,8 @@ export interface FileRouteTypes {
     | '/clients/$id'
     | '/partner-support/$id'
     | '/writers/$id'
+    | '/api/deadline-reminders/evening'
+    | '/api/deadline-reminders/morning'
     | '/client/$token/profile'
     | '/partner/$token/clients'
     | '/partner/$token/commissions'
@@ -473,6 +497,8 @@ export interface FileRouteTypes {
     | '/_authenticated/clients/$id'
     | '/_authenticated/partner-support/$id'
     | '/_authenticated/writers/$id'
+    | '/api/deadline-reminders/evening'
+    | '/api/deadline-reminders/morning'
     | '/client/$token/profile'
     | '/partner/$token/clients'
     | '/partner/$token/commissions'
@@ -506,6 +532,8 @@ export interface RootRouteChildren {
   ClientTokenRoute: typeof ClientTokenRouteWithChildren
   PartnerTokenRoute: typeof PartnerTokenRouteWithChildren
   WriterTokenRoute: typeof WriterTokenRouteWithChildren
+  ApiDeadlineRemindersEveningRoute: typeof ApiDeadlineRemindersEveningRoute
+  ApiDeadlineRemindersMorningRoute: typeof ApiDeadlineRemindersMorningRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -727,6 +755,20 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ClientTokenProfileRouteImport
       parentRoute: typeof ClientTokenRoute
     }
+    '/api/deadline-reminders/morning': {
+      id: '/api/deadline-reminders/morning'
+      path: '/api/deadline-reminders/morning'
+      fullPath: '/api/deadline-reminders/morning'
+      preLoaderRoute: typeof ApiDeadlineRemindersMorningRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/deadline-reminders/evening': {
+      id: '/api/deadline-reminders/evening'
+      path: '/api/deadline-reminders/evening'
+      fullPath: '/api/deadline-reminders/evening'
+      preLoaderRoute: typeof ApiDeadlineRemindersEveningRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/_authenticated/writers/$id': {
       id: '/_authenticated/writers/$id'
       path: '/writers/$id'
@@ -904,6 +946,8 @@ const rootRouteChildren: RootRouteChildren = {
   ClientTokenRoute: ClientTokenRouteWithChildren,
   PartnerTokenRoute: PartnerTokenRouteWithChildren,
   WriterTokenRoute: WriterTokenRouteWithChildren,
+  ApiDeadlineRemindersEveningRoute: ApiDeadlineRemindersEveningRoute,
+  ApiDeadlineRemindersMorningRoute: ApiDeadlineRemindersMorningRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)
