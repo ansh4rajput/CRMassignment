@@ -23,7 +23,11 @@ import { formatBytes, formatDateTime, groupByDay } from "@/lib/format";
 import { useFilePreview } from "@/hooks/use-file-preview";
 import { FilePreviewDialog } from "@/components/file-preview-dialog";
 import { previewType } from "@/lib/preview-type";
-import { MAX_CHAT_FILE_SIZE, MAX_CHAT_MESSAGE_CHARACTERS } from "@/lib/chat-limits";
+import {
+  MAX_CHAT_FILE_SIZE,
+  MAX_CHAT_MESSAGE_CHARACTERS,
+  isWithinChatMessageEditWindow,
+} from "@/lib/chat-limits";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -162,6 +166,7 @@ export function ChatPanel({
   const [editCandidate, setEditCandidate] = useState<ChatMessage | null>(null);
   const [editText, setEditText] = useState("");
   const [editing, setEditing] = useState(false);
+  const [editWindowNow, setEditWindowNow] = useState(() => Date.now());
   const [mobileActionMessage, setMobileActionMessage] = useState<ChatMessage | null>(null);
   const [deleting, setDeleting] = useState(false);
   const [swipe, setSwipe] = useState<{ id: string; offset: number } | null>(null);
@@ -188,6 +193,11 @@ export function ChatPanel({
   useEffect(() => {
     setMessages(initialMessages);
   }, [initialMessages]);
+
+  useEffect(() => {
+    const timer = window.setInterval(() => setEditWindowNow(Date.now()), 1_000);
+    return () => window.clearInterval(timer);
+  }, []);
 
   useEffect(() => {
     scrollRef.current?.scrollTo({ top: scrollRef.current.scrollHeight, behavior: "smooth" });
@@ -438,6 +448,10 @@ export function ChatPanel({
 
   function startEdit(message: ChatMessage) {
     if (!editMessage || message.deleted_at || !message.body) return;
+    if (!isWithinChatMessageEditWindow(message.created_at)) {
+      toast.error("Messages can only be edited within 5 minutes of sending");
+      return;
+    }
     setEditCandidate(message);
     setEditText(message.body);
     setMobileActionMessage(null);
@@ -451,6 +465,12 @@ export function ChatPanel({
 
   async function confirmEdit() {
     if (!editCandidate || !editMessage) return;
+    if (!isWithinChatMessageEditWindow(editCandidate.created_at)) {
+      setEditCandidate(null);
+      setEditText("");
+      toast.error("The 5-minute editing window has expired");
+      return;
+    }
     const body = editText.trim();
     if (!body) {
       toast.error("Message cannot be empty");
@@ -530,6 +550,11 @@ export function ChatPanel({
             </div>
             {group.items.map((message) => {
               const mine = message.sender_type === me.type;
+              const canEdit =
+                mine &&
+                Boolean(editMessage) &&
+                Boolean(message.body) &&
+                isWithinChatMessageEditWindow(message.created_at, editWindowNow);
               const visibleToWriter = message.visible_to_writer !== false;
               const changingVisibility = visibilityUpdatingId === message.id;
               const attachments =
@@ -589,7 +614,7 @@ export function ChatPanel({
                             </button>
                           </DropdownMenuTrigger>
                           <DropdownMenuContent align={mine ? "end" : "start"}>
-                            {editMessage && message.body && (
+                            {canEdit && (
                               <DropdownMenuItem onSelect={() => startEdit(message)}>
                                 <Pencil /> Edit message
                               </DropdownMenuItem>
@@ -971,7 +996,8 @@ export function ChatPanel({
             )}
             {mobileActionMessage?.sender_type === me.type &&
               editMessage &&
-              mobileActionMessage.body && (
+              mobileActionMessage.body &&
+              isWithinChatMessageEditWindow(mobileActionMessage.created_at, editWindowNow) && (
                 <Button
                   type="button"
                   variant="outline"
@@ -1006,7 +1032,8 @@ export function ChatPanel({
           <DialogHeader>
             <DialogTitle>Edit message</DialogTitle>
             <DialogDescription>
-              The updated message will be visible to everyone in this conversation.
+              You can edit a message for 5 minutes after sending it. The update will be visible to
+              everyone in this conversation.
             </DialogDescription>
           </DialogHeader>
           <Textarea

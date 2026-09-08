@@ -1,5 +1,9 @@
 import { createServerFn } from "@tanstack/react-start";
-import { MAX_CHAT_MESSAGE_CHARACTERS } from "@/lib/chat-limits";
+import {
+  CHAT_MESSAGE_EDIT_WINDOW_MS,
+  MAX_CHAT_MESSAGE_CHARACTERS,
+  isWithinChatMessageEditWindow,
+} from "@/lib/chat-limits";
 import { z } from "zod";
 
 export type WriterConversationAttachment = {
@@ -308,7 +312,7 @@ export const editStaffWriterMessage = createServerFn({ method: "POST" })
     const staff = await requireStaffUser();
     const { data: message, error: lookupError } = await supabase
       .from("assignment_writer_messages")
-      .select("id, sender_type, deleted_at")
+      .select("id, sender_type, deleted_at, created_at")
       .eq("id", data.messageId)
       .eq("assignment_id", data.assignmentId)
       .maybeSingle();
@@ -316,7 +320,11 @@ export const editStaffWriterMessage = createServerFn({ method: "POST" })
     if (!message) throw new Error("Message not found");
     if (message.sender_type !== "staff") throw new Error("You can edit only staff messages");
     if (message.deleted_at) throw new Error("Deleted messages cannot be edited");
+    if (!isWithinChatMessageEditWindow(message.created_at)) {
+      throw new Error("Messages can only be edited within 5 minutes of sending");
+    }
 
+    const editCutoff = new Date(Date.now() - CHAT_MESSAGE_EDIT_WINDOW_MS).toISOString();
     const { data: updated, error } = await supabase
       .from("assignment_writer_messages")
       .update({ body: data.body, edited_at: new Date().toISOString() })
@@ -324,10 +332,11 @@ export const editStaffWriterMessage = createServerFn({ method: "POST" })
       .eq("assignment_id", data.assignmentId)
       .eq("sender_type", "staff")
       .is("deleted_at", null)
+      .gte("created_at", editCutoff)
       .select("id")
       .maybeSingle();
     if (error) throw error;
-    if (!updated) throw new Error("Message could not be edited");
+    if (!updated) throw new Error("The 5-minute editing window has expired");
 
     await supabase.from("timeline_events").insert({
       assignment_id: data.assignmentId,
