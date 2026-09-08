@@ -387,22 +387,6 @@ export function AdminDashboardPage() {
         />
       </div>
       <div className="grid gap-5 xl:grid-cols-2">
-        <Widget
-          title="Upcoming deadlines"
-          count={deadlines.data?.length}
-          filters={deadlineCount}
-          active={drawer === "deadlines"}
-          onFilter={() => setDrawer("deadlines")}
-          className="xl:col-span-2"
-        >
-          {deadlines.isLoading ? (
-            <LoadingRows />
-          ) : !deadlines.data?.length ? (
-            <Empty text="No deadlines match these filters." />
-          ) : (
-            <UpcomingDeadlinesList items={deadlines.data} />
-          )}
-        </Widget>
         <Widget title="Overdue assignments" count={recentOverdue.data?.total}>
           {recentOverdue.isLoading ? (
             <LoadingRows />
@@ -413,6 +397,21 @@ export function AdminDashboardPage() {
               items={recentOverdue.data.items}
               onViewAll={() => setActiveModal("overdue")}
             />
+          )}
+        </Widget>
+        <Widget
+          title="Upcoming deadlines"
+          count={deadlines.data?.length}
+          filters={deadlineCount}
+          active={drawer === "deadlines"}
+          onFilter={() => setDrawer("deadlines")}
+        >
+          {deadlines.isLoading ? (
+            <LoadingRows />
+          ) : !deadlines.data?.length ? (
+            <Empty text="No deadlines match these filters." />
+          ) : (
+            <UpcomingDeadlinesList items={deadlines.data} />
           )}
         </Widget>
         <Widget title="Assignment status breakdown">

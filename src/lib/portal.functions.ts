@@ -8,7 +8,11 @@ import type {
   TimelineEventRow,
 } from "@/lib/assignments.functions";
 import { withPaymentTotals } from "@/lib/assignments.functions";
-import { MAX_CHAT_MESSAGE_CHARACTERS } from "@/lib/chat-limits";
+import {
+  CHAT_MESSAGE_EDIT_WINDOW_MS,
+  MAX_CHAT_MESSAGE_CHARACTERS,
+  isWithinChatMessageEditWindow,
+} from "@/lib/chat-limits";
 
 async function serverDeps() {
   const [{ supabase }, storage] = await Promise.all([
@@ -310,6 +314,56 @@ export const clientDeleteMessage = createServerFn({ method: "POST" })
       assignment_id: assignment.id,
       event_type: "message_deleted",
       description: `${client.name} deleted a message for everyone`,
+      actor_type: "client",
+      actor_name: client.name,
+      visibility: "internal",
+    });
+    return { ok: true };
+  });
+
+export const clientEditMessage = createServerFn({ method: "POST" })
+  .validator(
+    z.object({
+      token: z.string().min(6),
+      assignmentId: z.string().uuid(),
+      messageId: z.string().uuid(),
+      body: z.string().trim().min(1).max(MAX_CHAT_MESSAGE_CHARACTERS),
+    }),
+  )
+  .handler(async ({ data }) => {
+    const { supabase, client, assignment } = await requireAssignment(data.token, data.assignmentId);
+    const { data: message, error: lookupError } = await supabase
+      .from("messages")
+      .select("id, sender_type, deleted_at, created_at")
+      .eq("id", data.messageId)
+      .eq("assignment_id", assignment.id)
+      .maybeSingle();
+    if (lookupError) throw lookupError;
+    if (!message) throw new Error("Message not found");
+    if (message.sender_type !== "client") throw new Error("You can edit only your messages");
+    if (message.deleted_at) throw new Error("Deleted messages cannot be edited");
+    if (!isWithinChatMessageEditWindow(message.created_at)) {
+      throw new Error("Messages can only be edited within 5 minutes of sending");
+    }
+
+    const editCutoff = new Date(Date.now() - CHAT_MESSAGE_EDIT_WINDOW_MS).toISOString();
+    const { data: updated, error } = await supabase
+      .from("messages")
+      .update({ body: data.body, edited_at: new Date().toISOString() })
+      .eq("id", data.messageId)
+      .eq("assignment_id", assignment.id)
+      .eq("sender_type", "client")
+      .is("deleted_at", null)
+      .gte("created_at", editCutoff)
+      .select("id")
+      .maybeSingle();
+    if (error) throw error;
+    if (!updated) throw new Error("The 5-minute editing window has expired");
+
+    await supabase.from("timeline_events").insert({
+      assignment_id: assignment.id,
+      event_type: "message_edited",
+      description: `${client.name} edited a message`,
       actor_type: "client",
       actor_name: client.name,
       visibility: "internal",
