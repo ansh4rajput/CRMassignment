@@ -270,7 +270,8 @@ export function PartnerDetailsDialog({
                           </span>
                         </div>
                         <p className="mt-1 text-sm text-muted-foreground">
-                          {partner.code} · {partner.email || "No email"} · {partner.phone || "No phone"}
+                          {partner.code} · {partner.email || "No email"} ·{" "}
+                          {partner.phone || "No phone"}
                         </p>
                       </div>
                       <div className="flex items-center gap-2 rounded-xl border bg-background px-3 py-2 text-sm">
@@ -311,7 +312,9 @@ export function PartnerDetailsDialog({
                           <thead className="bg-muted/50 text-left text-xs uppercase tracking-wide text-muted-foreground">
                             <tr>
                               <th className="px-4 py-3 font-medium">Client Name</th>
-                              <th className="px-4 py-3 text-center font-medium">No. of Assignments</th>
+                              <th className="px-4 py-3 text-center font-medium">
+                                No. of Assignments
+                              </th>
                               <th className="px-4 py-3 font-medium">Assignments</th>
                               <th className="px-4 py-3 text-right font-medium">Action</th>
                             </tr>
@@ -345,7 +348,11 @@ export function PartnerDetailsDialog({
                                     size="sm"
                                     className="gap-2 rounded-full text-destructive hover:bg-destructive/10 hover:text-destructive"
                                     onClick={() =>
-                                      setRemovalTarget({ kind: "client", id: client.id, label: client.name })
+                                      setRemovalTarget({
+                                        kind: "client",
+                                        id: client.id,
+                                        label: client.name,
+                                      })
                                     }
                                   >
                                     <Trash2 className="size-3.5" /> Remove

@@ -13,3 +13,7 @@ export function clientPortalUrl(token: string): string {
 export function writerPortalUrl(token: string): string {
   return `${appBaseUrl()}/writer/${token}`;
 }
+
+export function staffDashboardUrl(): string {
+  return `${appBaseUrl()}/dashboard`;
+}

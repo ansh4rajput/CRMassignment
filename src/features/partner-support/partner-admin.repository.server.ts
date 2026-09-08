@@ -293,8 +293,7 @@ export async function createCommissionPartner(input: CreateCommissionPartnerInpu
   await assertClientsAreAvailable(clientIds);
 
   const code = `CP-${crypto.randomUUID().slice(0, 8).toUpperCase()}`;
-  const token =
-    crypto.randomUUID().replaceAll("-", "") + crypto.randomUUID().replaceAll("-", "");
+  const token = crypto.randomUUID().replaceAll("-", "") + crypto.randomUUID().replaceAll("-", "");
 
   const { data: partner, error } = await supabase
     .from("commission_partners")
@@ -367,10 +366,7 @@ export async function updateCommissionPartnerAssignmentRate(
   return { ok: true };
 }
 
-export async function removeCommissionPartnerAssignment(
-  partnerId: string,
-  assignmentId: string,
-) {
+export async function removeCommissionPartnerAssignment(partnerId: string, assignmentId: string) {
   await requirePartnerAssignment(partnerId, assignmentId);
 
   const { error } = await supabase.from("commission_partner_assignment_settings").upsert(

@@ -185,8 +185,9 @@ function PartnerCommissionsPage() {
                               to="/partner/$token/assignment/$assignmentId"
                               params={{ token, assignmentId: assignment.id }}
                               className="text-violet-700 hover:underline"
+                              aria-label="Open assignment"
                             >
-                              {assignment.title}
+                              {assignment.id}
                             </Link>
                           </td>
                           <td className="px-4 py-3">

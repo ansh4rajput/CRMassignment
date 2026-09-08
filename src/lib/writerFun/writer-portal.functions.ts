@@ -821,7 +821,7 @@ export const getWriterPrivateConversation = createServerFn({ method: "GET" })
     const { data: messages, error } = await supabase
       .from("assignment_writer_messages")
       .select(
-        "id, assignment_id, writer_id, sender_type, sender_name, body, file_id, delivered_at, read_at, reply_to_message_id, deleted_at, deleted_by_type, created_at",
+        "id, assignment_id, writer_id, sender_type, sender_name, body, file_id, delivered_at, read_at, reply_to_message_id, deleted_at, deleted_by_type, edited_at, created_at",
       )
       .eq("assignment_id", data.assignmentId)
       .eq("writer_id", writer.id)
@@ -1089,6 +1089,54 @@ export const deleteWriterPrivateMessage = createServerFn({ method: "POST" })
       assignment_id: data.assignmentId,
       event_type: "writer_message_deleted",
       description: `${writer.name} deleted a private message for everyone`,
+      actor_type: "writer",
+      actor_name: writer.name,
+      visibility: "internal",
+    });
+    return { ok: true };
+  });
+
+export const editWriterPrivateMessage = createServerFn({ method: "POST" })
+  .validator(
+    z.object({
+      token: z.string().min(20),
+      assignmentId: z.string().uuid(),
+      messageId: z.string().uuid(),
+      body: z.string().trim().min(1).max(MAX_CHAT_MESSAGE_CHARACTERS),
+    }),
+  )
+  .handler(async ({ data }) => {
+    const writer = await requireWriterPortalAccess(data.token);
+    const { supabase } = await serverDeps();
+    const { data: message, error: lookupError } = await supabase
+      .from("assignment_writer_messages")
+      .select("id, sender_type, writer_id, deleted_at")
+      .eq("id", data.messageId)
+      .eq("assignment_id", data.assignmentId)
+      .eq("writer_id", writer.id)
+      .maybeSingle();
+    if (lookupError) throw lookupError;
+    if (!message) throw new Error("Message not found");
+    if (message.sender_type !== "writer") throw new Error("You can edit only your messages");
+    if (message.deleted_at) throw new Error("Deleted messages cannot be edited");
+
+    const { data: updated, error } = await supabase
+      .from("assignment_writer_messages")
+      .update({ body: data.body, edited_at: new Date().toISOString() })
+      .eq("id", data.messageId)
+      .eq("assignment_id", data.assignmentId)
+      .eq("writer_id", writer.id)
+      .eq("sender_type", "writer")
+      .is("deleted_at", null)
+      .select("id")
+      .maybeSingle();
+    if (error) throw error;
+    if (!updated) throw new Error("Message could not be edited");
+
+    await supabase.from("timeline_events").insert({
+      assignment_id: data.assignmentId,
+      event_type: "writer_message_edited",
+      description: `${writer.name} edited a private message to staff`,
       actor_type: "writer",
       actor_name: writer.name,
       visibility: "internal",

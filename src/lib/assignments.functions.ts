@@ -123,7 +123,6 @@ async function serverDeps() {
   return { supabase, requireStaffUser, storage, notifications };
 }
 
-
 // Shared context fetched for any assignment email that needs client details.
 async function assignmentEmailContext(
   supabase: typeof SupabaseAdminClient,
@@ -277,22 +276,18 @@ export const createAssignment = createServerFn({ method: "POST" })
       description: z.string().trim().nullable(),
       price: z.number().nullable(),
       currency: currencySchema,
-      deadline: futureDeadlineSchema.nullable(),
+      deadline: z.string().datetime(),
       status: z.string(),
       priority: z.string(),
       assignedStaff: z.string().trim().nullable(),
       writerId: z.string().uuid().nullable(),
       wordCount: z.number().int().positive().max(10_000_000).nullable(),
-      assessmentType: z.enum(["dissertation", "ppt", "poster", "other"]),
       internalNotes: z.string().trim().nullable(),
     }),
   )
   .handler(async ({ data }) => {
     const { supabase, requireStaffUser } = await serverDeps();
     const staffUser = await requireStaffUser();
-    if (data.deadline && !isFutureDeadline(data.deadline)) {
-      throw new Error("Due date must be in the future");
-    }
 
     const { data: writer, error: writerError } = data.writerId
       ? await supabase
@@ -320,7 +315,6 @@ export const createAssignment = createServerFn({ method: "POST" })
         assigned_staff: writer?.name ?? data.assignedStaff,
         assigned_writer_id: writer?.id ?? null,
         word_count: data.wordCount,
-        assessment_type: data.assessmentType,
         word_count_updated_at: data.wordCount ? new Date().toISOString() : null,
         internal_notes: data.internalNotes,
         progress: STATUS_PROGRESS[data.status] ?? 0,
@@ -334,7 +328,6 @@ export const createAssignment = createServerFn({ method: "POST" })
         assignment_id: assignment.id,
         writer_id: writer.id,
         word_count: data.wordCount,
-        assessment_type: data.assessmentType,
         assigned_by_staff_id: staffUser.id,
       });
       if (historyError) throw historyError;

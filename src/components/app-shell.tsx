@@ -1,4 +1,5 @@
 import { Link, useRouterState } from "@tanstack/react-router";
+import { useQuery } from "@tanstack/react-query";
 import {
   LayoutDashboard,
   ClipboardList,
@@ -17,6 +18,8 @@ import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
 import { ThemeMenu } from "@/components/theme-menu";
 import { PushNotificationManager } from "@/components/push-notification-manager";
+import { SidebarMessagePreview } from "@/components/sidebar-message-preview";
+import { getStaffMessageInbox } from "@/features/message-inbox/message-inbox.functions";
 import type { ReactNode } from "react";
 
 const NAV = [
@@ -39,6 +42,13 @@ export function AppShell({
 }) {
   const pathname = useRouterState({ select: (s) => s.location.pathname });
   const doLogout = useServerFn(logout);
+  const loadMessageInbox = useServerFn(getStaffMessageInbox);
+  const messageInbox = useQuery({
+    queryKey: ["staff-message-inbox", "menu", "all"],
+    queryFn: () => loadMessageInbox({ data: { type: "all", search: "", page: 1, pageSize: 6 } }),
+    refetchInterval: 15_000,
+  });
+  const unreadMessageCount = messageInbox.data?.unread.all ?? 0;
 
   async function signOut() {
     await doLogout();
@@ -64,19 +74,41 @@ export function AppShell({
             const active = pathname === item.to || pathname.startsWith(item.to + "/");
             const Icon = item.icon;
             return (
-              <Link
+              <div
                 key={item.to}
-                to={item.to}
-                className={cn(
-                  "flex items-center gap-3 rounded-lg px-3 py-2.5 text-sm font-medium transition-colors",
-                  active
-                    ? "bg-accent text-accent-foreground"
-                    : "text-muted-foreground hover:bg-accent/60 hover:text-foreground",
-                )}
+                className={cn(item.to === "/messages" && "group/messages relative")}
               >
-                <Icon className="size-4" />
-                {item.label}
-              </Link>
+                <Link
+                  to={item.to}
+                  aria-label={
+                    item.to === "/messages" && unreadMessageCount > 0
+                      ? `Messages, ${unreadMessageCount} unread`
+                      : undefined
+                  }
+                  className={cn(
+                    "flex items-center gap-3 rounded-lg px-3 py-2.5 text-sm font-medium transition-colors",
+                    active
+                      ? "bg-accent text-accent-foreground"
+                      : "text-muted-foreground hover:bg-accent/60 hover:text-foreground",
+                  )}
+                >
+                  <Icon className="size-4" />
+                  <span className="flex-1">{item.label}</span>
+                  {item.to === "/messages" && unreadMessageCount > 0 && (
+                    <span className="grid min-w-5 place-items-center rounded-full bg-primary px-1 text-[10px] font-semibold leading-5 text-primary-foreground">
+                      {unreadMessageCount > 99 ? "99+" : unreadMessageCount}
+                    </span>
+                  )}
+                </Link>
+                {item.to === "/messages" && (
+                  <SidebarMessagePreview
+                    messages={messageInbox.data?.items ?? []}
+                    unreadCount={unreadMessageCount}
+                    isLoading={messageInbox.isLoading}
+                    isError={messageInbox.isError}
+                  />
+                )}
+              </div>
             );
           })}
         </nav>

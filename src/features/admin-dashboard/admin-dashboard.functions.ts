@@ -48,6 +48,14 @@ export const getAdminDashboardDeadlines = createServerFn({ method: "GET" })
     return repository.findDashboardDeadlines(data);
   });
 
+export const getAdminRecentOverdueAssignments = createServerFn({ method: "GET" })
+  .validator(overviewRequestSchema.pick({ timezoneOffsetMinutes: true }))
+  .handler(async ({ data }) => {
+    const { requireStaffUser, repository } = await deps();
+    await requireStaffUser();
+    return repository.findRecentOverdueAssignments(data);
+  });
+
 export const getAdminDashboardPayments = createServerFn({ method: "GET" })
   .validator(paymentRequestSchema)
   .handler(async ({ data }) => {
@@ -55,6 +63,12 @@ export const getAdminDashboardPayments = createServerFn({ method: "GET" })
     await requireStaffUser();
     return repository.findDashboardPayments(data);
   });
+
+export const getAdminOutstandingPayments = createServerFn({ method: "GET" }).handler(async () => {
+  const { requireStaffUser, repository } = await deps();
+  await requireStaffUser();
+  return repository.findOutstandingPayments();
+});
 
 export const getAdminDashboardActivity = createServerFn({ method: "GET" })
   .validator(activityRequestSchema)

@@ -899,10 +899,10 @@ export function FilesPanel({
       </Dialog>
 
       <Dialog open={preview !== null} onOpenChange={(open) => !open && setPreview(null)}>
-        <DialogContent className="grid h-[92vh] w-[96vw] max-w-6xl grid-rows-[auto_minmax(0,1fr)] gap-0 overflow-hidden p-0 sm:rounded-2xl">
+        <DialogContent className="grid h-[92vh] w-[96vw] max-w-6xl grid-cols-[minmax(0,1fr)] grid-rows-[auto_minmax(0,1fr)] gap-0 overflow-hidden p-0 sm:rounded-2xl">
           {preview && (
             <>
-              <div className="flex min-w-0 flex-col gap-3 border-b px-5 py-4 pr-12 sm:flex-row sm:items-center sm:justify-between">
+              <div className="grid min-w-0 grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-center gap-3 border-b px-5 py-4">
                 <div className="min-w-0">
                   <DialogTitle className="truncate text-base">{preview.file.file_name}</DialogTitle>
                   <DialogDescription className="mt-1 truncate text-xs">
@@ -910,7 +910,7 @@ export function FilesPanel({
                   </DialogDescription>
                 </div>
                 {preview.url && (
-                  <div className="flex shrink-0 items-center gap-2">
+                  <div className="col-start-2 flex shrink-0 items-center gap-2 justify-self-center">
                     <Button size="sm" onClick={() => download(preview.file)}>
                       <Download className="size-4" />
                       Download
@@ -926,9 +926,10 @@ export function FilesPanel({
                     </Button>
                   </div>
                 )}
+                <div aria-hidden="true" className="col-start-3" />
               </div>
 
-              <div className="min-h-0 bg-muted/50 p-2 sm:p-4">
+              <div className="min-h-0 min-w-0 bg-muted/50 p-2 sm:p-4">
                 {preview.loading ? (
                   <div className="grid h-full place-items-center rounded-xl bg-background">
                     <div className="text-center">

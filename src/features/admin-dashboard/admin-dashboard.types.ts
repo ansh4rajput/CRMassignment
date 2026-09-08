@@ -75,6 +75,11 @@ export interface DashboardOverview {
   oldestOverdueDays: number;
   outstanding: number;
   outstandingAssignments: number;
+  outstandingByCurrency: Array<{
+    currency: CurrencyCode;
+    amount: number;
+    assignments: number;
+  }>;
   statuses: Array<{ status: string; count: number; percentage: number }>;
 }
 
@@ -98,6 +103,11 @@ export interface DeadlineItem {
   priority: string;
 }
 
+export interface RecentOverdueDashboard {
+  total: number;
+  items: DeadlineItem[];
+}
+
 export interface PaymentDashboard {
   totalValue: number;
   collectedInPeriod: number;
@@ -114,6 +124,28 @@ export interface PaymentDashboard {
     currency: CurrencyCode;
     paidAmount: number;
     outstanding: number;
+  }>;
+}
+
+export interface OutstandingPaymentItem {
+  assignmentId: string;
+  title: string;
+  clientName: string;
+  status: string;
+  deadline: string | null;
+  price: number;
+  currency: CurrencyCode;
+  paidAmount: number;
+  outstanding: number;
+  paymentStatus: "unpaid" | "partial";
+}
+
+export interface OutstandingPaymentsDashboard {
+  items: OutstandingPaymentItem[];
+  currencyTotals: Array<{
+    currency: CurrencyCode;
+    amount: number;
+    assignments: number;
   }>;
 }
 
