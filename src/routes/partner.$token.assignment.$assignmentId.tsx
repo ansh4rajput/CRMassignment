@@ -45,8 +45,8 @@ function PartnerAssignmentDetailPage() {
             </Button>
             <div className="mb-6 flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
               <div>
-                <div className="text-sm font-medium text-violet-700">{assignment.clientName}</div>
-                <h1 className="mt-1 text-3xl font-bold">{assignment.title}</h1>
+                <div className="text-sm font-medium text-violet-700 dark:text-violet-300">{assignment.clientName}</div>
+                <h1 className="mt-1 break-all text-3xl font-bold">{assignment.id}</h1>
                 <div className="mt-3 flex flex-wrap items-center gap-2">
                   <PartnerStatus status={assignment.status} />
                   <span className="rounded-full border px-3 py-1 text-xs">
@@ -61,7 +61,7 @@ function PartnerAssignmentDetailPage() {
                 </Link>
               </Button>
             </div>
-            <section className="mb-5 rounded-2xl border bg-white p-5">
+            <section className="mb-5 rounded-2xl border bg-card p-5 text-card-foreground">
               <div className="grid grid-cols-5 gap-2">
                 {stages.map((stage, index) => {
                   const reached = index <= currentStage;
@@ -111,7 +111,7 @@ function PartnerAssignmentDetailPage() {
               </PartnerMetricCard>
             </div>
             <div className="mt-6 grid gap-6 lg:grid-cols-2">
-              <section className="rounded-2xl border bg-white p-5">
+              <section className="rounded-2xl border bg-card p-5 text-card-foreground">
                 <h2 className="font-semibold">Assignment information</h2>
                 <dl className="mt-4 divide-y text-sm">
                   <div className="grid grid-cols-[130px_1fr] gap-3 py-2">
@@ -134,7 +134,7 @@ function PartnerAssignmentDetailPage() {
                         assignment.currency,
                       )}{" "}
                       × {assignment.commissionRate}% ={" "}
-                      <b className="text-violet-700">
+                      <b className="text-violet-700 dark:text-violet-300">
                         {formatPrice(assignment.earnedCommission, assignment.currency)}
                       </b>
                     </dd>
@@ -145,7 +145,7 @@ function PartnerAssignmentDetailPage() {
                   </div>
                 </dl>
               </section>
-              <section className="rounded-2xl border bg-white p-5">
+              <section className="rounded-2xl border bg-card p-5 text-card-foreground">
                 <h2 className="font-semibold">Payment timeline</h2>
                 <div className="mt-4 space-y-4">
                   {payments.length === 0 ? (
@@ -166,7 +166,7 @@ function PartnerAssignmentDetailPage() {
                               <div className="text-sm font-semibold">
                                 {formatPrice(payment.amount, payment.currency)}
                               </div>
-                              <div className="text-[10px] text-violet-700">
+                              <div className="text-[10px] text-violet-700 dark:text-violet-300">
                                 +{formatPrice(payment.commissionEarned, payment.currency)}
                               </div>
                             </div>
@@ -177,7 +177,7 @@ function PartnerAssignmentDetailPage() {
                   )}
                 </div>
                 {assignment.balance > 0 && (
-                  <div className="mt-4 rounded-xl border border-amber-200 bg-amber-50 p-3 text-sm">
+                  <div className="mt-4 rounded-xl border border-amber-200 bg-amber-50 p-3 text-sm dark:border-amber-800 dark:bg-amber-950/40">
                     <b>Expected payment:</b> {formatPrice(assignment.balance, assignment.currency)}
                     {assignment.deadline ? ` by ${formatDateTime(assignment.deadline)}` : ""}
                   </div>

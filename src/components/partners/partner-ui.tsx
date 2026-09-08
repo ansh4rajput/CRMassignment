@@ -53,10 +53,13 @@ export function PartnerMetricCard({
   hint?: string;
 }) {
   const tones = {
-    purple: "border-violet-200 bg-gradient-to-br from-white to-violet-50 text-violet-700",
-    gold: "border-amber-200 bg-gradient-to-br from-white to-amber-50 text-amber-700",
-    green: "border-emerald-200 bg-gradient-to-br from-white to-emerald-50 text-emerald-700",
-    black: "border-zinc-300 bg-gradient-to-br from-white to-zinc-50 text-zinc-800",
+    purple:
+      "border-violet-200 bg-gradient-to-br from-card to-violet-50 text-violet-700 dark:border-violet-800 dark:to-violet-950/40 dark:text-violet-300",
+    gold: "border-amber-200 bg-gradient-to-br from-card to-amber-50 text-amber-700 dark:border-amber-800 dark:to-amber-950/40 dark:text-amber-300",
+    green:
+      "border-emerald-200 bg-gradient-to-br from-card to-emerald-50 text-emerald-700 dark:border-emerald-800 dark:to-emerald-950/40 dark:text-emerald-300",
+    black:
+      "border-zinc-300 bg-gradient-to-br from-card to-zinc-50 text-zinc-800 dark:border-zinc-700 dark:to-zinc-900 dark:text-zinc-200",
   };
   return (
     <div className={cn("rounded-2xl border p-4 shadow-sm", tones[tone])}>
@@ -86,12 +89,12 @@ export function PartnerStatus({ status }: { status: string }) {
     )[status] ?? status.replaceAll("_", " ");
   const style =
     status === "completed" || status === "delivered" || status === "paid"
-      ? "bg-emerald-100 text-emerald-700"
+      ? "bg-emerald-100 text-emerald-700 dark:bg-emerald-950/60 dark:text-emerald-300"
       : status === "scheduled" || status === "draft_ready" || status === "revision"
-        ? "bg-amber-100 text-amber-800"
+        ? "bg-amber-100 text-amber-800 dark:bg-amber-950/60 dark:text-amber-300"
         : status === "cancelled"
-          ? "bg-rose-100 text-rose-700"
-          : "bg-violet-100 text-violet-700";
+          ? "bg-rose-100 text-rose-700 dark:bg-rose-950/60 dark:text-rose-300"
+          : "bg-violet-100 text-violet-700 dark:bg-violet-950/60 dark:text-violet-300";
   return (
     <span
       className={cn(
@@ -106,7 +109,7 @@ export function PartnerStatus({ status }: { status: string }) {
 
 export function PartnerEmpty({ children }: { children: ReactNode }) {
   return (
-    <div className="grid min-h-48 place-items-center rounded-2xl border border-dashed bg-white p-8 text-center text-sm text-muted-foreground">
+    <div className="grid min-h-48 place-items-center rounded-2xl border border-dashed bg-card p-8 text-center text-sm text-muted-foreground">
       {children}
     </div>
   );

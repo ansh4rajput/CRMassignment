@@ -19,6 +19,7 @@ export interface PartnerSupportMessage {
   senderName: string;
   category: PartnerSupportCategory | null;
   clientName: string | null;
+  assignmentId: string | null;
   assignmentTitle: string | null;
   body: string;
   readAt: string | null;
@@ -37,7 +38,7 @@ export interface PartnerSupportContext {
   clients: Array<{
     id: string;
     name: string;
-    assignments: Array<{ id: string; title: string }>;
+    assignments: Array<{ id: string }>;
   }>;
   messages: PartnerSupportMessage[];
   unreadCount: number;
@@ -79,7 +80,7 @@ async function loadMessages(partnerId: string): Promise<PartnerSupportMessage[]>
   const { data, error } = await supabase
     .from("partner_support_messages")
     .select(
-      "id, sender_type, sender_name, category, body, read_at, created_at, clients(name), assignments(title), partner_support_attachments(id, file_name, file_size, mime_type, storage_path)",
+      "id, sender_type, sender_name, category, body, read_at, created_at, assignment_id, clients(name), assignments(title), partner_support_attachments(id, file_name, file_size, mime_type, storage_path)",
     )
     .eq("partner_id", partnerId)
     .order("created_at", { ascending: true })
@@ -96,6 +97,7 @@ async function loadMessages(partnerId: string): Promise<PartnerSupportMessage[]>
       senderName: message.sender_name,
       category: message.category as PartnerSupportCategory | null,
       clientName: (message.clients as unknown as { name: string } | null)?.name ?? null,
+      assignmentId: message.assignment_id,
       assignmentTitle: (message.assignments as unknown as { title: string } | null)?.title ?? null,
       body: message.body,
       readAt: message.read_at,
@@ -267,7 +269,7 @@ export const getPartnerSupport = createServerFn({ method: "GET" })
     const { data: assignments, error: assignmentsError } = clientIds.length
       ? await supabase
           .from("assignments")
-          .select("id, client_id, title")
+          .select("id, client_id")
           .in("client_id", clientIds)
           .neq("status", "cancelled")
           .order("created_at", { ascending: false })
@@ -284,7 +286,10 @@ export const getPartnerSupport = createServerFn({ method: "GET" })
       (assignment) => !excludedIds.has(assignment.id),
     );
 
-    const messages = await loadMessages(partner.id);
+    const messages = (await loadMessages(partner.id)).map((message) => ({
+      ...message,
+      assignmentTitle: null,
+    }));
 
     return {
       partner: {
@@ -297,7 +302,7 @@ export const getPartnerSupport = createServerFn({ method: "GET" })
         ...client,
         assignments: visibleAssignments
           .filter((assignment) => assignment.client_id === client.id)
-          .map((assignment) => ({ id: assignment.id, title: assignment.title })),
+          .map((assignment) => ({ id: assignment.id })),
       })),
       messages,
       unreadCount: messages.filter((message) => message.senderType === "staff" && !message.readAt)

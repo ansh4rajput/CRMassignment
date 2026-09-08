@@ -48,7 +48,7 @@ function PartnerClientDetailPage() {
             <div className="mb-6">
               <div className="flex items-center gap-3">
                 <h1 className="text-3xl font-bold">{client.name}</h1>
-                <span className="rounded-full bg-emerald-100 px-3 py-1 text-xs font-semibold text-emerald-700">
+                <span className="rounded-full bg-emerald-100 px-3 py-1 text-xs font-semibold text-emerald-700 dark:bg-emerald-950/60 dark:text-emerald-300">
                   {client.status}
                 </span>
               </div>
@@ -85,7 +85,7 @@ function PartnerClientDetailPage() {
             </div>
 
             <div className="mt-6 grid gap-6 lg:grid-cols-[1.35fr_0.65fr]">
-              <section className="rounded-2xl border bg-white p-5">
+              <section className="rounded-2xl border bg-card p-5 text-card-foreground">
                 <h2 className="font-semibold">Assignments</h2>
                 <div className="mt-4 space-y-3">
                   {client.assignments.length === 0 ? (
@@ -100,7 +100,7 @@ function PartnerClientDetailPage() {
                       >
                         <div className="flex items-start justify-between gap-3">
                           <div>
-                            <div className="font-medium">{assignment.title}</div>
+                            <div className="break-all font-medium">{assignment.id}</div>
                             <div className="mt-1 text-xs text-muted-foreground">
                               Due {assignment.deadline ? formatDateTime(assignment.deadline) : "not set"}
                             </div>
@@ -117,19 +117,19 @@ function PartnerClientDetailPage() {
                           <div>
                             Paid
                             <br />
-                            <b className="text-emerald-700">
+                            <b className="text-emerald-700 dark:text-emerald-300">
                               {formatPrice(assignment.paid, assignment.currency)}
                             </b>
                           </div>
                           <div>
                             Commission rate
                             <br />
-                            <b className="text-violet-700">{assignment.commissionRate}%</b>
+                            <b className="text-violet-700 dark:text-violet-300">{assignment.commissionRate}%</b>
                           </div>
                           <div>
                             Commission earned
                             <br />
-                            <b className="text-violet-700">
+                            <b className="text-violet-700 dark:text-violet-300">
                               {formatPrice(assignment.earnedCommission, assignment.currency)}
                             </b>
                           </div>
@@ -140,7 +140,7 @@ function PartnerClientDetailPage() {
                 </div>
               </section>
 
-              <section className="rounded-2xl border bg-white p-5">
+              <section className="rounded-2xl border bg-card p-5 text-card-foreground">
                 <h2 className="font-semibold">Payment timeline</h2>
                 <div className="mt-4 space-y-4">
                   {payments.length === 0 ? (
@@ -154,7 +154,7 @@ function PartnerClientDetailPage() {
                         <div className="text-xs text-muted-foreground">
                           {formatDateTime(payment.createdAt)}
                         </div>
-                        <div className="mt-1 text-[11px] text-violet-700">
+                        <div className="mt-1 text-[11px] text-violet-700 dark:text-violet-300">
                           {payment.commissionRate}% ·{" "}
                           {formatPrice(payment.commissionEarned, payment.currency)} earned
                         </div>
