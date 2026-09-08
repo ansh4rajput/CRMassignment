@@ -26,7 +26,7 @@ function PartnerCommissionsPage() {
       {(data) => {
         const query = search.trim().toLocaleLowerCase();
         const assignments = data.assignments.filter((assignment) =>
-          `${assignment.clientName} ${assignment.title}`.toLocaleLowerCase().includes(query),
+          `${assignment.clientName} ${assignment.id}`.toLocaleLowerCase().includes(query),
         );
         const recentMonths = Array.from({ length: 6 }, (_, index) => {
           const date = new Date();
@@ -114,7 +114,7 @@ function PartnerCommissionsPage() {
               </PartnerMetricCard>
             </div>
             <div className="mt-6 grid gap-6 lg:grid-cols-[1.4fr_0.6fr]">
-              <section className="rounded-2xl border bg-white p-5">
+              <section className="rounded-2xl border bg-card p-5 text-card-foreground">
                 <h2 className="font-semibold">Commission earned over 6 months</h2>
                 <div className="mt-6 flex h-48 items-end gap-3">
                   {monthValues.map((month) => {
@@ -137,8 +137,8 @@ function PartnerCommissionsPage() {
                   })}
                 </div>
               </section>
-              <aside className="rounded-2xl border border-violet-200 bg-gradient-to-br from-violet-50 to-white p-5">
-                <Info className="size-8 text-violet-600" />
+              <aside className="rounded-2xl border border-violet-200 bg-gradient-to-br from-violet-50 to-card p-5 dark:border-violet-800 dark:from-violet-950/40">
+                <Info className="size-8 text-violet-600 dark:text-violet-300" />
                 <h2 className="mt-4 font-semibold">How commission works</h2>
                 <p className="mt-2 text-sm leading-6 text-muted-foreground">
                   Commission becomes <b>earned</b> only when a client payment is recorded. Unpaid
@@ -155,11 +155,11 @@ function PartnerCommissionsPage() {
                   value={search}
                   onChange={(event) => setSearch(event.target.value)}
                   placeholder="Search client or assignment"
-                  className="rounded-full bg-white pl-9"
+                  className="rounded-full bg-background pl-9 text-foreground"
                 />
               </div>
             </div>
-            <section className="mt-3 overflow-hidden rounded-2xl border bg-white">
+            <section className="mt-3 overflow-hidden rounded-2xl border bg-card text-card-foreground">
               {assignments.length === 0 ? (
                 <PartnerEmpty>No commission records.</PartnerEmpty>
               ) : (
@@ -184,7 +184,7 @@ function PartnerCommissionsPage() {
                             <Link
                               to="/partner/$token/assignment/$assignmentId"
                               params={{ token, assignmentId: assignment.id }}
-                              className="text-violet-700 hover:underline"
+                              className="text-violet-700 hover:underline dark:text-violet-300"
                               aria-label="Open assignment"
                             >
                               {assignment.id}
@@ -194,13 +194,13 @@ function PartnerCommissionsPage() {
                             {formatPrice(assignment.paid, assignment.currency)}
                           </td>
                           <td className="px-4 py-3">{assignment.commissionRate}%</td>
-                          <td className="px-4 py-3 font-semibold text-emerald-700">
+                          <td className="px-4 py-3 font-semibold text-emerald-700 dark:text-emerald-300">
                             {formatPrice(assignment.earnedCommission, assignment.currency)}
                           </td>
                           <td className="px-4 py-3 font-semibold">
                             {formatPrice(assignment.potentialCommission, assignment.currency)}
                           </td>
-                          <td className="px-4 py-3 text-amber-700">
+                          <td className="px-4 py-3 text-amber-700 dark:text-amber-300">
                             {formatPrice(assignment.notYetEarned, assignment.currency)}
                           </td>
                         </tr>
@@ -210,7 +210,7 @@ function PartnerCommissionsPage() {
                 </div>
               )}
             </section>
-            <section className="mt-6 rounded-2xl border bg-white p-5">
+            <section className="mt-6 rounded-2xl border bg-card p-5 text-card-foreground">
               <h2 className="font-semibold">Payout history</h2>
               <div className="mt-4 space-y-2">
                 {data.payouts.length === 0 ? (

@@ -100,7 +100,7 @@ export function PartnerSupportChat({ token }: PartnerSupportChatProps) {
   const contextSummary = useMemo(() => {
     const client = support.data?.clients.find((item) => item.id === clientId);
     const assignment = client?.assignments.find((item) => item.id === assignmentId);
-    return [client?.name, assignment?.title].filter(Boolean).join(" · ");
+    return [client?.name, assignment?.id].filter(Boolean).join(" · ");
   }, [assignmentId, clientId, support.data?.clients]);
 
   async function refreshConversation() {
@@ -208,7 +208,7 @@ export function PartnerSupportChat({ token }: PartnerSupportChatProps) {
   return (
     <PartnerShell token={token} name={partner.name} code={partner.code}>
       <div className="mb-6 flex items-start gap-3">
-        <div className="grid size-11 place-items-center rounded-2xl bg-violet-100 text-violet-700">
+        <div className="grid size-11 place-items-center rounded-2xl bg-violet-100 text-violet-700 dark:bg-violet-950/60 dark:text-violet-300">
           <Headphones className="size-5" />
         </div>
         <div>
@@ -221,9 +221,9 @@ export function PartnerSupportChat({ token }: PartnerSupportChatProps) {
       </div>
 
       {/* Keep the existing two-column Contact Admin UI. */}
-      <div className="grid min-h-[650px] overflow-hidden rounded-3xl border bg-white shadow-sm lg:grid-cols-[1fr_340px]">
+      <div className="grid min-h-[650px] overflow-hidden rounded-3xl border bg-card text-card-foreground shadow-sm lg:grid-cols-[1fr_340px]">
         <section className="flex min-h-[620px] flex-col border-b lg:border-b-0 lg:border-r">
-          <div className="border-b bg-gradient-to-r from-violet-50 to-amber-50 px-5 py-4">
+          <div className="border-b bg-gradient-to-r from-violet-50 to-amber-50 px-5 py-4 dark:from-violet-950/40 dark:to-amber-950/30">
             <div className="font-semibold">Partner Support</div>
             <div className="text-xs text-muted-foreground">
               Admin usually responds inside this conversation.
@@ -253,13 +253,13 @@ export function PartnerSupportChat({ token }: PartnerSupportChatProps) {
                     <div
                       className={cn(
                         "max-w-[85%] rounded-2xl px-4 py-3 text-sm shadow-sm",
-                        mine ? "bg-violet-600 text-white" : "border bg-white text-foreground",
+                        mine ? "bg-violet-600 text-white" : "border bg-background text-foreground",
                       )}
                     >
                       <div
                         className={cn(
                           "mb-1 text-[11px] font-semibold",
-                          mine ? "text-white/75" : "text-violet-700",
+                          mine ? "text-white/75" : "text-violet-700 dark:text-violet-300",
                         )}
                       >
                         {message.senderName}
@@ -269,23 +269,21 @@ export function PartnerSupportChat({ token }: PartnerSupportChatProps) {
                         <div
                           className={cn(
                             "mb-2 text-[10px] font-bold uppercase tracking-wide",
-                            mine ? "text-amber-200" : "text-amber-700",
+                            mine ? "text-amber-200" : "text-amber-700 dark:text-amber-300",
                           )}
                         >
                           {CATEGORY_LABEL[message.category]}
                         </div>
                       )}
 
-                      {(message.clientName || message.assignmentTitle) && (
+                      {(message.clientName || message.assignmentId) && (
                         <div
                           className={cn(
                             "mb-2 rounded-lg px-2 py-1 text-xs",
                             mine ? "bg-white/10" : "bg-muted",
                           )}
                         >
-                          {[message.clientName, message.assignmentTitle]
-                            .filter(Boolean)
-                            .join(" · ")}
+                          {[message.clientName, message.assignmentId].filter(Boolean).join(" · ")}
                         </div>
                       )}
 
@@ -436,14 +434,14 @@ export function PartnerSupportChat({ token }: PartnerSupportChatProps) {
               <option value="">No specific assignment</option>
               {assignments.map((assignment) => (
                 <option key={assignment.id} value={assignment.id}>
-                  {assignment.title}
+                  {assignment.id}
                 </option>
               ))}
             </select>
           </label>
 
           {contextSummary && (
-            <div className="rounded-xl border border-amber-200 bg-amber-50 p-3 text-xs text-amber-900">
+            <div className="rounded-xl border border-amber-200 bg-amber-50 p-3 text-xs text-amber-900 dark:border-amber-800 dark:bg-amber-950/40 dark:text-amber-200">
               Context: {contextSummary}
             </div>
           )}

@@ -39,7 +39,7 @@ function PartnerDashboardPage() {
                   <Button
                     asChild
                     variant="outline"
-                    className="gap-2 rounded-full border-amber-300 bg-amber-50"
+                    className="gap-2 rounded-full border-amber-300 bg-amber-50 dark:border-amber-700 dark:bg-amber-950/40"
                   >
                     <Link to="/partner/$token/contact-admin" params={{ token }}>
                       <BellRing className="size-4" /> {data.unreadSupportMessages} Admin reply
@@ -94,7 +94,7 @@ function PartnerDashboardPage() {
             </div>
 
             <div className="mt-6 grid gap-6 lg:grid-cols-2">
-              <section className="rounded-2xl border bg-white p-5 shadow-sm">
+              <section className="rounded-2xl border bg-card p-5 text-card-foreground shadow-sm">
                 <div className="flex items-center justify-between">
                   <div>
                     <h2 className="font-semibold">Assignment progress</h2>
@@ -115,11 +115,11 @@ function PartnerDashboardPage() {
                         key={assignment.id}
                         to="/partner/$token/assignment/$assignmentId"
                         params={{ token, assignmentId: assignment.id }}
-                        className="block rounded-xl border p-3 transition-colors hover:border-violet-300 hover:bg-violet-50/40"
+                        className="block rounded-xl border p-3 transition-colors hover:border-violet-300 hover:bg-violet-50/40 dark:hover:border-violet-700 dark:hover:bg-violet-950/30"
                       >
                         <div className="flex items-start justify-between gap-3">
                           <div className="min-w-0">
-                            <div className="truncate text-sm font-semibold">{assignment.title}</div>
+                            <div className="truncate text-sm font-semibold">{assignment.id}</div>
                             <div className="mt-0.5 text-xs text-muted-foreground">
                               {assignment.clientName}
                             </div>
@@ -138,7 +138,7 @@ function PartnerDashboardPage() {
                 </div>
               </section>
 
-              <section className="rounded-2xl border bg-white p-5 shadow-sm">
+              <section className="rounded-2xl border bg-card p-5 text-card-foreground shadow-sm">
                 <div className="flex items-center justify-between">
                   <div>
                     <h2 className="font-semibold">Recent payments</h2>
@@ -164,14 +164,14 @@ function PartnerDashboardPage() {
                         <div className="min-w-0">
                           <div className="truncate text-sm font-medium">{payment.clientName}</div>
                           <div className="truncate text-xs text-muted-foreground">
-                            {payment.assignmentTitle} · {formatDateTime(payment.createdAt)}
+                            {payment.assignmentId} · {formatDateTime(payment.createdAt)}
                           </div>
                         </div>
                         <div className="text-right">
-                          <div className="text-sm font-semibold text-emerald-700">
+                          <div className="text-sm font-semibold text-emerald-700 dark:text-emerald-300">
                             {formatPrice(payment.amount, payment.currency)}
                           </div>
-                          <div className="text-[10px] text-violet-700">
+                          <div className="text-[10px] text-violet-700 dark:text-violet-300">
                             +{formatPrice(payment.commissionEarned, payment.currency)} commission
                           </div>
                         </div>
@@ -183,7 +183,7 @@ function PartnerDashboardPage() {
             </div>
 
             {upcomingPayouts.length > 0 && (
-              <section className="mt-6 rounded-2xl border border-amber-200 bg-gradient-to-r from-white to-amber-50 p-5 shadow-sm">
+              <section className="mt-6 rounded-2xl border border-amber-200 bg-gradient-to-r from-card to-amber-50 p-5 text-card-foreground shadow-sm dark:border-amber-800 dark:to-amber-950/40">
                 <div className="flex items-center justify-between">
                   <div>
                     <h2 className="font-semibold">Upcoming payouts</h2>
@@ -199,8 +199,8 @@ function PartnerDashboardPage() {
                 </div>
                 <div className="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
                   {upcomingPayouts.map((payout) => (
-                    <div key={payout.id} className="rounded-xl bg-white p-3">
-                      <div className="font-semibold text-amber-800">
+                    <div key={payout.id} className="rounded-xl bg-background p-3 text-foreground">
+                      <div className="font-semibold text-amber-800 dark:text-amber-300">
                         {formatPrice(payout.amount, payout.currency)}
                       </div>
                       <div className="mt-1 text-xs text-muted-foreground">

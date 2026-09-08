@@ -5,7 +5,6 @@ import type { CurrencyCode } from "@/lib/format";
 export interface PartnerPortalPayment {
   id: string;
   assignmentId: string;
-  assignmentTitle: string;
   clientId: string;
   clientName: string;
   amount: number;
@@ -20,7 +19,6 @@ export interface PartnerPortalAssignment {
   id: string;
   clientId: string;
   clientName: string;
-  title: string;
   description: string | null;
   price: number;
   paid: number;
@@ -130,7 +128,7 @@ export const getPartnerPortalData = createServerFn({ method: "GET" })
         ? supabase
             .from("assignments")
             .select(
-              "id, client_id, title, description, price, currency, deadline, status, progress, created_at, updated_at",
+              "id, client_id, description, price, currency, deadline, status, progress, created_at, updated_at",
             )
             .in("client_id", clientIds)
             .neq("status", "cancelled")
@@ -201,7 +199,6 @@ export const getPartnerPortalData = createServerFn({ method: "GET" })
         id: assignment.id,
         clientId: assignment.client_id,
         clientName: clientMap.get(assignment.client_id)?.name ?? "Client",
-        title: assignment.title,
         description: assignment.description,
         price,
         paid,
@@ -250,7 +247,6 @@ export const getPartnerPortalData = createServerFn({ method: "GET" })
         {
           id: payment.id,
           assignmentId: payment.assignment_id,
-          assignmentTitle: assignment.title,
           clientId: assignment.client_id,
           clientName: computed.clientName,
           amount: money(payment.amount),

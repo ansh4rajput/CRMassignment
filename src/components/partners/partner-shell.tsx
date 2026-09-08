@@ -34,7 +34,7 @@ export function PartnerShell({
   ] as const;
 
   return (
-    <div className="min-h-screen bg-[#faf9fc] text-[#16131d]">
+    <div className="min-h-screen bg-background text-foreground">
       <PushNotificationManager role="partner" token={token} />
       <aside className="fixed inset-y-0 left-0 z-30 hidden w-64 flex-col bg-[#111216] text-white md:flex">
         <div className="flex h-20 items-center gap-3 border-b border-white/10 px-6">
@@ -79,7 +79,7 @@ export function PartnerShell({
         </div>
       </aside>
 
-      <header className="sticky top-0 z-20 flex h-16 items-center justify-between border-b bg-white/90 px-4 backdrop-blur md:hidden">
+      <header className="sticky top-0 z-20 flex h-16 items-center justify-between border-b bg-background/90 px-4 backdrop-blur md:hidden">
         <div>
           <div className="text-sm font-semibold">Partner Portal</div>
           <div className="text-xs text-muted-foreground">{name}</div>
@@ -87,7 +87,7 @@ export function PartnerShell({
         <Link
           to="/partner/$token/profile"
           params={{ token }}
-          className="grid size-9 place-items-center rounded-full border text-violet-700"
+          className="grid size-9 place-items-center rounded-full border text-violet-700 dark:text-violet-300"
         >
           <UserRound className="size-4" />
         </Link>
@@ -96,7 +96,7 @@ export function PartnerShell({
       <main className="pb-20 md:pl-64 md:pb-0">
         <div className="mx-auto max-w-6xl px-4 py-6 md:px-8 md:py-10">{children}</div>
       </main>
-      <nav className="fixed inset-x-0 bottom-0 z-30 flex overflow-x-auto border-t bg-white/95 backdrop-blur md:hidden">
+      <nav className="fixed inset-x-0 bottom-0 z-30 flex overflow-x-auto border-t bg-background/95 backdrop-blur md:hidden">
         {navigation.map((item) => {
           const destination = item.to.replace("$token", token);
           const active =
@@ -111,7 +111,7 @@ export function PartnerShell({
               params={{ token }}
               className={cn(
                 "flex min-w-[4.5rem] flex-1 flex-col items-center gap-1 py-2 text-[10px]",
-                active ? "text-violet-700" : "text-muted-foreground",
+                active ? "text-violet-700 dark:text-violet-300" : "text-muted-foreground",
               )}
             >
               <item.icon className="size-4" /> {item.label}
