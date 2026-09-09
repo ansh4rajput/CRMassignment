@@ -99,15 +99,14 @@ export const listClients = createServerFn({ method: "GET" }).handler(
 
       const { assignments, ...client } = row;
 
-      const assignmentRows = assignments ?? [];
+      const assignmentRows: ClientAssignmentSummaryRow[] = assignments ?? [];
 
       const statusCounts: Record<string, number> = {};
 
       for (const assignment of assignmentRows) {
         if (!assignment.status) continue;
 
-        statusCounts[assignment.status] =
-          (statusCounts[assignment.status] ?? 0) + 1;
+        statusCounts[assignment.status] = (statusCounts[assignment.status] ?? 0) + 1;
       }
 
       const completedAssignments = assignmentRows

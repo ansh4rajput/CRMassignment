@@ -3,12 +3,7 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useMemo, useState } from "react";
 import { useServerFn } from "@tanstack/react-start";
 
-import {
-  listClients,
-  createClient,
-  deleteClient,
-  type ClientRow,
-} from "@/lib/clients.functions";
+import { listClients, createClient, deleteClient, type ClientRow } from "@/lib/clients.functions";
 
 import { UserActionsMenu } from "@/components/users/user-actions-menu";
 
@@ -37,12 +32,7 @@ import {
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
 
-import {
-  Tooltip,
-  TooltipContent,
-  TooltipProvider,
-  TooltipTrigger,
-} from "@/components/ui/tooltip";
+import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
 
 import {
   Plus,
@@ -58,10 +48,7 @@ import {
 
 import { toast } from "sonner";
 
-import {
-  formatDate,
-  STATUS_LABEL,
-} from "@/lib/format";
+import { formatDate, STATUS_LABEL } from "@/lib/format";
 
 import { clientPortalUrl } from "@/lib/staff";
 
@@ -83,12 +70,7 @@ export const Route = createFileRoute("/_authenticated/clients/")({
  * Completed is shown in its own column.
  * Cancelled is shown separately and is NOT considered remaining.
  */
-const REMAINING_STATUS_ORDER = [
-  "pending",
-  "in_progress",
-  "draft_ready",
-  "revision",
-] as const;
+const REMAINING_STATUS_ORDER = ["pending", "in_progress", "draft_ready", "revision"] as const;
 
 const STATUS_DOT_CLASS: Record<string, string> = {
   pending: "bg-warning",
@@ -102,9 +84,7 @@ const STATUS_DOT_CLASS: Record<string, string> = {
 function statusLabel(status: string) {
   return (
     STATUS_LABEL[status] ??
-    status
-      .replaceAll("_", " ")
-      .replace(/\b\w/g, (letter) => letter.toUpperCase())
+    status.replaceAll("_", " ").replace(/\b\w/g, (letter) => letter.toUpperCase())
   );
 }
 
@@ -122,46 +102,26 @@ function statusLabel(status: string) {
  * - future/unknown active statuses
  * - Cancelled separately
  */
-function AssignmentStatusTooltip({
-  client,
-}: {
-  client: ClientRow;
-}) {
+function AssignmentStatusTooltip({ client }: { client: ClientRow }) {
   const counts = client.assignment_status_counts ?? {};
 
   const total = client.assignment_count ?? 0;
 
-  const completed =
-    client.completed_assignment_count ??
-    counts.completed ??
-    0;
+  const completed = client.completed_assignment_count ?? counts.completed ?? 0;
 
   const cancelled = counts.cancelled ?? 0;
 
-  const remaining = Math.max(
-    total - completed - cancelled,
-    0,
-  );
+  const remaining = Math.max(total - completed - cancelled, 0);
 
-  const knownStatuses = new Set<string>([
-    ...REMAINING_STATUS_ORDER,
-    "completed",
-    "cancelled",
-  ]);
+  const knownStatuses = new Set<string>([...REMAINING_STATUS_ORDER, "completed", "cancelled"]);
 
   /*
    * If another workflow status is added in the future,
    * it will automatically appear here.
    */
   const extraRemainingStatuses = Object.entries(counts)
-    .filter(
-      ([status, count]) =>
-        !knownStatuses.has(status) &&
-        count > 0,
-    )
-    .sort(([statusA], [statusB]) =>
-      statusA.localeCompare(statusB),
-    );
+    .filter(([status, count]) => !knownStatuses.has(status) && count > 0)
+    .sort(([statusA], [statusB]) => statusA.localeCompare(statusB));
 
   return (
     <Tooltip>
@@ -208,24 +168,16 @@ function AssignmentStatusTooltip({
       >
         <div className="space-y-3">
           <div>
-            <div className="text-sm font-semibold">
-              Assignment status
-            </div>
+            <div className="text-sm font-semibold">Assignment status</div>
 
-            <div className="mt-0.5 truncate text-[11px] text-muted-foreground">
-              {client.name}
-            </div>
+            <div className="mt-0.5 truncate text-[11px] text-muted-foreground">{client.name}</div>
           </div>
 
           <div className="grid grid-cols-3 gap-2">
             <div className="rounded-lg bg-muted/50 p-2">
-              <div className="text-[10px] uppercase tracking-wide text-muted-foreground">
-                Total
-              </div>
+              <div className="text-[10px] uppercase tracking-wide text-muted-foreground">Total</div>
 
-              <div className="mt-0.5 text-sm font-semibold tabular-nums">
-                {total}
-              </div>
+              <div className="mt-0.5 text-sm font-semibold tabular-nums">{total}</div>
             </div>
 
             <div className="rounded-lg bg-muted/50 p-2">
@@ -233,9 +185,7 @@ function AssignmentStatusTooltip({
                 Remaining
               </div>
 
-              <div className="mt-0.5 text-sm font-semibold tabular-nums">
-                {remaining}
-              </div>
+              <div className="mt-0.5 text-sm font-semibold tabular-nums">{remaining}</div>
             </div>
 
             <div className="rounded-lg bg-success/10 p-2">
@@ -256,45 +206,30 @@ function AssignmentStatusTooltip({
 
             <div className="space-y-2">
               {REMAINING_STATUS_ORDER.map((status) => (
-                <div
-                  key={status}
-                  className="flex items-center justify-between gap-4"
-                >
+                <div key={status} className="flex items-center justify-between gap-4">
                   <div className="flex items-center gap-2">
                     <span
                       className={`size-2 rounded-full ${
-                        STATUS_DOT_CLASS[status] ??
-                        "bg-muted-foreground"
+                        STATUS_DOT_CLASS[status] ?? "bg-muted-foreground"
                       }`}
                     />
 
-                    <span className="text-xs">
-                      {statusLabel(status)}
-                    </span>
+                    <span className="text-xs">{statusLabel(status)}</span>
                   </div>
 
-                  <span className="text-xs font-semibold tabular-nums">
-                    {counts[status] ?? 0}
-                  </span>
+                  <span className="text-xs font-semibold tabular-nums">{counts[status] ?? 0}</span>
                 </div>
               ))}
 
               {extraRemainingStatuses.map(([status, count]) => (
-                <div
-                  key={status}
-                  className="flex items-center justify-between gap-4"
-                >
+                <div key={status} className="flex items-center justify-between gap-4">
                   <div className="flex items-center gap-2">
                     <span className="size-2 rounded-full bg-primary" />
 
-                    <span className="text-xs">
-                      {statusLabel(status)}
-                    </span>
+                    <span className="text-xs">{statusLabel(status)}</span>
                   </div>
 
-                  <span className="text-xs font-semibold tabular-nums">
-                    {count}
-                  </span>
+                  <span className="text-xs font-semibold tabular-nums">{count}</span>
                 </div>
               ))}
             </div>
@@ -305,9 +240,7 @@ function AssignmentStatusTooltip({
               <div className="flex items-center gap-2">
                 <span className="size-2 rounded-full bg-muted-foreground" />
 
-                <span className="text-xs text-muted-foreground">
-                  Cancelled
-                </span>
+                <span className="text-xs text-muted-foreground">Cancelled</span>
               </div>
 
               <span className="text-xs font-semibold tabular-nums text-muted-foreground">
@@ -327,17 +260,10 @@ function AssignmentStatusTooltip({
  * Hovering the completed number shows the title of every
  * assignment currently marked completed.
  */
-function CompletedAssignmentsTooltip({
-  client,
-}: {
-  client: ClientRow;
-}) {
-  const completedAssignments =
-    client.completed_assignments ?? [];
+function CompletedAssignmentsTooltip({ client }: { client: ClientRow }) {
+  const completedAssignments = client.completed_assignments ?? [];
 
-  const completedCount =
-    client.completed_assignment_count ??
-    completedAssignments.length;
+  const completedCount = client.completed_assignment_count ?? completedAssignments.length;
 
   return (
     <Tooltip>
@@ -361,15 +287,7 @@ function CompletedAssignmentsTooltip({
           "
           aria-label={`${completedCount} completed assignments`}
         >
-          <span
-            className={
-              completedCount > 0
-                ? "text-success"
-                : ""
-            }
-          >
-            {completedCount}
-          </span>
+          <span className={completedCount > 0 ? "text-success" : ""}>{completedCount}</span>
 
           <CircleHelp className="size-3.5 text-muted-foreground" />
         </button>
@@ -393,13 +311,9 @@ function CompletedAssignmentsTooltip({
         <div className="border-b border-border px-4 py-3">
           <div className="flex items-center justify-between gap-3">
             <div className="min-w-0">
-              <div className="text-sm font-semibold">
-                Completed assignments
-              </div>
+              <div className="text-sm font-semibold">Completed assignments</div>
 
-              <div className="mt-0.5 truncate text-[11px] text-muted-foreground">
-                {client.name}
-              </div>
+              <div className="mt-0.5 truncate text-[11px] text-muted-foreground">{client.name}</div>
             </div>
 
             <span
@@ -483,19 +397,13 @@ function ClientsPage() {
 
   const [open, setOpen] = useState(false);
 
-  const [selectedIds, setSelectedIds] =
-    useState<Set<string>>(new Set());
+  const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set());
 
-  const [isBulkDeleteOpen, setIsBulkDeleteOpen] =
-    useState(false);
+  const [isBulkDeleteOpen, setIsBulkDeleteOpen] = useState(false);
 
-  const [isBulkDeleting, setIsBulkDeleting] =
-    useState(false);
+  const [isBulkDeleting, setIsBulkDeleting] = useState(false);
 
-  const {
-    data: clients = [],
-    isLoading,
-  } = useQuery({
+  const { data: clients = [], isLoading } = useQuery({
     queryKey: ["clients-list"],
 
     queryFn: () => getClients(),
@@ -510,36 +418,17 @@ function ClientsPage() {
 
     return clients.filter(
       (client) =>
-        client.name
-          .toLowerCase()
-          .includes(search) ||
-        client.phone
-          .toLowerCase()
-          .includes(search) ||
-        (client.email
-          ?.toLowerCase()
-          .includes(search) ??
-          false),
+        client.name.toLowerCase().includes(search) ||
+        client.phone.toLowerCase().includes(search) ||
+        (client.email?.toLowerCase().includes(search) ?? false),
     );
   }, [clients, q]);
 
-  const allSelected =
-    filtered.length > 0 &&
-    filtered.every((client) =>
-      selectedIds.has(client.id),
-    );
+  const allSelected = filtered.length > 0 && filtered.every((client) => selectedIds.has(client.id));
 
-  const selectedAssignmentCount =
-    clients
-      .filter((client) =>
-        selectedIds.has(client.id),
-      )
-      .reduce(
-        (sum, client) =>
-          sum +
-          (client.assignment_count ?? 0),
-        0,
-      );
+  const selectedAssignmentCount = clients
+    .filter((client) => selectedIds.has(client.id))
+    .reduce((sum, client) => sum + (client.assignment_count ?? 0), 0);
 
   function toggleSelected(id: string) {
     setSelectedIds((previous) => {
@@ -561,19 +450,14 @@ function ClientsPage() {
         return new Set();
       }
 
-      return new Set(
-        filtered.map((client) => client.id),
-      );
+      return new Set(filtered.map((client) => client.id));
     });
   }
 
   async function bulkDelete() {
     setIsBulkDeleting(true);
 
-    const targets =
-      clients.filter((client) =>
-        selectedIds.has(client.id),
-      );
+    const targets = clients.filter((client) => selectedIds.has(client.id));
 
     const succeeded: string[] = [];
 
@@ -595,10 +479,7 @@ function ClientsPage() {
         failed.push({
           name: client.name,
 
-          reason:
-            error instanceof Error
-              ? error.message
-              : "Failed",
+          reason: error instanceof Error ? error.message : "Failed",
         });
       }
     }
@@ -614,25 +495,11 @@ function ClientsPage() {
     });
 
     if (failed.length === 0) {
-      toast.success(
-        `Deleted ${succeeded.length} client${
-          succeeded.length === 1
-            ? ""
-            : "s"
-        }`,
-      );
+      toast.success(`Deleted ${succeeded.length} client${succeeded.length === 1 ? "" : "s"}`);
     } else {
-      const skippedList =
-        failed
-          .map(
-            (item) =>
-              `${item.name} (${item.reason})`,
-          )
-          .join(", ");
+      const skippedList = failed.map((item) => `${item.name} (${item.reason})`).join(", ");
 
-      toast.error(
-        `Deleted ${succeeded.length} of ${targets.length}. Skipped: ${skippedList}`,
-      );
+      toast.error(`Deleted ${succeeded.length} of ${targets.length}. Skipped: ${skippedList}`);
     }
   }
 
@@ -641,23 +508,15 @@ function ClientsPage() {
       {/* Page header */}
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div>
-          <h1 className="text-2xl font-semibold tracking-tight md:text-3xl">
-            Clients
-          </h1>
+          <h1 className="text-2xl font-semibold tracking-tight md:text-3xl">Clients</h1>
 
-          <p className="mt-1 text-sm text-muted-foreground">
-            Your clients and their portals.
-          </p>
+          <p className="mt-1 text-sm text-muted-foreground">Your clients and their portals.</p>
         </div>
 
-        <Dialog
-          open={open}
-          onOpenChange={setOpen}
-        >
+        <Dialog open={open} onOpenChange={setOpen}>
           <DialogTrigger asChild>
             <Button className="h-10 rounded-full px-4">
               <Plus className="mr-1.5 size-4" />
-
               New Client
             </Button>
           </DialogTrigger>
@@ -681,9 +540,7 @@ function ClientsPage() {
         <Input
           placeholder="Search by name, phone, or email"
           value={q}
-          onChange={(event) =>
-            setQ(event.target.value)
-          }
+          onChange={(event) => setQ(event.target.value)}
           className="h-11 rounded-xl pl-10"
         />
       </div>
@@ -691,32 +548,16 @@ function ClientsPage() {
       {/* Bulk selection toolbar */}
       {selectedIds.size > 0 && (
         <div className="flex items-center justify-between gap-3 rounded-xl border border-border bg-muted/40 px-4 py-2.5">
-          <span className="text-sm font-medium">
-            {selectedIds.size} selected
-          </span>
+          <span className="text-sm font-medium">{selectedIds.size} selected</span>
 
           <div className="flex items-center gap-2">
-            <Button
-              variant="outline"
-              size="sm"
-              onClick={() =>
-                setSelectedIds(new Set())
-              }
-            >
+            <Button variant="outline" size="sm" onClick={() => setSelectedIds(new Set())}>
               <X className="size-3.5" />
-
               Clear
             </Button>
 
-            <Button
-              variant="destructive"
-              size="sm"
-              onClick={() =>
-                setIsBulkDeleteOpen(true)
-              }
-            >
+            <Button variant="destructive" size="sm" onClick={() => setIsBulkDeleteOpen(true)}>
               <Trash2 className="size-3.5" />
-
               Delete selected
             </Button>
           </div>
@@ -732,9 +573,7 @@ function ClientsPage() {
         ) : filtered.length === 0 ? (
           <div className="p-12 text-center">
             <p className="text-sm text-muted-foreground">
-              {q
-                ? "No matches."
-                : "No clients yet. Add your first one."}
+              {q ? "No matches." : "No clients yet. Add your first one."}
             </p>
           </div>
         ) : (
@@ -753,45 +592,30 @@ function ClientsPage() {
                         />
                       </th>
 
-                      <th className="px-5 py-3 text-left">
-                        Name
-                      </th>
+                      <th className="px-5 py-3 text-left">Name</th>
 
-                      <th className="px-5 py-3 text-left">
-                        Phone
-                      </th>
+                      <th className="px-5 py-3 text-left">Phone</th>
 
-                      <th className="px-5 py-3 text-left">
-                        Email
-                      </th>
+                      <th className="px-5 py-3 text-left">Email</th>
 
-                      <th className="px-5 py-3 text-left">
-                        Assignments
-                      </th>
+                      <th className="px-5 py-3 text-left">Assignments</th>
 
                       <th className="whitespace-nowrap px-5 py-3 text-left">
                         Completed Assignments
                       </th>
 
-                      <th className="px-5 py-3 text-right">
-                        Actions
-                      </th>
+                      <th className="px-5 py-3 text-right">Actions</th>
                     </tr>
                   </thead>
 
                   <tbody className="divide-y divide-border">
                     {filtered.map((client) => (
-                      <tr
-                        key={client.id}
-                        className="transition-colors hover:bg-accent/40"
-                      >
+                      <tr key={client.id} className="transition-colors hover:bg-accent/40">
                         {/* Selection */}
                         <td className="px-5 py-3.5">
                           <Checkbox
                             checked={selectedIds.has(client.id)}
-                            onCheckedChange={() =>
-                              toggleSelected(client.id)
-                            }
+                            onCheckedChange={() => toggleSelected(client.id)}
                             aria-label={`Select ${client.name}`}
                           />
                         </td>
@@ -809,40 +633,29 @@ function ClientsPage() {
                           </Link>
 
                           <div className="mt-1 text-xs text-muted-foreground">
-                            Created{" "}
-                            {formatDate(client.created_at)}
+                            Created {formatDate(client.created_at)}
                           </div>
                         </td>
 
                         {/* Phone */}
-                        <td className="px-5 py-3.5 text-muted-foreground">
-                          {client.phone}
-                        </td>
+                        <td className="px-5 py-3.5 text-muted-foreground">{client.phone}</td>
 
                         {/* Email */}
-                        <td className="px-5 py-3.5 text-muted-foreground">
-                          {client.email ?? "—"}
-                        </td>
+                        <td className="px-5 py-3.5 text-muted-foreground">{client.email ?? "—"}</td>
 
                         {/* Assignments */}
                         <td className="px-5 py-3.5">
-                          <AssignmentStatusTooltip
-                            client={client}
-                          />
+                          <AssignmentStatusTooltip client={client} />
                         </td>
 
                         {/* Completed Assignments */}
                         <td className="px-5 py-3.5">
-                          <CompletedAssignmentsTooltip
-                            client={client}
-                          />
+                          <CompletedAssignmentsTooltip client={client} />
                         </td>
 
                         {/* Actions */}
                         <td className="px-5 py-3.5 text-right">
-                          <UserActionsMenu
-                            user={client}
-                          />
+                          <UserActionsMenu user={client} />
                         </td>
                       </tr>
                     ))}
@@ -854,19 +667,13 @@ function ClientsPage() {
             {/* Mobile list */}
             <ul className="divide-y divide-border md:hidden">
               {filtered.map((client) => {
-                const total =
-                  client.assignment_count ?? 0;
+                const total = client.assignment_count ?? 0;
 
-                const completed =
-                  client.completed_assignment_count ?? 0;
+                const completed = client.completed_assignment_count ?? 0;
 
-                const cancelled =
-                  client.assignment_status_counts?.cancelled ?? 0;
+                const cancelled = client.assignment_status_counts?.cancelled ?? 0;
 
-                const remaining = Math.max(
-                  total - completed - cancelled,
-                  0,
-                );
+                const remaining = Math.max(total - completed - cancelled, 0);
 
                 return (
                   <li
@@ -876,9 +683,7 @@ function ClientsPage() {
                     <div className="flex min-w-0 flex-1 items-start gap-3">
                       <Checkbox
                         checked={selectedIds.has(client.id)}
-                        onCheckedChange={() =>
-                          toggleSelected(client.id)
-                        }
+                        onCheckedChange={() => toggleSelected(client.id)}
                         aria-label={`Select ${client.name}`}
                         className="mt-1"
                       />
@@ -890,13 +695,10 @@ function ClientsPage() {
                         }}
                         className="min-w-0 flex-1"
                       >
-                        <div className="truncate text-sm font-medium">
-                          {client.name}
-                        </div>
+                        <div className="truncate text-sm font-medium">{client.name}</div>
 
                         <div className="mt-0.5 text-xs text-muted-foreground">
-                          Created{" "}
-                          {formatDate(client.created_at)}
+                          Created {formatDate(client.created_at)}
                         </div>
 
                         <div className="mt-1 truncate text-xs text-muted-foreground">
@@ -912,32 +714,24 @@ function ClientsPage() {
 
                         <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs">
                           <span>
-                            <span className="font-semibold text-foreground">
-                              {total}
-                            </span>{" "}
+                            <span className="font-semibold text-foreground">{total}</span>{" "}
                             assignments
                           </span>
 
                           <span>
-                            <span className="font-semibold text-success">
-                              {completed}
-                            </span>{" "}
+                            <span className="font-semibold text-success">{completed}</span>{" "}
                             completed
                           </span>
 
                           <span>
-                            <span className="font-semibold text-foreground">
-                              {remaining}
-                            </span>{" "}
+                            <span className="font-semibold text-foreground">{remaining}</span>{" "}
                             remaining
                           </span>
                         </div>
                       </Link>
                     </div>
 
-                    <UserActionsMenu
-                      user={client}
-                    />
+                    <UserActionsMenu user={client} />
                   </li>
                 );
               })}
@@ -967,26 +761,21 @@ function ClientsPage() {
             </AlertDialogTitle>
 
             <AlertDialogDescription>
-              This cannot be undone. Each client&apos;s account,
-              portal access, and general chat will be permanently deleted.
-
+              This cannot be undone. Each client&apos;s account, portal access, and general chat
+              will be permanently deleted.
               {selectedAssignmentCount > 0 && (
                 <>
                   {" "}
                   This will also delete {selectedAssignmentCount} assignment
-                  {selectedAssignmentCount === 1 ? "" : "s"} and everything
-                  attached to them (payments, chats, and files).
+                  {selectedAssignmentCount === 1 ? "" : "s"} and everything attached to them
+                  (payments, chats, and files).
                 </>
               )}
             </AlertDialogDescription>
           </AlertDialogHeader>
 
           <AlertDialogFooter className="sm:justify-center">
-            <AlertDialogCancel
-              disabled={isBulkDeleting}
-            >
-              Cancel
-            </AlertDialogCancel>
+            <AlertDialogCancel disabled={isBulkDeleting}>Cancel</AlertDialogCancel>
 
             <AlertDialogAction
               className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
@@ -997,10 +786,7 @@ function ClientsPage() {
                 void bulkDelete();
               }}
             >
-              {isBulkDeleting && (
-                <Loader2 className="mr-2 size-4 animate-spin" />
-              )}
-
+              {isBulkDeleting && <Loader2 className="mr-2 size-4 animate-spin" />}
               Yes, delete selected
             </AlertDialogAction>
           </AlertDialogFooter>
@@ -1010,75 +796,48 @@ function ClientsPage() {
   );
 }
 
-function NewClientDialog({
-  onCreated,
-}: {
-  onCreated: () => void;
-}) {
-  const doCreateClient =
-    useServerFn(createClient);
+function NewClientDialog({ onCreated }: { onCreated: () => void }) {
+  const doCreateClient = useServerFn(createClient);
 
-  const [name, setName] =
-    useState("");
+  const [name, setName] = useState("");
 
-  const [phone, setPhone] =
-    useState("");
+  const [phone, setPhone] = useState("");
 
-  const [email, setEmail] =
-    useState("");
+  const [email, setEmail] = useState("");
 
-  const [loading, setLoading] =
-    useState(false);
+  const [loading, setLoading] = useState(false);
 
-  const [createdToken, setCreatedToken] =
-    useState<string | null>(null);
+  const [createdToken, setCreatedToken] = useState<string | null>(null);
 
-  async function save(
-    event: React.FormEvent,
-  ) {
+  async function save(event: React.FormEvent) {
     event.preventDefault();
 
     setLoading(true);
 
     try {
-      const trimmedEmail =
-        email.trim();
+      const trimmedEmail = email.trim();
 
-      const client =
-        await doCreateClient({
-          data: {
-            name: name.trim(),
+      const client = await doCreateClient({
+        data: {
+          name: name.trim(),
 
-            phone: phone.trim(),
+          phone: phone.trim(),
 
-            email:
-              trimmedEmail || null,
-          },
-        });
+          email: trimmedEmail || null,
+        },
+      });
 
-      setCreatedToken(
-        client.client_token,
-      );
+      setCreatedToken(client.client_token);
 
       if (!trimmedEmail) {
-        toast.success(
-          "Client created. Add an email to send the portal link automatically.",
-        );
+        toast.success("Client created. Add an email to send the portal link automatically.");
       } else if (client.emailSent) {
-        toast.success(
-          `Client created. Portal link emailed to ${trimmedEmail}.`,
-        );
+        toast.success(`Client created. Portal link emailed to ${trimmedEmail}.`);
       } else {
-        toast.warning(
-          "Client created, but the portal link email could not be sent.",
-        );
+        toast.warning("Client created, but the portal link email could not be sent.");
       }
     } catch (error) {
-      toast.error(
-        error instanceof Error
-          ? error.message
-          : "Failed",
-      );
+      toast.error(error instanceof Error ? error.message : "Failed");
     } finally {
       setLoading(false);
     }
@@ -1087,11 +846,7 @@ function NewClientDialog({
   return (
     <DialogContent className="rounded-2xl sm:max-w-md">
       <DialogHeader>
-        <DialogTitle>
-          {createdToken
-            ? "Share the portal link"
-            : "New client"}
-        </DialogTitle>
+        <DialogTitle>{createdToken ? "Share the portal link" : "New client"}</DialogTitle>
       </DialogHeader>
 
       {createdToken ? (
@@ -1109,89 +864,61 @@ function NewClientDialog({
               variant="outline"
               className="rounded-full"
               onClick={() => {
-                navigator.clipboard.writeText(
-                  clientPortalUrl(createdToken),
-                );
+                navigator.clipboard.writeText(clientPortalUrl(createdToken));
 
                 toast.success("Copied");
               }}
             >
               <Copy className="mr-1.5 size-4" />
-
               Copy link
             </Button>
 
-            <Button
-              className="rounded-full"
-              onClick={onCreated}
-            >
+            <Button className="rounded-full" onClick={onCreated}>
               Done
             </Button>
           </DialogFooter>
         </div>
       ) : (
-        <form
-          onSubmit={save}
-          className="space-y-4"
-        >
+        <form onSubmit={save} className="space-y-4">
           <div className="space-y-2">
-            <Label htmlFor="name">
-              Name
-            </Label>
+            <Label htmlFor="name">Name</Label>
 
             <Input
               id="name"
               required
               value={name}
-              onChange={(event) =>
-                setName(event.target.value)
-              }
+              onChange={(event) => setName(event.target.value)}
               className="h-11 rounded-xl"
             />
           </div>
 
           <div className="space-y-2">
-            <Label htmlFor="phone">
-              Phone
-            </Label>
+            <Label htmlFor="phone">Phone</Label>
 
             <Input
               id="phone"
               required
               value={phone}
-              onChange={(event) =>
-                setPhone(event.target.value)
-              }
+              onChange={(event) => setPhone(event.target.value)}
               className="h-11 rounded-xl"
             />
           </div>
 
           <div className="space-y-2">
-            <Label htmlFor="email">
-              Email (optional)
-            </Label>
+            <Label htmlFor="email">Email (optional)</Label>
 
             <Input
               id="email"
               type="email"
               value={email}
-              onChange={(event) =>
-                setEmail(event.target.value)
-              }
+              onChange={(event) => setEmail(event.target.value)}
               className="h-11 rounded-xl"
             />
           </div>
 
           <DialogFooter>
-            <Button
-              type="submit"
-              disabled={loading}
-              className="h-11 w-full rounded-full"
-            >
-              {loading && (
-                <Loader2 className="mr-2 size-4 animate-spin" />
-              )}
-
+            <Button type="submit" disabled={loading} className="h-11 w-full rounded-full">
+              {loading && <Loader2 className="mr-2 size-4 animate-spin" />}
               Create client & generate link
             </Button>
           </DialogFooter>

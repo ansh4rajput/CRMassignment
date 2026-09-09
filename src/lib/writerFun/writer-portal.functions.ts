@@ -684,6 +684,7 @@ export const getWriterFileUrl = createServerFn({
 
     /*
      * The assignment must still be assigned to this Writer.
+     * Historical access never restores assignment ownership.
      */
     const { data: assignment, error: assignmentError } = await supabase
       .from("assignments")
@@ -727,8 +728,7 @@ export const getWriterFileUrl = createServerFn({
     }
 
     /*
-     * Check whether the administrator explicitly gave this
-     * Writer access to the file.
+     * 1. Normal document access explicitly granted by Admin.
      */
     const { data: access, error: accessError } = await supabase
       .from("writer_file_access")
@@ -746,29 +746,20 @@ export const getWriterFileUrl = createServerFn({
     const approvedByAdministrator = Boolean(access);
 
     /*
-     * Writers may also access files they personally uploaded
-     * through the Writer Portal.
+     * 2. Files personally uploaded by the current Writer.
      */
     const uploadedByCurrentWriter =
       file.uploader_type === "writer" && file.uploaded_by_writer_id === writer.id;
 
     /*
-     * Writers may also access files attached to a client-chat message
-     * they're allowed to see, as long as staff haven't hidden the
-     * whole client chat from this writer via the master switch.
+     * 3. Files attached to Client Chat messages that are visible to Writers.
      */
     let sharedInVisibleChat = false;
+
     if (assignment.client_chat_visible_to_writer) {
       /*
-       * A message's attachments live in two places: the legacy singular
-       * messages.file_id, and the message_files junction for everything beyond the
-       * first. Both must be honoured — checking only file_id meant that on a
-       * multi-attachment message the writer could open whichever file happened to
-       * occupy the legacy column and was denied the rest, even though the chat
-       * listed them all.
-       *
-       * limit(1) rather than maybeSingle(): one file may be attached to several
-       * messages, and maybeSingle() throws when more than one row matches.
+       * Legacy singular messages.file_id attachment.
+       * limit(1) is intentional because a file can appear in more than one message.
        */
       const { data: legacyMessages, error: chatMessageError } = await supabase
         .from("messages")
@@ -777,9 +768,14 @@ export const getWriterFileUrl = createServerFn({
         .eq("file_id", data.fileId)
         .eq("visible_to_writer", true)
         .limit(1);
+
       if (chatMessageError) throw chatMessageError;
+
       sharedInVisibleChat = (legacyMessages ?? []).length > 0;
 
+      /*
+       * Additional Client Chat attachments stored in message_files.
+       */
       if (!sharedInVisibleChat) {
         const { data: junctionRows, error: junctionError } = await supabase
           .from("message_files")
@@ -788,18 +784,91 @@ export const getWriterFileUrl = createServerFn({
           .eq("messages.assignment_id", data.assignmentId)
           .eq("messages.visible_to_writer", true)
           .limit(1);
+
         if (junctionError) throw junctionError;
+
         sharedInVisibleChat = (junctionRows ?? []).length > 0;
       }
     }
 
-    if (!approvedByAdministrator && !uploadedByCurrentWriter && !sharedInVisibleChat) {
+    /*
+     * 4. NEW: files from previous Writer conversations.
+     *
+     * The new Writer can open these only when:
+     * - they are still the current Writer,
+     * - the latest handoff into them allows previous files,
+     * - the file was attached to a Writer Chat message before that handoff.
+     *
+     * This provides read-only historical access without creating new
+     * writer_file_access rows or pretending the old file belongs to the new Writer.
+     */
+    let sharedInPreviousWriterChat = false;
+
+    const { data: latestHandoff, error: handoffError } = await supabase
+      .from("writer_handoffs")
+      .select("id, created_at, share_previous_chat, share_previous_files")
+      .eq("assignment_id", data.assignmentId)
+      .eq("to_writer_id", writer.id)
+      .order("created_at", { ascending: false })
+      .limit(1)
+      .maybeSingle();
+
+    if (handoffError) {
+      throw handoffError;
+    }
+
+    if (
+      latestHandoff?.share_previous_chat === true &&
+      latestHandoff.share_previous_files === true
+    ) {
+      /*
+       * Legacy singular assignment_writer_messages.file_id attachment.
+       */
+      const { data: previousLegacyMessages, error: previousLegacyError } = await supabase
+        .from("assignment_writer_messages")
+        .select("id")
+        .eq("assignment_id", data.assignmentId)
+        .eq("file_id", data.fileId)
+        .lt("created_at", latestHandoff.created_at)
+        .limit(1);
+
+      if (previousLegacyError) {
+        throw previousLegacyError;
+      }
+
+      sharedInPreviousWriterChat = (previousLegacyMessages ?? []).length > 0;
+
+      /*
+       * Additional Writer Chat attachments stored in writer_message_files.
+       */
+      if (!sharedInPreviousWriterChat) {
+        const { data: historicalJunctionRows, error: historicalJunctionError } = await supabase
+          .from("writer_message_files")
+          .select("id, assignment_writer_messages!inner(assignment_id, created_at)")
+          .eq("file_id", data.fileId)
+          .eq("assignment_writer_messages.assignment_id", data.assignmentId)
+          .lt("assignment_writer_messages.created_at", latestHandoff.created_at)
+          .limit(1);
+
+        if (historicalJunctionError) {
+          throw historicalJunctionError;
+        }
+
+        sharedInPreviousWriterChat = (historicalJunctionRows ?? []).length > 0;
+      }
+    }
+
+    if (
+      !approvedByAdministrator &&
+      !uploadedByCurrentWriter &&
+      !sharedInVisibleChat &&
+      !sharedInPreviousWriterChat
+    ) {
       throw new Error("You do not have access to this file");
     }
 
     return {
-      // A file name sets a `download` content-disposition, which makes the browser save
-      // the file instead of rendering it. Omit it when the caller wants to preview.
+      // A file name sets a download Content-Disposition, so omit it for inline preview.
       url: await storage.getSignedDownloadUrl(
         file.storage_path,
         600,

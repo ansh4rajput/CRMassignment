@@ -5,14 +5,14 @@ import type { WriterDetail, WriterRow, WriterStatus } from "@/lib/writerFun/writ
 const writerStatusSchema = z.enum(["active", "disabled"]);
 
 async function serverDeps() {
-    const [{ supabase }, { requireStaffUser }, auth, writerAuth, notifications] = await Promise.all([
-        import("@/lib/supabase.server"),
-        import("@/lib/auth-middleware.server"),
-        import("@/lib/auth.server"),
-        import("@/lib/writerFun/writer-auth.server"),
-        import("@/lib/email-notifications.server"),
-    ]);
-    return { supabase, requireStaffUser, auth, writerAuth, notifications };
+  const [{ supabase }, { requireStaffUser }, auth, writerAuth, notifications] = await Promise.all([
+    import("@/lib/supabase.server"),
+    import("@/lib/auth-middleware.server"),
+    import("@/lib/auth.server"),
+    import("@/lib/writerFun/writer-auth.server"),
+    import("@/lib/email-notifications.server"),
+  ]);
+  return { supabase, requireStaffUser, auth, writerAuth, notifications };
 }
 
 export function writerPortalUrl(token: string): string {
@@ -75,8 +75,7 @@ export const createWriter = createServerFn({ method: "POST" })
     }),
   )
   .handler(async ({ data }) => {
-    const { supabase, requireStaffUser, auth, writerAuth, notifications } =
-      await serverDeps();
+    const { supabase, requireStaffUser, auth, writerAuth, notifications } = await serverDeps();
 
     await requireStaffUser();
 
@@ -291,6 +290,51 @@ export const deleteWriter = createServerFn({ method: "POST" })
     const { supabase, requireStaffUser } = await serverDeps();
     await requireStaffUser();
 
+    /*
+     * Writer history is now part of the assignment handoff system.
+     *
+     * Do not hard-delete any Writer who has:
+     * - assignment history,
+     * - private Writer Chat history, or
+     * - a currently assigned assignment.
+     *
+     * Deleting such a Writer could remove historical context that a
+     * future Writer needs to see during a handoff. Disable them instead.
+     */
+    const [
+      { count: historyCount, error: historyError },
+      { count: messageCount, error: messageError },
+      { count: currentAssignmentCount, error: assignmentError },
+    ] = await Promise.all([
+      supabase
+        .from("writer_assignment_history")
+        .select("id", { count: "exact", head: true })
+        .eq("writer_id", data.id),
+
+      supabase
+        .from("assignment_writer_messages")
+        .select("id", { count: "exact", head: true })
+        .eq("writer_id", data.id),
+
+      supabase
+        .from("assignments")
+        .select("id", { count: "exact", head: true })
+        .eq("assigned_writer_id", data.id),
+    ]);
+
+    if (historyError) throw historyError;
+    if (messageError) throw messageError;
+    if (assignmentError) throw assignmentError;
+
+    const hasHistory =
+      (historyCount ?? 0) > 0 || (messageCount ?? 0) > 0 || (currentAssignmentCount ?? 0) > 0;
+
+    if (hasHistory) {
+      throw new Error(
+        "This Writer has assignment history and cannot be permanently deleted. Disable the Writer instead so previous conversations and handoff records remain available.",
+      );
+    }
+
     const { data: deletedWriter, error } = await supabase
       .from("writers")
       .delete()
@@ -315,88 +359,88 @@ export const deleteWriter = createServerFn({ method: "POST" })
   });
 
 export const regenerateWriterPortalLink = createServerFn({ method: "POST" })
-    .validator(z.object({ id: z.string().uuid() }))
-    .handler(async ({ data }) => {
-        const { supabase, requireStaffUser, writerAuth, notifications } = await serverDeps();
-        await requireStaffUser();
+  .validator(z.object({ id: z.string().uuid() }))
+  .handler(async ({ data }) => {
+    const { supabase, requireStaffUser, writerAuth, notifications } = await serverDeps();
+    await requireStaffUser();
 
-        const { rawToken, tokenHash } = writerAuth.createWriterPortalToken();
-        const { data: writer, error } = await supabase
-            .from("writers")
-            .update({
-                portal_token_hash: tokenHash,
-                portal_token_value: rawToken,
-            })
-            .eq("id", data.id)
-            .select("id, name, email")
-            .maybeSingle();
-        if (error) {
-            console.error("Writer portal link regeneration failed", {
-                code: error.code,
-                message: error.message,
-                details: error.details,
-                hint: error.hint,
-            });
+    const { rawToken, tokenHash } = writerAuth.createWriterPortalToken();
+    const { data: writer, error } = await supabase
+      .from("writers")
+      .update({
+        portal_token_hash: tokenHash,
+        portal_token_value: rawToken,
+      })
+      .eq("id", data.id)
+      .select("id, name, email")
+      .maybeSingle();
+    if (error) {
+      console.error("Writer portal link regeneration failed", {
+        code: error.code,
+        message: error.message,
+        details: error.details,
+        hint: error.hint,
+      });
 
-            throw new Error(`Failed to regenerate writer portal link: ${error.message}`);
-        }
-        if (!writer) throw new Error("Writer not found");
+      throw new Error(`Failed to regenerate writer portal link: ${error.message}`);
+    }
+    if (!writer) throw new Error("Writer not found");
 
-        await supabase.from("writer_portal_sessions").delete().eq("writer_id", data.id);
+    await supabase.from("writer_portal_sessions").delete().eq("writer_id", data.id);
 
-        // Rotating the token kills the old link and every session, so the writer
-        // is stranded until they are told the new one.
-        const emailSent = await notifications.notifyWriterLinkRegenerated({
-            writerId: writer.id,
-            name: writer.name,
-            email: writer.email,
-            portalToken: rawToken,
-        });
-
-        return { portalToken: rawToken, emailSent };
+    // Rotating the token kills the old link and every session, so the writer
+    // is stranded until they are told the new one.
+    const emailSent = await notifications.notifyWriterLinkRegenerated({
+      writerId: writer.id,
+      name: writer.name,
+      email: writer.email,
+      portalToken: rawToken,
     });
+
+    return { portalToken: rawToken, emailSent };
+  });
 
 export const resetWriterAccessPassword = createServerFn({ method: "POST" })
-    .validator(
-        z.object({
-            id: z.string().uuid(),
-            accessPassword: z.string().min(6).max(128),
-        }),
-    )
-    .handler(async ({ data }) => {
-        const { supabase, requireStaffUser, auth, notifications } = await serverDeps();
-        await requireStaffUser();
+  .validator(
+    z.object({
+      id: z.string().uuid(),
+      accessPassword: z.string().min(6).max(128),
+    }),
+  )
+  .handler(async ({ data }) => {
+    const { supabase, requireStaffUser, auth, notifications } = await serverDeps();
+    await requireStaffUser();
 
-        const passwordHash = await auth.hashPassword(data.accessPassword);
-        const { data: writer, error } = await supabase
-            .from("writers")
-            .update({ portal_password_hash: passwordHash })
-            .eq("id", data.id)
-            .select("id, name, email, portal_token_value")
-            .maybeSingle();
-        if (error) {
-            console.error("Writer password reset failed", {
-                code: error.code,
-                message: error.message,
-                details: error.details,
-                hint: error.hint,
-            });
+    const passwordHash = await auth.hashPassword(data.accessPassword);
+    const { data: writer, error } = await supabase
+      .from("writers")
+      .update({ portal_password_hash: passwordHash })
+      .eq("id", data.id)
+      .select("id, name, email, portal_token_value")
+      .maybeSingle();
+    if (error) {
+      console.error("Writer password reset failed", {
+        code: error.code,
+        message: error.message,
+        details: error.details,
+        hint: error.hint,
+      });
 
-            throw new Error(`Failed to reset writer password: ${error.message}`);
-        }
-        if (!writer) throw new Error("Writer not found");
+      throw new Error(`Failed to reset writer password: ${error.message}`);
+    }
+    if (!writer) throw new Error("Writer not found");
 
-        await supabase.from("writer_portal_sessions").delete().eq("writer_id", data.id);
+    await supabase.from("writer_portal_sessions").delete().eq("writer_id", data.id);
 
-        // The plaintext password exists only here — without this email the writer
-        // has no way to learn the new one.
-        const emailSent = await notifications.notifyWriterPasswordReset({
-            writerId: writer.id,
-            name: writer.name,
-            email: writer.email,
-            portalToken: writer.portal_token_value,
-            accessPassword: data.accessPassword,
-        });
-
-        return { ok: true, emailSent };
+    // The plaintext password exists only here — without this email the writer
+    // has no way to learn the new one.
+    const emailSent = await notifications.notifyWriterPasswordReset({
+      writerId: writer.id,
+      name: writer.name,
+      email: writer.email,
+      portalToken: writer.portal_token_value,
+      accessPassword: data.accessPassword,
     });
+
+    return { ok: true, emailSent };
+  });

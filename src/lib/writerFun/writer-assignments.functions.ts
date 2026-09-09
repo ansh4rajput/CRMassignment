@@ -140,6 +140,22 @@ export const assignWriterToAssignment = createServerFn({ method: "POST" })
     if (!writer || writer.status !== "active") throw new Error("Select an active writer");
     if (!currentAssignment) throw new Error("Assignment not found");
 
+    if (
+      currentAssignment.assigned_writer_id &&
+      currentAssignment.assigned_writer_id !== writer.id
+    ) {
+      throw new Error(
+        "This assignment already has a Writer. Open the assignment and use Change Writer so the handoff history is preserved.",
+      );
+    }
+
+    if (
+      currentAssignment.assigned_writer_id &&
+      currentAssignment.assigned_writer_id !== writer.id
+    ) {
+      throw new Error("Use the Writer handoff flow to reassign an existing Writer");
+    }
+
     const verifiedFileIds = await verifyFilesBelongToAssignment(
       supabase,
       data.assignmentId,
