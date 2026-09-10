@@ -27,6 +27,7 @@ import {
   markClientChatMessagesRead,
   type PaymentRow,
 } from "@/lib/assignments.functions";
+import { WriterChatReassignControl } from "@/components/writers/writer-chat-reassign-control";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
 import { Input } from "@/components/ui/input";
@@ -652,24 +653,32 @@ function AssignmentDetailPage() {
 
         <TabsContent value="writer-chat" className="mt-5">
           {a.assigned_writer_id ? (
-            <ChatPanel
-              me={{ type: "staff", name: staffName }}
-              send={sendWriterMessage}
-              deleteMessage={deleteWriterChatMessage}
-              editMessage={editWriterChatMessage}
-              initialMessages={writerMessages}
-              refetch={refetchWriterMessages}
-              uploadAttachment={uploadWriterChatAttachment}
-              onPreviewAttachment={previewWriterChatAttachment}
-              onDownloadAttachment={downloadWriterChatAttachment}
-              onMessagesRead={markWriterChatRead}
-              showImageThumbnails
-              attachmentImageUrls={writerChatImageUrls}
-            />
+            <div className="space-y-3">
+              <WriterChatReassignControl assignmentId={id} />
+
+              <ChatPanel
+                me={{
+                  type: "staff",
+                  name: staffName,
+                }}
+                send={sendWriterMessage}
+                deleteMessage={deleteWriterChatMessage}
+                editMessage={editWriterChatMessage}
+                initialMessages={writerMessages}
+                refetch={refetchWriterMessages}
+                uploadAttachment={uploadWriterChatAttachment}
+                onPreviewAttachment={previewWriterChatAttachment}
+                onDownloadAttachment={downloadWriterChatAttachment}
+                onMessagesRead={markWriterChatRead}
+                showImageThumbnails
+                attachmentImageUrls={writerChatImageUrls}
+              />
+            </div>
           ) : (
             <div className="card-soft grid min-h-56 place-items-center p-8 text-center">
               <div>
                 <h2 className="font-semibold">No writer assigned</h2>
+
                 <p className="mt-1 text-sm text-muted-foreground">
                   Assign a writer from Overview before starting a private conversation.
                 </p>
