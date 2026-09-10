@@ -130,6 +130,7 @@ export interface PaymentDashboard {
 export interface OutstandingPaymentItem {
   assignmentId: string;
   title: string;
+  clientId: string;
   clientName: string;
   status: string;
   deadline: string | null;
@@ -142,6 +143,7 @@ export interface OutstandingPaymentItem {
 
 export interface OutstandingPaymentsDashboard {
   items: OutstandingPaymentItem[];
+  clients: Array<{ id: string; name: string }>;
   currencyTotals: Array<{
     currency: CurrencyCode;
     amount: number;

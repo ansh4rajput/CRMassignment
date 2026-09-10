@@ -248,10 +248,12 @@ export async function findOutstandingPayments(): Promise<OutstandingPaymentsDash
   if (error) throw error;
 
   const assignments = data ?? [];
-  const [clients, payments] = await Promise.all([
-    clientNames(assignments.map((assignment) => assignment.client_id)),
+  const [clientsResult, payments] = await Promise.all([
+    supabase.from("clients").select("id, name").order("name"),
     paymentMaps(assignments.map((assignment) => assignment.id)),
   ]);
+  if (clientsResult.error) throw clientsResult.error;
+  const clients = new Map((clientsResult.data ?? []).map((client) => [client.id, client.name]));
 
   const items = assignments
     .flatMap((assignment) => {
@@ -265,6 +267,7 @@ export async function findOutstandingPayments(): Promise<OutstandingPaymentsDash
         {
           assignmentId: assignment.id,
           title: assignment.title,
+          clientId: assignment.client_id,
           clientName: clients.get(assignment.client_id) ?? "Unknown client",
           status: assignment.status,
           deadline: assignment.deadline,
@@ -293,6 +296,7 @@ export async function findOutstandingPayments(): Promise<OutstandingPaymentsDash
 
   return {
     items,
+    clients: clientsResult.data ?? [],
     currencyTotals: [...totals.entries()]
       .map(([currency, total]) => ({ currency, ...total }))
       .sort((a, b) => a.currency.localeCompare(b.currency)),
