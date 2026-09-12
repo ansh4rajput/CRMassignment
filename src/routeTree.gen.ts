@@ -9,110 +9,65 @@
 // Additionally, you should also exclude this file from your linter and/or formatter to prevent it from being checked or modified.
 
 import { Route as rootRouteImport } from './routes/__root'
-import { Route as AuthRouteImport } from './routes/auth'
-import { Route as AuthenticatedRouteRouteImport } from './routes/_authenticated/route'
 import { Route as IndexRouteImport } from './routes/index'
-import { Route as WriterTokenRouteImport } from './routes/writer.$token'
-import { Route as PartnerTokenRouteImport } from './routes/partner.$token'
-import { Route as ClientTokenRouteImport } from './routes/client.$token'
-import { Route as ApiWriterUploadRouteImport } from './routes/api/writer-upload'
-import { Route as ApiWriterChatUploadRouteImport } from './routes/api/writer-chat-upload'
-import { Route as ApiUploadRouteImport } from './routes/api/upload'
-import { Route as ApiPartnerSupportUploadRouteImport } from './routes/api/partner-support-upload'
-import { Route as AuthenticatedWordCountRouteImport } from './routes/_authenticated/word-count'
-import { Route as AuthenticatedSettingsRouteImport } from './routes/_authenticated/settings'
-import { Route as AuthenticatedMessagesRouteImport } from './routes/_authenticated/messages'
-import { Route as AuthenticatedFilesRouteImport } from './routes/_authenticated/files'
+import { Route as AuthenticatedRouteRouteImport } from './routes/_authenticated/route'
+import { Route as AuthRouteImport } from './routes/auth'
 import { Route as AuthenticatedDashboardRouteImport } from './routes/_authenticated/dashboard'
-import { Route as WriterTokenIndexRouteImport } from './routes/writer.$token.index'
-import { Route as PartnerTokenIndexRouteImport } from './routes/partner.$token.index'
-import { Route as ClientTokenIndexRouteImport } from './routes/client.$token.index'
-import { Route as AuthenticatedWritersIndexRouteImport } from './routes/_authenticated/writers.index'
-import { Route as AuthenticatedPartnersIndexRouteImport } from './routes/_authenticated/partners.index'
-import { Route as AuthenticatedClientsIndexRouteImport } from './routes/_authenticated/clients.index'
+import { Route as AuthenticatedFilesRouteImport } from './routes/_authenticated/files'
+import { Route as AuthenticatedMessagesRouteImport } from './routes/_authenticated/messages'
+import { Route as AuthenticatedSettingsRouteImport } from './routes/_authenticated/settings'
+import { Route as AuthenticatedWordCountRouteImport } from './routes/_authenticated/word-count'
+import { Route as ApiPartnerSupportUploadRouteImport } from './routes/api/partner-support-upload'
+import { Route as ApiUploadRouteImport } from './routes/api/upload'
+import { Route as ApiWriterChatUploadRouteImport } from './routes/api/writer-chat-upload'
+import { Route as ApiWriterUploadRouteImport } from './routes/api/writer-upload'
+import { Route as ClientTokenRouteImport } from './routes/client.$token'
+import { Route as PartnerTokenRouteImport } from './routes/partner.$token'
+import { Route as WriterTokenRouteImport } from './routes/writer.$token'
 import { Route as AuthenticatedAssignmentsIndexRouteImport } from './routes/_authenticated/assignments.index'
-import { Route as WriterTokenWordCountRouteImport } from './routes/writer.$token.word-count'
-import { Route as WriterTokenAssignmentsRouteImport } from './routes/writer.$token.assignments'
-import { Route as PartnerTokenProfileRouteImport } from './routes/partner.$token.profile'
-import { Route as PartnerTokenPaymentsRouteImport } from './routes/partner.$token.payments'
-import { Route as PartnerTokenDashboardRouteImport } from './routes/partner.$token.dashboard'
-import { Route as PartnerTokenContactAdminRouteImport } from './routes/partner.$token.contact-admin'
-import { Route as PartnerTokenCommissionsRouteImport } from './routes/partner.$token.commissions'
-import { Route as PartnerTokenClientsRouteImport } from './routes/partner.$token.clients'
-import { Route as ClientTokenProfileRouteImport } from './routes/client.$token.profile'
-import { Route as ApiDeadlineRemindersMorningRouteImport } from './routes/api/deadline-reminders.morning'
-import { Route as ApiDeadlineRemindersEveningRouteImport } from './routes/api/deadline-reminders.evening'
-import { Route as AuthenticatedWritersIdRouteImport } from './routes/_authenticated/writers.$id'
-import { Route as AuthenticatedPartnerSupportIdRouteImport } from './routes/_authenticated/partner-support.$id'
-import { Route as AuthenticatedClientsIdRouteImport } from './routes/_authenticated/clients.$id'
 import { Route as AuthenticatedAssignmentsIdRouteImport } from './routes/_authenticated/assignments.$id'
-import { Route as WriterTokenAssignmentAidRouteImport } from './routes/writer.$token.assignment.$aid'
-import { Route as PartnerTokenClientsClientIdRouteImport } from './routes/partner.$token.clients.$clientId'
-import { Route as PartnerTokenAssignmentAssignmentIdRouteImport } from './routes/partner.$token.assignment.$assignmentId'
+import { Route as AuthenticatedClientsIndexRouteImport } from './routes/_authenticated/clients.index'
+import { Route as AuthenticatedClientsIdRouteImport } from './routes/_authenticated/clients.$id'
+import { Route as AuthenticatedPartnerSupportIdRouteImport } from './routes/_authenticated/partner-support.$id'
+import { Route as AuthenticatedPartnersIndexRouteImport } from './routes/_authenticated/partners.index'
+import { Route as AuthenticatedWritersIndexRouteImport } from './routes/_authenticated/writers.index'
+import { Route as AuthenticatedWritersIdRouteImport } from './routes/_authenticated/writers.$id'
+import { Route as ApiDeadlineRemindersEveningRouteImport } from './routes/api/deadline-reminders.evening'
+import { Route as ApiDeadlineRemindersMorningRouteImport } from './routes/api/deadline-reminders.morning'
+import { Route as ClientTokenIndexRouteImport } from './routes/client.$token.index'
+import { Route as ClientTokenProfileRouteImport } from './routes/client.$token.profile'
+import { Route as PartnerTokenIndexRouteImport } from './routes/partner.$token.index'
+import { Route as PartnerTokenClientsRouteImport } from './routes/partner.$token.clients'
+import { Route as PartnerTokenCommissionsRouteImport } from './routes/partner.$token.commissions'
+import { Route as PartnerTokenContactAdminRouteImport } from './routes/partner.$token.contact-admin'
+import { Route as PartnerTokenDashboardRouteImport } from './routes/partner.$token.dashboard'
+import { Route as PartnerTokenPaymentsRouteImport } from './routes/partner.$token.payments'
+import { Route as PartnerTokenProfileRouteImport } from './routes/partner.$token.profile'
+import { Route as WriterTokenIndexRouteImport } from './routes/writer.$token.index'
+import { Route as WriterTokenAssignmentsRouteImport } from './routes/writer.$token.assignments'
+import { Route as WriterTokenWordCountRouteImport } from './routes/writer.$token.word-count'
 import { Route as ClientTokenAssignmentAidRouteImport } from './routes/client.$token.assignment.$aid'
+import { Route as PartnerTokenAssignmentAssignmentIdRouteImport } from './routes/partner.$token.assignment.$assignmentId'
+import { Route as PartnerTokenClientsClientIdRouteImport } from './routes/partner.$token.clients.$clientId'
+import { Route as WriterTokenAssignmentAidRouteImport } from './routes/writer.$token.assignment.$aid'
 
-const AuthRoute = AuthRouteImport.update({
-  id: '/auth',
-  path: '/auth',
+const IndexRoute = IndexRouteImport.update({
+  id: '/',
+  path: '/',
   getParentRoute: () => rootRouteImport,
 } as any)
 const AuthenticatedRouteRoute = AuthenticatedRouteRouteImport.update({
   id: '/_authenticated',
   getParentRoute: () => rootRouteImport,
 } as any)
-const IndexRoute = IndexRouteImport.update({
-  id: '/',
-  path: '/',
+const AuthRoute = AuthRouteImport.update({
+  id: '/auth',
+  path: '/auth',
   getParentRoute: () => rootRouteImport,
 } as any)
-const WriterTokenRoute = WriterTokenRouteImport.update({
-  id: '/writer/$token',
-  path: '/writer/$token',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const PartnerTokenRoute = PartnerTokenRouteImport.update({
-  id: '/partner/$token',
-  path: '/partner/$token',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const ClientTokenRoute = ClientTokenRouteImport.update({
-  id: '/client/$token',
-  path: '/client/$token',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const ApiWriterUploadRoute = ApiWriterUploadRouteImport.update({
-  id: '/api/writer-upload',
-  path: '/api/writer-upload',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const ApiWriterChatUploadRoute = ApiWriterChatUploadRouteImport.update({
-  id: '/api/writer-chat-upload',
-  path: '/api/writer-chat-upload',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const ApiUploadRoute = ApiUploadRouteImport.update({
-  id: '/api/upload',
-  path: '/api/upload',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const ApiPartnerSupportUploadRoute = ApiPartnerSupportUploadRouteImport.update({
-  id: '/api/partner-support-upload',
-  path: '/api/partner-support-upload',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const AuthenticatedWordCountRoute = AuthenticatedWordCountRouteImport.update({
-  id: '/word-count',
-  path: '/word-count',
-  getParentRoute: () => AuthenticatedRouteRoute,
-} as any)
-const AuthenticatedSettingsRoute = AuthenticatedSettingsRouteImport.update({
-  id: '/settings',
-  path: '/settings',
-  getParentRoute: () => AuthenticatedRouteRoute,
-} as any)
-const AuthenticatedMessagesRoute = AuthenticatedMessagesRouteImport.update({
-  id: '/messages',
-  path: '/messages',
+const AuthenticatedDashboardRoute = AuthenticatedDashboardRouteImport.update({
+  id: '/dashboard',
+  path: '/dashboard',
   getParentRoute: () => AuthenticatedRouteRoute,
 } as any)
 const AuthenticatedFilesRoute = AuthenticatedFilesRouteImport.update({
@@ -120,36 +75,66 @@ const AuthenticatedFilesRoute = AuthenticatedFilesRouteImport.update({
   path: '/files',
   getParentRoute: () => AuthenticatedRouteRoute,
 } as any)
-const AuthenticatedDashboardRoute = AuthenticatedDashboardRouteImport.update({
-  id: '/dashboard',
-  path: '/dashboard',
+const AuthenticatedMessagesRoute = AuthenticatedMessagesRouteImport.update({
+  id: '/messages',
+  path: '/messages',
   getParentRoute: () => AuthenticatedRouteRoute,
 } as any)
-const WriterTokenIndexRoute = WriterTokenIndexRouteImport.update({
-  id: '/',
-  path: '/',
-  getParentRoute: () => WriterTokenRoute,
+const AuthenticatedSettingsRoute = AuthenticatedSettingsRouteImport.update({
+  id: '/settings',
+  path: '/settings',
+  getParentRoute: () => AuthenticatedRouteRoute,
 } as any)
-const PartnerTokenIndexRoute = PartnerTokenIndexRouteImport.update({
-  id: '/',
-  path: '/',
-  getParentRoute: () => PartnerTokenRoute,
+const AuthenticatedWordCountRoute = AuthenticatedWordCountRouteImport.update({
+  id: '/word-count',
+  path: '/word-count',
+  getParentRoute: () => AuthenticatedRouteRoute,
 } as any)
-const ClientTokenIndexRoute = ClientTokenIndexRouteImport.update({
-  id: '/',
-  path: '/',
-  getParentRoute: () => ClientTokenRoute,
+const ApiPartnerSupportUploadRoute = ApiPartnerSupportUploadRouteImport.update({
+  id: '/api/partner-support-upload',
+  path: '/api/partner-support-upload',
+  getParentRoute: () => rootRouteImport,
 } as any)
-const AuthenticatedWritersIndexRoute =
-  AuthenticatedWritersIndexRouteImport.update({
-    id: '/writers/',
-    path: '/writers/',
+const ApiUploadRoute = ApiUploadRouteImport.update({
+  id: '/api/upload',
+  path: '/api/upload',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiWriterChatUploadRoute = ApiWriterChatUploadRouteImport.update({
+  id: '/api/writer-chat-upload',
+  path: '/api/writer-chat-upload',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiWriterUploadRoute = ApiWriterUploadRouteImport.update({
+  id: '/api/writer-upload',
+  path: '/api/writer-upload',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ClientTokenRoute = ClientTokenRouteImport.update({
+  id: '/client/$token',
+  path: '/client/$token',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const PartnerTokenRoute = PartnerTokenRouteImport.update({
+  id: '/partner/$token',
+  path: '/partner/$token',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const WriterTokenRoute = WriterTokenRouteImport.update({
+  id: '/writer/$token',
+  path: '/writer/$token',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const AuthenticatedAssignmentsIndexRoute =
+  AuthenticatedAssignmentsIndexRouteImport.update({
+    id: '/assignments/',
+    path: '/assignments/',
     getParentRoute: () => AuthenticatedRouteRoute,
   } as any)
-const AuthenticatedPartnersIndexRoute =
-  AuthenticatedPartnersIndexRouteImport.update({
-    id: '/partners/',
-    path: '/partners/',
+const AuthenticatedAssignmentsIdRoute =
+  AuthenticatedAssignmentsIdRouteImport.update({
+    id: '/assignments/$id',
+    path: '/assignments/$id',
     getParentRoute: () => AuthenticatedRouteRoute,
   } as any)
 const AuthenticatedClientsIndexRoute =
@@ -158,73 +143,9 @@ const AuthenticatedClientsIndexRoute =
     path: '/clients/',
     getParentRoute: () => AuthenticatedRouteRoute,
   } as any)
-const AuthenticatedAssignmentsIndexRoute =
-  AuthenticatedAssignmentsIndexRouteImport.update({
-    id: '/assignments/',
-    path: '/assignments/',
-    getParentRoute: () => AuthenticatedRouteRoute,
-  } as any)
-const WriterTokenWordCountRoute = WriterTokenWordCountRouteImport.update({
-  id: '/word-count',
-  path: '/word-count',
-  getParentRoute: () => WriterTokenRoute,
-} as any)
-const WriterTokenAssignmentsRoute = WriterTokenAssignmentsRouteImport.update({
-  id: '/assignments',
-  path: '/assignments',
-  getParentRoute: () => WriterTokenRoute,
-} as any)
-const PartnerTokenProfileRoute = PartnerTokenProfileRouteImport.update({
-  id: '/profile',
-  path: '/profile',
-  getParentRoute: () => PartnerTokenRoute,
-} as any)
-const PartnerTokenPaymentsRoute = PartnerTokenPaymentsRouteImport.update({
-  id: '/payments',
-  path: '/payments',
-  getParentRoute: () => PartnerTokenRoute,
-} as any)
-const PartnerTokenDashboardRoute = PartnerTokenDashboardRouteImport.update({
-  id: '/dashboard',
-  path: '/dashboard',
-  getParentRoute: () => PartnerTokenRoute,
-} as any)
-const PartnerTokenContactAdminRoute =
-  PartnerTokenContactAdminRouteImport.update({
-    id: '/contact-admin',
-    path: '/contact-admin',
-    getParentRoute: () => PartnerTokenRoute,
-  } as any)
-const PartnerTokenCommissionsRoute = PartnerTokenCommissionsRouteImport.update({
-  id: '/commissions',
-  path: '/commissions',
-  getParentRoute: () => PartnerTokenRoute,
-} as any)
-const PartnerTokenClientsRoute = PartnerTokenClientsRouteImport.update({
-  id: '/clients',
-  path: '/clients',
-  getParentRoute: () => PartnerTokenRoute,
-} as any)
-const ClientTokenProfileRoute = ClientTokenProfileRouteImport.update({
-  id: '/profile',
-  path: '/profile',
-  getParentRoute: () => ClientTokenRoute,
-} as any)
-const ApiDeadlineRemindersMorningRoute =
-  ApiDeadlineRemindersMorningRouteImport.update({
-    id: '/api/deadline-reminders/morning',
-    path: '/api/deadline-reminders/morning',
-    getParentRoute: () => rootRouteImport,
-  } as any)
-const ApiDeadlineRemindersEveningRoute =
-  ApiDeadlineRemindersEveningRouteImport.update({
-    id: '/api/deadline-reminders/evening',
-    path: '/api/deadline-reminders/evening',
-    getParentRoute: () => rootRouteImport,
-  } as any)
-const AuthenticatedWritersIdRoute = AuthenticatedWritersIdRouteImport.update({
-  id: '/writers/$id',
-  path: '/writers/$id',
+const AuthenticatedClientsIdRoute = AuthenticatedClientsIdRouteImport.update({
+  id: '/clients/$id',
+  path: '/clients/$id',
   getParentRoute: () => AuthenticatedRouteRoute,
 } as any)
 const AuthenticatedPartnerSupportIdRoute =
@@ -233,28 +154,101 @@ const AuthenticatedPartnerSupportIdRoute =
     path: '/partner-support/$id',
     getParentRoute: () => AuthenticatedRouteRoute,
   } as any)
-const AuthenticatedClientsIdRoute = AuthenticatedClientsIdRouteImport.update({
-  id: '/clients/$id',
-  path: '/clients/$id',
-  getParentRoute: () => AuthenticatedRouteRoute,
-} as any)
-const AuthenticatedAssignmentsIdRoute =
-  AuthenticatedAssignmentsIdRouteImport.update({
-    id: '/assignments/$id',
-    path: '/assignments/$id',
+const AuthenticatedPartnersIndexRoute =
+  AuthenticatedPartnersIndexRouteImport.update({
+    id: '/partners/',
+    path: '/partners/',
     getParentRoute: () => AuthenticatedRouteRoute,
   } as any)
-const WriterTokenAssignmentAidRoute =
-  WriterTokenAssignmentAidRouteImport.update({
+const AuthenticatedWritersIndexRoute =
+  AuthenticatedWritersIndexRouteImport.update({
+    id: '/writers/',
+    path: '/writers/',
+    getParentRoute: () => AuthenticatedRouteRoute,
+  } as any)
+const AuthenticatedWritersIdRoute = AuthenticatedWritersIdRouteImport.update({
+  id: '/writers/$id',
+  path: '/writers/$id',
+  getParentRoute: () => AuthenticatedRouteRoute,
+} as any)
+const ApiDeadlineRemindersEveningRoute =
+  ApiDeadlineRemindersEveningRouteImport.update({
+    id: '/api/deadline-reminders/evening',
+    path: '/api/deadline-reminders/evening',
+    getParentRoute: () => rootRouteImport,
+  } as any)
+const ApiDeadlineRemindersMorningRoute =
+  ApiDeadlineRemindersMorningRouteImport.update({
+    id: '/api/deadline-reminders/morning',
+    path: '/api/deadline-reminders/morning',
+    getParentRoute: () => rootRouteImport,
+  } as any)
+const ClientTokenIndexRoute = ClientTokenIndexRouteImport.update({
+  id: '/',
+  path: '/',
+  getParentRoute: () => ClientTokenRoute,
+} as any)
+const ClientTokenProfileRoute = ClientTokenProfileRouteImport.update({
+  id: '/profile',
+  path: '/profile',
+  getParentRoute: () => ClientTokenRoute,
+} as any)
+const PartnerTokenIndexRoute = PartnerTokenIndexRouteImport.update({
+  id: '/',
+  path: '/',
+  getParentRoute: () => PartnerTokenRoute,
+} as any)
+const PartnerTokenClientsRoute = PartnerTokenClientsRouteImport.update({
+  id: '/clients',
+  path: '/clients',
+  getParentRoute: () => PartnerTokenRoute,
+} as any)
+const PartnerTokenCommissionsRoute = PartnerTokenCommissionsRouteImport.update({
+  id: '/commissions',
+  path: '/commissions',
+  getParentRoute: () => PartnerTokenRoute,
+} as any)
+const PartnerTokenContactAdminRoute =
+  PartnerTokenContactAdminRouteImport.update({
+    id: '/contact-admin',
+    path: '/contact-admin',
+    getParentRoute: () => PartnerTokenRoute,
+  } as any)
+const PartnerTokenDashboardRoute = PartnerTokenDashboardRouteImport.update({
+  id: '/dashboard',
+  path: '/dashboard',
+  getParentRoute: () => PartnerTokenRoute,
+} as any)
+const PartnerTokenPaymentsRoute = PartnerTokenPaymentsRouteImport.update({
+  id: '/payments',
+  path: '/payments',
+  getParentRoute: () => PartnerTokenRoute,
+} as any)
+const PartnerTokenProfileRoute = PartnerTokenProfileRouteImport.update({
+  id: '/profile',
+  path: '/profile',
+  getParentRoute: () => PartnerTokenRoute,
+} as any)
+const WriterTokenIndexRoute = WriterTokenIndexRouteImport.update({
+  id: '/',
+  path: '/',
+  getParentRoute: () => WriterTokenRoute,
+} as any)
+const WriterTokenAssignmentsRoute = WriterTokenAssignmentsRouteImport.update({
+  id: '/assignments',
+  path: '/assignments',
+  getParentRoute: () => WriterTokenRoute,
+} as any)
+const WriterTokenWordCountRoute = WriterTokenWordCountRouteImport.update({
+  id: '/word-count',
+  path: '/word-count',
+  getParentRoute: () => WriterTokenRoute,
+} as any)
+const ClientTokenAssignmentAidRoute =
+  ClientTokenAssignmentAidRouteImport.update({
     id: '/assignment/$aid',
     path: '/assignment/$aid',
-    getParentRoute: () => WriterTokenRoute,
-  } as any)
-const PartnerTokenClientsClientIdRoute =
-  PartnerTokenClientsClientIdRouteImport.update({
-    id: '/$clientId',
-    path: '/$clientId',
-    getParentRoute: () => PartnerTokenClientsRoute,
+    getParentRoute: () => ClientTokenRoute,
   } as any)
 const PartnerTokenAssignmentAssignmentIdRoute =
   PartnerTokenAssignmentAssignmentIdRouteImport.update({
@@ -262,11 +256,17 @@ const PartnerTokenAssignmentAssignmentIdRoute =
     path: '/assignment/$assignmentId',
     getParentRoute: () => PartnerTokenRoute,
   } as any)
-const ClientTokenAssignmentAidRoute =
-  ClientTokenAssignmentAidRouteImport.update({
+const PartnerTokenClientsClientIdRoute =
+  PartnerTokenClientsClientIdRouteImport.update({
+    id: '/$clientId',
+    path: '/$clientId',
+    getParentRoute: () => PartnerTokenClientsRoute,
+  } as any)
+const WriterTokenAssignmentAidRoute =
+  WriterTokenAssignmentAidRouteImport.update({
     id: '/assignment/$aid',
     path: '/assignment/$aid',
-    getParentRoute: () => ClientTokenRoute,
+    getParentRoute: () => WriterTokenRoute,
   } as any)
 
 export interface FileRoutesByFullPath {
@@ -538,11 +538,11 @@ export interface RootRouteChildren {
 
 declare module '@tanstack/react-router' {
   interface FileRoutesByPath {
-    '/auth': {
-      id: '/auth'
-      path: '/auth'
-      fullPath: '/auth'
-      preLoaderRoute: typeof AuthRouteImport
+    '/': {
+      id: '/'
+      path: '/'
+      fullPath: '/'
+      preLoaderRoute: typeof IndexRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/_authenticated': {
@@ -552,81 +552,18 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedRouteRouteImport
       parentRoute: typeof rootRouteImport
     }
-    '/': {
-      id: '/'
-      path: '/'
-      fullPath: '/'
-      preLoaderRoute: typeof IndexRouteImport
+    '/auth': {
+      id: '/auth'
+      path: '/auth'
+      fullPath: '/auth'
+      preLoaderRoute: typeof AuthRouteImport
       parentRoute: typeof rootRouteImport
     }
-    '/writer/$token': {
-      id: '/writer/$token'
-      path: '/writer/$token'
-      fullPath: '/writer/$token'
-      preLoaderRoute: typeof WriterTokenRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/partner/$token': {
-      id: '/partner/$token'
-      path: '/partner/$token'
-      fullPath: '/partner/$token'
-      preLoaderRoute: typeof PartnerTokenRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/client/$token': {
-      id: '/client/$token'
-      path: '/client/$token'
-      fullPath: '/client/$token'
-      preLoaderRoute: typeof ClientTokenRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/api/writer-upload': {
-      id: '/api/writer-upload'
-      path: '/api/writer-upload'
-      fullPath: '/api/writer-upload'
-      preLoaderRoute: typeof ApiWriterUploadRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/api/writer-chat-upload': {
-      id: '/api/writer-chat-upload'
-      path: '/api/writer-chat-upload'
-      fullPath: '/api/writer-chat-upload'
-      preLoaderRoute: typeof ApiWriterChatUploadRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/api/upload': {
-      id: '/api/upload'
-      path: '/api/upload'
-      fullPath: '/api/upload'
-      preLoaderRoute: typeof ApiUploadRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/api/partner-support-upload': {
-      id: '/api/partner-support-upload'
-      path: '/api/partner-support-upload'
-      fullPath: '/api/partner-support-upload'
-      preLoaderRoute: typeof ApiPartnerSupportUploadRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/_authenticated/word-count': {
-      id: '/_authenticated/word-count'
-      path: '/word-count'
-      fullPath: '/word-count'
-      preLoaderRoute: typeof AuthenticatedWordCountRouteImport
-      parentRoute: typeof AuthenticatedRouteRoute
-    }
-    '/_authenticated/settings': {
-      id: '/_authenticated/settings'
-      path: '/settings'
-      fullPath: '/settings'
-      preLoaderRoute: typeof AuthenticatedSettingsRouteImport
-      parentRoute: typeof AuthenticatedRouteRoute
-    }
-    '/_authenticated/messages': {
-      id: '/_authenticated/messages'
-      path: '/messages'
-      fullPath: '/messages'
-      preLoaderRoute: typeof AuthenticatedMessagesRouteImport
+    '/_authenticated/dashboard': {
+      id: '/_authenticated/dashboard'
+      path: '/dashboard'
+      fullPath: '/dashboard'
+      preLoaderRoute: typeof AuthenticatedDashboardRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
     }
     '/_authenticated/files': {
@@ -636,158 +573,81 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedFilesRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
     }
-    '/_authenticated/dashboard': {
-      id: '/_authenticated/dashboard'
-      path: '/dashboard'
-      fullPath: '/dashboard'
-      preLoaderRoute: typeof AuthenticatedDashboardRouteImport
+    '/_authenticated/messages': {
+      id: '/_authenticated/messages'
+      path: '/messages'
+      fullPath: '/messages'
+      preLoaderRoute: typeof AuthenticatedMessagesRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
     }
-    '/writer/$token/': {
-      id: '/writer/$token/'
-      path: '/'
-      fullPath: '/writer/$token/'
-      preLoaderRoute: typeof WriterTokenIndexRouteImport
-      parentRoute: typeof WriterTokenRoute
-    }
-    '/partner/$token/': {
-      id: '/partner/$token/'
-      path: '/'
-      fullPath: '/partner/$token/'
-      preLoaderRoute: typeof PartnerTokenIndexRouteImport
-      parentRoute: typeof PartnerTokenRoute
-    }
-    '/client/$token/': {
-      id: '/client/$token/'
-      path: '/'
-      fullPath: '/client/$token/'
-      preLoaderRoute: typeof ClientTokenIndexRouteImport
-      parentRoute: typeof ClientTokenRoute
-    }
-    '/_authenticated/writers/': {
-      id: '/_authenticated/writers/'
-      path: '/writers'
-      fullPath: '/writers/'
-      preLoaderRoute: typeof AuthenticatedWritersIndexRouteImport
+    '/_authenticated/settings': {
+      id: '/_authenticated/settings'
+      path: '/settings'
+      fullPath: '/settings'
+      preLoaderRoute: typeof AuthenticatedSettingsRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
     }
-    '/_authenticated/partners/': {
-      id: '/_authenticated/partners/'
-      path: '/partners'
-      fullPath: '/partners/'
-      preLoaderRoute: typeof AuthenticatedPartnersIndexRouteImport
+    '/_authenticated/word-count': {
+      id: '/_authenticated/word-count'
+      path: '/word-count'
+      fullPath: '/word-count'
+      preLoaderRoute: typeof AuthenticatedWordCountRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
     }
-    '/_authenticated/clients/': {
-      id: '/_authenticated/clients/'
-      path: '/clients'
-      fullPath: '/clients/'
-      preLoaderRoute: typeof AuthenticatedClientsIndexRouteImport
-      parentRoute: typeof AuthenticatedRouteRoute
+    '/api/partner-support-upload': {
+      id: '/api/partner-support-upload'
+      path: '/api/partner-support-upload'
+      fullPath: '/api/partner-support-upload'
+      preLoaderRoute: typeof ApiPartnerSupportUploadRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/upload': {
+      id: '/api/upload'
+      path: '/api/upload'
+      fullPath: '/api/upload'
+      preLoaderRoute: typeof ApiUploadRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/writer-chat-upload': {
+      id: '/api/writer-chat-upload'
+      path: '/api/writer-chat-upload'
+      fullPath: '/api/writer-chat-upload'
+      preLoaderRoute: typeof ApiWriterChatUploadRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/writer-upload': {
+      id: '/api/writer-upload'
+      path: '/api/writer-upload'
+      fullPath: '/api/writer-upload'
+      preLoaderRoute: typeof ApiWriterUploadRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/client/$token': {
+      id: '/client/$token'
+      path: '/client/$token'
+      fullPath: '/client/$token'
+      preLoaderRoute: typeof ClientTokenRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/partner/$token': {
+      id: '/partner/$token'
+      path: '/partner/$token'
+      fullPath: '/partner/$token'
+      preLoaderRoute: typeof PartnerTokenRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/writer/$token': {
+      id: '/writer/$token'
+      path: '/writer/$token'
+      fullPath: '/writer/$token'
+      preLoaderRoute: typeof WriterTokenRouteImport
+      parentRoute: typeof rootRouteImport
     }
     '/_authenticated/assignments/': {
       id: '/_authenticated/assignments/'
       path: '/assignments'
       fullPath: '/assignments/'
       preLoaderRoute: typeof AuthenticatedAssignmentsIndexRouteImport
-      parentRoute: typeof AuthenticatedRouteRoute
-    }
-    '/writer/$token/word-count': {
-      id: '/writer/$token/word-count'
-      path: '/word-count'
-      fullPath: '/writer/$token/word-count'
-      preLoaderRoute: typeof WriterTokenWordCountRouteImport
-      parentRoute: typeof WriterTokenRoute
-    }
-    '/writer/$token/assignments': {
-      id: '/writer/$token/assignments'
-      path: '/assignments'
-      fullPath: '/writer/$token/assignments'
-      preLoaderRoute: typeof WriterTokenAssignmentsRouteImport
-      parentRoute: typeof WriterTokenRoute
-    }
-    '/partner/$token/profile': {
-      id: '/partner/$token/profile'
-      path: '/profile'
-      fullPath: '/partner/$token/profile'
-      preLoaderRoute: typeof PartnerTokenProfileRouteImport
-      parentRoute: typeof PartnerTokenRoute
-    }
-    '/partner/$token/payments': {
-      id: '/partner/$token/payments'
-      path: '/payments'
-      fullPath: '/partner/$token/payments'
-      preLoaderRoute: typeof PartnerTokenPaymentsRouteImport
-      parentRoute: typeof PartnerTokenRoute
-    }
-    '/partner/$token/dashboard': {
-      id: '/partner/$token/dashboard'
-      path: '/dashboard'
-      fullPath: '/partner/$token/dashboard'
-      preLoaderRoute: typeof PartnerTokenDashboardRouteImport
-      parentRoute: typeof PartnerTokenRoute
-    }
-    '/partner/$token/contact-admin': {
-      id: '/partner/$token/contact-admin'
-      path: '/contact-admin'
-      fullPath: '/partner/$token/contact-admin'
-      preLoaderRoute: typeof PartnerTokenContactAdminRouteImport
-      parentRoute: typeof PartnerTokenRoute
-    }
-    '/partner/$token/commissions': {
-      id: '/partner/$token/commissions'
-      path: '/commissions'
-      fullPath: '/partner/$token/commissions'
-      preLoaderRoute: typeof PartnerTokenCommissionsRouteImport
-      parentRoute: typeof PartnerTokenRoute
-    }
-    '/partner/$token/clients': {
-      id: '/partner/$token/clients'
-      path: '/clients'
-      fullPath: '/partner/$token/clients'
-      preLoaderRoute: typeof PartnerTokenClientsRouteImport
-      parentRoute: typeof PartnerTokenRoute
-    }
-    '/client/$token/profile': {
-      id: '/client/$token/profile'
-      path: '/profile'
-      fullPath: '/client/$token/profile'
-      preLoaderRoute: typeof ClientTokenProfileRouteImport
-      parentRoute: typeof ClientTokenRoute
-    }
-    '/api/deadline-reminders/morning': {
-      id: '/api/deadline-reminders/morning'
-      path: '/api/deadline-reminders/morning'
-      fullPath: '/api/deadline-reminders/morning'
-      preLoaderRoute: typeof ApiDeadlineRemindersMorningRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/api/deadline-reminders/evening': {
-      id: '/api/deadline-reminders/evening'
-      path: '/api/deadline-reminders/evening'
-      fullPath: '/api/deadline-reminders/evening'
-      preLoaderRoute: typeof ApiDeadlineRemindersEveningRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/_authenticated/writers/$id': {
-      id: '/_authenticated/writers/$id'
-      path: '/writers/$id'
-      fullPath: '/writers/$id'
-      preLoaderRoute: typeof AuthenticatedWritersIdRouteImport
-      parentRoute: typeof AuthenticatedRouteRoute
-    }
-    '/_authenticated/partner-support/$id': {
-      id: '/_authenticated/partner-support/$id'
-      path: '/partner-support/$id'
-      fullPath: '/partner-support/$id'
-      preLoaderRoute: typeof AuthenticatedPartnerSupportIdRouteImport
-      parentRoute: typeof AuthenticatedRouteRoute
-    }
-    '/_authenticated/clients/$id': {
-      id: '/_authenticated/clients/$id'
-      path: '/clients/$id'
-      fullPath: '/clients/$id'
-      preLoaderRoute: typeof AuthenticatedClientsIdRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
     }
     '/_authenticated/assignments/$id': {
@@ -797,19 +657,152 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedAssignmentsIdRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
     }
-    '/writer/$token/assignment/$aid': {
-      id: '/writer/$token/assignment/$aid'
-      path: '/assignment/$aid'
-      fullPath: '/writer/$token/assignment/$aid'
-      preLoaderRoute: typeof WriterTokenAssignmentAidRouteImport
+    '/_authenticated/clients/': {
+      id: '/_authenticated/clients/'
+      path: '/clients'
+      fullPath: '/clients/'
+      preLoaderRoute: typeof AuthenticatedClientsIndexRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
+    '/_authenticated/clients/$id': {
+      id: '/_authenticated/clients/$id'
+      path: '/clients/$id'
+      fullPath: '/clients/$id'
+      preLoaderRoute: typeof AuthenticatedClientsIdRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
+    '/_authenticated/partner-support/$id': {
+      id: '/_authenticated/partner-support/$id'
+      path: '/partner-support/$id'
+      fullPath: '/partner-support/$id'
+      preLoaderRoute: typeof AuthenticatedPartnerSupportIdRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
+    '/_authenticated/partners/': {
+      id: '/_authenticated/partners/'
+      path: '/partners'
+      fullPath: '/partners/'
+      preLoaderRoute: typeof AuthenticatedPartnersIndexRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
+    '/_authenticated/writers/': {
+      id: '/_authenticated/writers/'
+      path: '/writers'
+      fullPath: '/writers/'
+      preLoaderRoute: typeof AuthenticatedWritersIndexRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
+    '/_authenticated/writers/$id': {
+      id: '/_authenticated/writers/$id'
+      path: '/writers/$id'
+      fullPath: '/writers/$id'
+      preLoaderRoute: typeof AuthenticatedWritersIdRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
+    '/api/deadline-reminders/evening': {
+      id: '/api/deadline-reminders/evening'
+      path: '/api/deadline-reminders/evening'
+      fullPath: '/api/deadline-reminders/evening'
+      preLoaderRoute: typeof ApiDeadlineRemindersEveningRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/deadline-reminders/morning': {
+      id: '/api/deadline-reminders/morning'
+      path: '/api/deadline-reminders/morning'
+      fullPath: '/api/deadline-reminders/morning'
+      preLoaderRoute: typeof ApiDeadlineRemindersMorningRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/client/$token/': {
+      id: '/client/$token/'
+      path: '/'
+      fullPath: '/client/$token/'
+      preLoaderRoute: typeof ClientTokenIndexRouteImport
+      parentRoute: typeof ClientTokenRoute
+    }
+    '/client/$token/profile': {
+      id: '/client/$token/profile'
+      path: '/profile'
+      fullPath: '/client/$token/profile'
+      preLoaderRoute: typeof ClientTokenProfileRouteImport
+      parentRoute: typeof ClientTokenRoute
+    }
+    '/partner/$token/': {
+      id: '/partner/$token/'
+      path: '/'
+      fullPath: '/partner/$token/'
+      preLoaderRoute: typeof PartnerTokenIndexRouteImport
+      parentRoute: typeof PartnerTokenRoute
+    }
+    '/partner/$token/clients': {
+      id: '/partner/$token/clients'
+      path: '/clients'
+      fullPath: '/partner/$token/clients'
+      preLoaderRoute: typeof PartnerTokenClientsRouteImport
+      parentRoute: typeof PartnerTokenRoute
+    }
+    '/partner/$token/commissions': {
+      id: '/partner/$token/commissions'
+      path: '/commissions'
+      fullPath: '/partner/$token/commissions'
+      preLoaderRoute: typeof PartnerTokenCommissionsRouteImport
+      parentRoute: typeof PartnerTokenRoute
+    }
+    '/partner/$token/contact-admin': {
+      id: '/partner/$token/contact-admin'
+      path: '/contact-admin'
+      fullPath: '/partner/$token/contact-admin'
+      preLoaderRoute: typeof PartnerTokenContactAdminRouteImport
+      parentRoute: typeof PartnerTokenRoute
+    }
+    '/partner/$token/dashboard': {
+      id: '/partner/$token/dashboard'
+      path: '/dashboard'
+      fullPath: '/partner/$token/dashboard'
+      preLoaderRoute: typeof PartnerTokenDashboardRouteImport
+      parentRoute: typeof PartnerTokenRoute
+    }
+    '/partner/$token/payments': {
+      id: '/partner/$token/payments'
+      path: '/payments'
+      fullPath: '/partner/$token/payments'
+      preLoaderRoute: typeof PartnerTokenPaymentsRouteImport
+      parentRoute: typeof PartnerTokenRoute
+    }
+    '/partner/$token/profile': {
+      id: '/partner/$token/profile'
+      path: '/profile'
+      fullPath: '/partner/$token/profile'
+      preLoaderRoute: typeof PartnerTokenProfileRouteImport
+      parentRoute: typeof PartnerTokenRoute
+    }
+    '/writer/$token/': {
+      id: '/writer/$token/'
+      path: '/'
+      fullPath: '/writer/$token/'
+      preLoaderRoute: typeof WriterTokenIndexRouteImport
       parentRoute: typeof WriterTokenRoute
     }
-    '/partner/$token/clients/$clientId': {
-      id: '/partner/$token/clients/$clientId'
-      path: '/$clientId'
-      fullPath: '/partner/$token/clients/$clientId'
-      preLoaderRoute: typeof PartnerTokenClientsClientIdRouteImport
-      parentRoute: typeof PartnerTokenClientsRoute
+    '/writer/$token/assignments': {
+      id: '/writer/$token/assignments'
+      path: '/assignments'
+      fullPath: '/writer/$token/assignments'
+      preLoaderRoute: typeof WriterTokenAssignmentsRouteImport
+      parentRoute: typeof WriterTokenRoute
+    }
+    '/writer/$token/word-count': {
+      id: '/writer/$token/word-count'
+      path: '/word-count'
+      fullPath: '/writer/$token/word-count'
+      preLoaderRoute: typeof WriterTokenWordCountRouteImport
+      parentRoute: typeof WriterTokenRoute
+    }
+    '/client/$token/assignment/$aid': {
+      id: '/client/$token/assignment/$aid'
+      path: '/assignment/$aid'
+      fullPath: '/client/$token/assignment/$aid'
+      preLoaderRoute: typeof ClientTokenAssignmentAidRouteImport
+      parentRoute: typeof ClientTokenRoute
     }
     '/partner/$token/assignment/$assignmentId': {
       id: '/partner/$token/assignment/$assignmentId'
@@ -818,12 +811,19 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof PartnerTokenAssignmentAssignmentIdRouteImport
       parentRoute: typeof PartnerTokenRoute
     }
-    '/client/$token/assignment/$aid': {
-      id: '/client/$token/assignment/$aid'
+    '/partner/$token/clients/$clientId': {
+      id: '/partner/$token/clients/$clientId'
+      path: '/$clientId'
+      fullPath: '/partner/$token/clients/$clientId'
+      preLoaderRoute: typeof PartnerTokenClientsClientIdRouteImport
+      parentRoute: typeof PartnerTokenClientsRoute
+    }
+    '/writer/$token/assignment/$aid': {
+      id: '/writer/$token/assignment/$aid'
       path: '/assignment/$aid'
-      fullPath: '/client/$token/assignment/$aid'
-      preLoaderRoute: typeof ClientTokenAssignmentAidRouteImport
-      parentRoute: typeof ClientTokenRoute
+      fullPath: '/writer/$token/assignment/$aid'
+      preLoaderRoute: typeof WriterTokenAssignmentAidRouteImport
+      parentRoute: typeof WriterTokenRoute
     }
   }
 }

@@ -42,17 +42,13 @@ function WriterContributionCard({
       <div className="flex items-start justify-between gap-3">
         <div className="min-w-0">
           <div className="truncate text-sm font-semibold">{item.writerName}</div>
-          <div className="mt-0.5 truncate text-xs text-muted-foreground">
-            {item.writerCode}
-          </div>
+          <div className="mt-0.5 truncate text-xs text-muted-foreground">{item.writerCode}</div>
         </div>
 
         <Badge
           variant="outline"
           className={
-            item.isCurrent
-              ? "shrink-0 border-primary/25 bg-primary/10 text-primary"
-              : "shrink-0"
+            item.isCurrent ? "shrink-0 border-primary/25 bg-primary/10 text-primary" : "shrink-0"
           }
         >
           {item.isCurrent ? "Current Writer" : "Previous Writer"}
@@ -106,15 +102,9 @@ function WriterContributionCard({
   );
 }
 
-export function WriterContributionHistory({
-  assignmentId,
-}: {
-  assignmentId: string;
-}) {
+export function WriterContributionHistory({ assignmentId }: { assignmentId: string }) {
   const getHistory = useServerFn(getAssignmentWriterContributionHistory);
-  const [editing, setEditing] = useState<WriterContributionHistoryItem | null>(
-    null,
-  );
+  const [editing, setEditing] = useState<WriterContributionHistoryItem | null>(null);
 
   const history = useQuery({
     queryKey: ["writer-contribution-history", assignmentId],
@@ -142,18 +132,14 @@ export function WriterContributionHistory({
           </div>
 
           <p className="mt-1 text-xs text-muted-foreground">
-            Actual contribution details for every Writer who has worked on this
-            assessment. Contribution word count and note are optional.
+            Actual contribution details for every Writer who has worked on this assessment.
+            Contribution word count and note are optional.
           </p>
         </div>
 
         <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-3">
           {items.map((item) => (
-            <WriterContributionCard
-              key={item.historyId}
-              item={item}
-              onEdit={setEditing}
-            />
+            <WriterContributionCard key={item.writerId} item={item} onEdit={setEditing} />
           ))}
         </div>
       </div>
@@ -183,7 +169,7 @@ function EditWriterContributionDialog({
     <Dialog open={Boolean(item)} onOpenChange={(open) => !open && onClose()}>
       {item && (
         <EditWriterContributionForm
-          key={item.historyId}
+          key={item.writerId}
           assignmentId={assignmentId}
           assignmentTitle={assignmentTitle}
           item={item}
@@ -209,9 +195,7 @@ function EditWriterContributionForm({
   const updateContribution = useServerFn(updateWriterContribution);
 
   const [wordCount, setWordCount] = useState(
-    item.contributedWordCount == null
-      ? ""
-      : String(item.contributedWordCount),
+    item.contributedWordCount == null ? "" : String(item.contributedWordCount),
   );
   const [note, setNote] = useState(item.contributionNote ?? "");
 
@@ -224,9 +208,7 @@ function EditWriterContributionForm({
         const parsed = Number(trimmed);
 
         if (!Number.isInteger(parsed) || parsed < 0) {
-          throw new Error(
-            "Contribution word count must be a whole number of 0 or more",
-          );
+          throw new Error("Contribution word count must be a whole number of 0 or more");
         }
 
         parsedWordCount = parsed;
@@ -235,7 +217,7 @@ function EditWriterContributionForm({
       await updateContribution({
         data: {
           assignmentId,
-          historyId: item.historyId,
+          writerId: item.writerId,
           contributionWordCount: parsedWordCount,
           contributionNote: note.trim() || null,
         },
@@ -255,11 +237,7 @@ function EditWriterContributionForm({
       ]);
     },
     onError: (error) => {
-      toast.error(
-        error instanceof Error
-          ? error.message
-          : "Unable to update Writer contribution",
-      );
+      toast.error(error instanceof Error ? error.message : "Unable to update Writer contribution");
     },
   });
 
@@ -277,12 +255,12 @@ function EditWriterContributionForm({
 
       <div className="space-y-5 py-2">
         <div className="space-y-2">
-          <Label htmlFor={`contribution-word-count-${item.historyId}`}>
+          <Label htmlFor={`contribution-word-count-${item.writerId}`}>
             Contribution word count (optional)
           </Label>
 
           <Input
-            id={`contribution-word-count-${item.historyId}`}
+            id={`contribution-word-count-${item.writerId}`}
             type="number"
             min={0}
             step={1}
@@ -298,12 +276,12 @@ function EditWriterContributionForm({
         </div>
 
         <div className="space-y-2">
-          <Label htmlFor={`contribution-note-${item.historyId}`}>
+          <Label htmlFor={`contribution-note-${item.writerId}`}>
             What did this Writer complete? (optional)
           </Label>
 
           <Textarea
-            id={`contribution-note-${item.historyId}`}
+            id={`contribution-note-${item.writerId}`}
             value={note}
             onChange={(event) => setNote(event.target.value)}
             rows={6}
@@ -312,27 +290,16 @@ function EditWriterContributionForm({
             className="rounded-xl"
           />
 
-          <div className="text-right text-[11px] text-muted-foreground">
-            {note.length}/4000
-          </div>
+          <div className="text-right text-[11px] text-muted-foreground">{note.length}/4000</div>
         </div>
       </div>
 
       <DialogFooter>
-        <Button
-          type="button"
-          variant="outline"
-          onClick={onClose}
-          disabled={mutation.isPending}
-        >
+        <Button type="button" variant="outline" onClick={onClose} disabled={mutation.isPending}>
           Cancel
         </Button>
 
-        <Button
-          type="button"
-          onClick={() => mutation.mutate()}
-          disabled={mutation.isPending}
-        >
+        <Button type="button" onClick={() => mutation.mutate()} disabled={mutation.isPending}>
           {mutation.isPending && <Loader2 className="size-4 animate-spin" />}
           Save Contribution
         </Button>

@@ -43,9 +43,7 @@ function timestamp(value: string | null | undefined) {
 
 function latestContributionRow(rows: WriterAssignmentHistoryDbRow[]) {
   const rowsWithContribution = rows.filter(
-    (row) =>
-      row.contributed_word_count != null ||
-      Boolean(row.contribution_note?.trim()),
+    (row) => row.contributed_word_count != null || Boolean(row.contribution_note?.trim()),
   );
 
   if (rowsWithContribution.length === 0) return null;
@@ -87,7 +85,8 @@ export const getAssignmentWriterContributionHistory = createServerFn({
 
     const { data: history, error: historyError } = await supabase
       .from("writer_assignment_history")
-      .select(`
+      .select(
+        `
         id,
         assignment_id,
         writer_id,
@@ -99,7 +98,8 @@ export const getAssignmentWriterContributionHistory = createServerFn({
         contributed_word_count,
         contribution_note,
         contribution_updated_at
-      `)
+      `,
+      )
       .eq("assignment_id", data.assignmentId)
       .order("assigned_at", { ascending: true });
 
@@ -109,17 +109,12 @@ export const getAssignmentWriterContributionHistory = createServerFn({
     const writerIds = [...new Set(rows.map((row) => row.writer_id))];
 
     const { data: writers, error: writersError } = writerIds.length
-      ? await supabase
-          .from("writers")
-          .select("id, writer_code, name")
-          .in("id", writerIds)
+      ? await supabase.from("writers").select("id, writer_code, name").in("id", writerIds)
       : { data: [], error: null };
 
     if (writersError) throw writersError;
 
-    const writerMap = new Map(
-      (writers ?? []).map((writer) => [writer.id, writer]),
-    );
+    const writerMap = new Map((writers ?? []).map((writer) => [writer.id, writer]));
 
     const groupedRows = new Map<string, WriterAssignmentHistoryDbRow[]>();
 
@@ -139,9 +134,7 @@ export const getAssignmentWriterContributionHistory = createServerFn({
         const isCurrent = assignment.assigned_writer_id === writerId;
 
         const currentStint = isCurrent
-          ? [...sorted]
-              .reverse()
-              .find((row) => row.ended_at == null) ?? null
+          ? ([...sorted].reverse().find((row) => row.ended_at == null) ?? null)
           : null;
 
         const firstStint = sorted[0];
@@ -149,7 +142,7 @@ export const getAssignmentWriterContributionHistory = createServerFn({
         const contributionRow = latestContributionRow(sorted);
 
         const assignedAt = isCurrent
-          ? currentStint?.assigned_at ?? lastStint.assigned_at
+          ? (currentStint?.assigned_at ?? lastStint.assigned_at)
           : firstStint.assigned_at;
         const endedAt = isCurrent ? null : lastStint.ended_at;
 
@@ -166,8 +159,7 @@ export const getAssignmentWriterContributionHistory = createServerFn({
           endedAt,
           isCurrent,
           assignmentPeriods: sorted.length,
-          contributionUpdatedAt:
-            contributionRow?.contribution_updated_at ?? null,
+          contributionUpdatedAt: contributionRow?.contribution_updated_at ?? null,
         };
       })
       .sort((a, b) => {
@@ -191,12 +183,7 @@ export const updateWriterContribution = createServerFn({
     z.object({
       assignmentId: z.string().uuid(),
       writerId: z.string().uuid(),
-      contributionWordCount: z
-        .number()
-        .int()
-        .min(0)
-        .max(10_000_000)
-        .nullable(),
+      contributionWordCount: z.number().int().min(0).max(10_000_000).nullable(),
       contributionNote: z.string().trim().max(4000).nullable(),
     }),
   )
@@ -210,14 +197,16 @@ export const updateWriterContribution = createServerFn({
 
     const { data: historyRows, error: historyError } = await supabase
       .from("writer_assignment_history")
-      .select(`
+      .select(
+        `
         id,
         writer_id,
         contributed_word_count,
         contribution_note,
         contribution_updated_at,
         assigned_at
-      `)
+      `,
+      )
       .eq("assignment_id", data.assignmentId)
       .eq("writer_id", data.writerId)
       .order("assigned_at", { ascending: true });
@@ -286,9 +275,7 @@ export const updateWriterContribution = createServerFn({
     const previousWords =
       previousContribution?.contributed_word_count == null
         ? "not added"
-        : `${Number(
-            previousContribution.contributed_word_count,
-          ).toLocaleString()} words`;
+        : `${Number(previousContribution.contributed_word_count).toLocaleString()} words`;
 
     const nextWords =
       data.contributionWordCount == null
@@ -298,28 +285,21 @@ export const updateWriterContribution = createServerFn({
     const previousNote = previousContribution?.contribution_note?.trim() || null;
     const noteChanged = previousNote !== normalizedNote;
 
-    const writerLabel = writer
-      ? `${writer.writer_code} · ${writer.name}`
-      : "Writer";
+    const writerLabel = writer ? `${writer.writer_code} · ${writer.name}` : "Writer";
 
-    const { error: timelineError } = await supabase
-      .from("timeline_events")
-      .insert({
-        assignment_id: data.assignmentId,
-        event_type: "writer_contribution_updated",
-        description: noteChanged
-          ? `${staffUser.name} updated ${writerLabel}'s contribution from ${previousWords} to ${nextWords} and updated the contribution note`
-          : `${staffUser.name} updated ${writerLabel}'s contribution from ${previousWords} to ${nextWords}`,
-        actor_type: "staff",
-        actor_name: staffUser.name,
-        visibility: "internal",
-      });
+    const { error: timelineError } = await supabase.from("timeline_events").insert({
+      assignment_id: data.assignmentId,
+      event_type: "writer_contribution_updated",
+      description: noteChanged
+        ? `${staffUser.name} updated ${writerLabel}'s contribution from ${previousWords} to ${nextWords} and updated the contribution note`
+        : `${staffUser.name} updated ${writerLabel}'s contribution from ${previousWords} to ${nextWords}`,
+      actor_type: "staff",
+      actor_name: staffUser.name,
+      visibility: "internal",
+    });
 
     if (timelineError) {
-      console.error(
-        "Could not record Writer contribution timeline event",
-        timelineError,
-      );
+      console.error("Could not record Writer contribution timeline event", timelineError);
     }
 
     return {

@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { ArrowLeftRight, Loader2 } from "lucide-react";
@@ -46,7 +46,7 @@ export function WriterChatReassignControl({ assignmentId }: { assignmentId: stri
   // From Writer Chat, every available assignment document is selected by
   // default. The shared handoff dialog shows the list and lets Admin deselect
   // any or all files before completing the reassignment.
-  const allFileIds = useMemo(() => data.files.map((file) => file.id), [data.files]);
+  const allFileIds = data.files.map((file) => file.id);
 
   async function afterHandoff() {
     await Promise.all([
@@ -109,7 +109,6 @@ export function WriterChatReassignControl({ assignmentId }: { assignmentId: stri
         wordCount={data.word_count}
         assessmentType={data.assessment_type}
         fileIds={allFileIds}
-        files={data.files}
         onCompleted={afterHandoff}
       />
     </>

@@ -2,7 +2,12 @@ import { z } from "zod";
 import { supabase } from "@/lib/supabase.server";
 import * as storage from "@/lib/storage.server";
 import * as writerAuth from "@/lib/writerFun/writer-auth.server";
-import { MAX_CHAT_FILE_SIZE, MAX_MARKS_FILE_SIZE, MAX_STANDARD_FILE_SIZE } from "@/lib/chat-limits";
+import {
+  MAX_CHAT_FILE_SIZE,
+  MAX_MARKS_FILE_SIZE,
+  MAX_STANDARD_FILE_SIZE,
+  SUPABASE_SAFE_FILE_SIZE,
+} from "@/lib/chat-limits";
 
 const baseSchema = z.object({
   assignmentId: z.string().uuid(),
@@ -18,14 +23,18 @@ const baseSchema = z.object({
   figuresSourced: z.boolean().optional(),
   justification: z.string().trim().max(2000).optional(),
 });
+
 const screenshotSchema = z.object({
   storagePath: z.string().min(1).max(1200),
   fileName: z.string().trim().min(1).max(500),
   fileSize: z.number().int().positive().max(MAX_MARKS_FILE_SIZE),
   mimeType: z.string().max(250).nullable(),
 });
+
 const requestSchema = z.discriminatedUnion("action", [
-  baseSchema.extend({ action: z.literal("prepare") }),
+  baseSchema.extend({
+    action: z.literal("prepare"),
+  }),
   baseSchema.extend({
     action: z.literal("finalize"),
     storagePath: z.string().min(1).max(1200),
@@ -49,10 +58,13 @@ async function requireWriterAccess(writerToken: string, assignmentId: string) {
     .select("id, name, status, portal_password_hash")
     .eq("portal_token_hash", writerAuth.hashWriterPortalToken(writerToken))
     .maybeSingle();
+
   if (writerError) throw writerError;
+
   if (!writer || writer.status !== "active") {
     throw new Error("Invalid or disabled Writer link");
   }
+
   if (writer.portal_password_hash && !(await writerAuth.hasValidWriterPortalSession(writer.id))) {
     throw new Error("Writer Portal session has expired");
   }
@@ -63,26 +75,39 @@ async function requireWriterAccess(writerToken: string, assignmentId: string) {
     .eq("id", assignmentId)
     .eq("assigned_writer_id", writer.id)
     .maybeSingle();
+
   if (assignmentError) throw assignmentError;
-  if (!assignment) throw new Error("Assignment not found or no longer assigned to you");
+
+  if (!assignment) {
+    throw new Error("Assignment not found or no longer assigned to you");
+  }
+
   return writer;
 }
 
 export async function handleWriterDirectUpload(request: Request, mode: UploadMode) {
   const pathsToClean: string[] = [];
+
   try {
     const parsed = requestSchema.safeParse(await request.json());
+
     if (!parsed.success) {
       return new Response(parsed.error.issues[0]?.message ?? "Invalid upload request", {
         status: 400,
       });
     }
+
     const input = parsed.data;
+
     const maximumSize = mode === "chat" ? MAX_CHAT_FILE_SIZE : MAX_STANDARD_FILE_SIZE;
+
     if (input.fileSize > maximumSize) {
       const limit = mode === "chat" ? "1 GB chat" : "500 MB";
-      return new Response(`${input.fileName} exceeds the ${limit} upload limit`, { status: 400 });
+      return new Response(`${input.fileName} exceeds the ${limit} upload limit`, {
+        status: 400,
+      });
     }
+
     const writer = await requireWriterAccess(input.writerToken, input.assignmentId);
 
     const complianceAnswered =
@@ -97,11 +122,11 @@ export async function handleWriterDirectUpload(request: Request, mode: UploadMod
           status: 400,
         });
       }
+
       if (!complianceAnswered) {
-        return new Response("Answer all compliance questions before submitting", {
-          status: 400,
-        });
+        return new Response("Answer all compliance questions before submitting", { status: 400 });
       }
+
       if (!input.screenshots || input.screenshots.length === 0) {
         return new Response("Attach at least one marks file before submitting", { status: 400 });
       }
@@ -114,16 +139,40 @@ export async function handleWriterDirectUpload(request: Request, mode: UploadMod
     }
 
     if (input.action === "prepare") {
-      const storagePath = storage.buildStoragePath(input.assignmentId, "writer", input.fileName);
-      return Response.json(await storage.createSignedUploadUrl(storagePath));
+      const provider: storage.StorageProvider =
+        input.fileSize > SUPABASE_SAFE_FILE_SIZE ? "r2" : "supabase";
+
+      const storagePath = storage.buildStoragePath(
+        input.assignmentId,
+        "writer",
+        input.fileName,
+        provider,
+      );
+
+      return Response.json(await storage.createSignedUploadUrl(storagePath, input.mimeType));
     }
 
-    const expectedPrefix = `${input.assignmentId}/writer/`;
-    if (!input.storagePath.startsWith(expectedPrefix)) {
-      return new Response("Invalid upload path", { status: 400 });
+    if (
+      !storage.storagePathBelongsToAssignmentActor(input.storagePath, input.assignmentId, "writer")
+    ) {
+      return new Response("Invalid upload path", {
+        status: 400,
+      });
     }
-    if (input.screenshots?.some((s) => !s.storagePath.startsWith(expectedPrefix))) {
-      return new Response("Invalid screenshot upload path", { status: 400 });
+
+    if (
+      input.screenshots?.some(
+        (screenshot) =>
+          !storage.storagePathBelongsToAssignmentActor(
+            screenshot.storagePath,
+            input.assignmentId,
+            "writer",
+          ),
+      )
+    ) {
+      return new Response("Invalid screenshot upload path", {
+        status: 400,
+      });
     }
 
     const { data: existing, error: existingError } = await supabase
@@ -131,17 +180,29 @@ export async function handleWriterDirectUpload(request: Request, mode: UploadMod
       .select("id, file_name, file_size, mime_type")
       .eq("storage_path", input.storagePath)
       .maybeSingle();
+
     if (existingError) throw existingError;
-    if (existing)
-      return Response.json(mode === "submission" ? { ok: true, file: existing } : existing);
+
+    if (existing) {
+      return Response.json(
+        mode === "submission"
+          ? {
+              ok: true,
+              file: existing,
+            }
+          : existing,
+      );
+    }
 
     const info = await storage.getFileInfo(input.storagePath);
+
     if (info.size != null && info.size !== input.fileSize) {
       pathsToClean.push(input.storagePath);
       throw new Error("Uploaded file size does not match the selected file");
     }
 
     pathsToClean.push(input.storagePath);
+
     const { data: fileRow, error: fileError } = await supabase
       .from("files")
       .insert({
@@ -164,14 +225,18 @@ export async function handleWriterDirectUpload(request: Request, mode: UploadMod
       })
       .select(mode === "submission" ? "*" : "id, file_name, file_size, mime_type")
       .single();
-    if (fileError) throw fileError;
-    const fileId = (fileRow as unknown as { id: string }).id;
 
+    if (fileError) throw fileError;
+
+    const fileId = (fileRow as unknown as { id: string }).id;
     const screenshotIds: string[] = [];
+
     if (mode === "submission" && input.screenshots) {
       for (const screenshot of input.screenshots) {
         pathsToClean.push(screenshot.storagePath);
+
         const screenshotInfo = await storage.getFileInfo(screenshot.storagePath);
+
         const { data: screenshotRow, error: screenshotError } = await supabase
           .from("files")
           .insert({
@@ -188,10 +253,13 @@ export async function handleWriterDirectUpload(request: Request, mode: UploadMod
           })
           .select("id")
           .single();
+
         if (screenshotError) throw screenshotError;
+
         screenshotIds.push(screenshotRow.id);
       }
     }
+
     pathsToClean.length = 0;
 
     await supabase.from("timeline_events").insert({
@@ -221,33 +289,39 @@ export async function handleWriterDirectUpload(request: Request, mode: UploadMod
         .select("id")
         .single();
 
-      /*
-       * Attach the marks screenshots to the same chat message so staff can see the
-       * compliance proof without leaving the conversation. `related_submission_id`
-       * above still links them to the submission for the Files tab; this is a second
-       * link, not a replacement.
-       *
-       * Best-effort on purpose: the file is uploaded and the message is posted by this
-       * point, so a junction failure must not fail an otherwise complete submission.
-       */
       if (messageError) {
         console.error("Failed to post writer submission chat message", messageError);
       } else if (message && screenshotIds.length > 0) {
-        const { error: junctionError } = await supabase
-          .from("writer_message_files")
-          .insert(screenshotIds.map((id) => ({ message_id: message.id, file_id: id })));
+        const { error: junctionError } = await supabase.from("writer_message_files").insert(
+          screenshotIds.map((id) => ({
+            message_id: message.id,
+            file_id: id,
+          })),
+        );
+
         if (junctionError) {
           console.error("Failed to attach submission screenshots to chat", junctionError);
         }
       }
     }
 
-    return Response.json(mode === "submission" ? { ok: true, file: fileRow } : fileRow);
+    return Response.json(
+      mode === "submission"
+        ? {
+            ok: true,
+            file: fileRow,
+          }
+        : fileRow,
+    );
   } catch (error) {
     if (pathsToClean.length > 0) {
       await storage.deleteFiles(pathsToClean).catch(() => undefined);
     }
+
     console.error(`Writer ${mode} upload failed:`, error);
-    return new Response(errorMessage(error), { status: 500 });
+
+    return new Response(errorMessage(error), {
+      status: 500,
+    });
   }
 }
