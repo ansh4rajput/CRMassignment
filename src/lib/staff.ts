@@ -9,6 +9,47 @@ async function responseMessage(response: Response, fallback: string) {
   }
 }
 
+type PreparedUpload = {
+  signedUrl: string;
+  storagePath: string;
+  storageProvider?: "supabase" | "r2";
+  uploadMode?: "supabase-form" | "raw-put";
+};
+
+async function uploadPreparedFile(prepared: PreparedUpload, file: File) {
+  if (prepared.uploadMode === "raw-put" || prepared.storageProvider === "r2") {
+    const uploadResponse = await fetch(prepared.signedUrl, {
+      method: "PUT",
+      headers: {
+        "Content-Type": file.type || "application/octet-stream",
+      },
+      body: file,
+    });
+
+    if (!uploadResponse.ok) {
+      throw new Error(await responseMessage(uploadResponse, "Cloudflare R2 upload failed"));
+    }
+
+    return;
+  }
+
+  const uploadBody = new FormData();
+  uploadBody.append("cacheControl", "3600");
+  uploadBody.append("", file, file.name);
+
+  const uploadResponse = await fetch(prepared.signedUrl, {
+    method: "PUT",
+    headers: {
+      "x-upsert": "false",
+    },
+    body: uploadBody,
+  });
+
+  if (!uploadResponse.ok) {
+    throw new Error(await responseMessage(uploadResponse, "Supabase file upload failed"));
+  }
+}
+
 export async function uploadStaffFile(
   assignmentId: string,
   file: File,
@@ -17,7 +58,9 @@ export async function uploadStaffFile(
 ) {
   const prepareResponse = await fetch("/api/upload", {
     method: "POST",
-    headers: { "Content-Type": "application/json" },
+    headers: {
+      "Content-Type": "application/json",
+    },
     body: JSON.stringify({
       action: "prepare",
       assignmentId,
@@ -28,26 +71,20 @@ export async function uploadStaffFile(
       uploadPurpose,
     }),
   });
+
   if (!prepareResponse.ok) {
     throw new Error(await responseMessage(prepareResponse, "Unable to prepare upload"));
   }
-  const prepared = (await prepareResponse.json()) as { signedUrl: string; storagePath: string };
 
-  const uploadBody = new FormData();
-  uploadBody.append("cacheControl", "3600");
-  uploadBody.append("", file, file.name);
-  const uploadResponse = await fetch(prepared.signedUrl, {
-    method: "PUT",
-    headers: { "x-upsert": "false" },
-    body: uploadBody,
-  });
-  if (!uploadResponse.ok) {
-    throw new Error(await responseMessage(uploadResponse, "File upload failed"));
-  }
+  const prepared = (await prepareResponse.json()) as PreparedUpload;
+
+  await uploadPreparedFile(prepared, file);
 
   const finalizeResponse = await fetch("/api/upload", {
     method: "POST",
-    headers: { "Content-Type": "application/json" },
+    headers: {
+      "Content-Type": "application/json",
+    },
     body: JSON.stringify({
       action: "finalize",
       assignmentId,
@@ -59,9 +96,11 @@ export async function uploadStaffFile(
       storagePath: prepared.storagePath,
     }),
   });
+
   if (!finalizeResponse.ok) {
     throw new Error(await responseMessage(finalizeResponse, "Unable to save upload record"));
   }
+
   return finalizeResponse.json();
 }
 

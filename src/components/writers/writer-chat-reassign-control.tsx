@@ -1,17 +1,10 @@
 import { useState } from "react";
-
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-
 import { useServerFn } from "@tanstack/react-start";
-
 import { ArrowLeftRight, Loader2 } from "lucide-react";
-
 import { getAssignmentWriterAccess } from "@/lib/writerFun/writer-assignments.functions";
-
 import { invalidateAssignmentDashboards } from "@/lib/dashboard-invalidation";
-
 import { Button } from "@/components/ui/button";
-
 import {
   WriterHandoffDialog,
   type WriterHandoffPriority,
@@ -19,14 +12,11 @@ import {
 
 export function WriterChatReassignControl({ assignmentId }: { assignmentId: string }) {
   const queryClient = useQueryClient();
-
   const getAccess = useServerFn(getAssignmentWriterAccess);
-
   const [open, setOpen] = useState(false);
 
   const { data, isLoading, refetch } = useQuery({
     queryKey: ["assignment-writer-access", assignmentId],
-
     queryFn: () =>
       getAccess({
         data: {
@@ -53,7 +43,10 @@ export function WriterChatReassignControl({ assignmentId }: { assignmentId: stri
     return null;
   }
 
-  const activeFileIds = data.files.filter((file) => file.assigned_to_writer).map((file) => file.id);
+  // From Writer Chat, every available assignment document is selected by
+  // default. The shared handoff dialog shows the list and lets Admin deselect
+  // any or all files before completing the reassignment.
+  const allFileIds = data.files.map((file) => file.id);
 
   async function afterHandoff() {
     await Promise.all([
@@ -65,6 +58,10 @@ export function WriterChatReassignControl({ assignmentId }: { assignmentId: stri
 
       queryClient.invalidateQueries({
         queryKey: ["assignment-writer-messages", assignmentId],
+      }),
+
+      queryClient.invalidateQueries({
+        queryKey: ["writer-contribution-history", assignmentId],
       }),
 
       queryClient.invalidateQueries({
@@ -111,7 +108,7 @@ export function WriterChatReassignControl({ assignmentId }: { assignmentId: stri
         priority={data.priority as WriterHandoffPriority}
         wordCount={data.word_count}
         assessmentType={data.assessment_type}
-        fileIds={activeFileIds}
+        fileIds={allFileIds}
         onCompleted={afterHandoff}
       />
     </>
