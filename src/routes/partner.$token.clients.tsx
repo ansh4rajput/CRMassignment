@@ -1,5 +1,5 @@
-import { useMemo, useState } from "react";
-import { createFileRoute, Link } from "@tanstack/react-router";
+import { useState } from "react";
+import { createFileRoute, Link, Outlet } from "@tanstack/react-router";
 import { ChevronRight, Search, Users } from "lucide-react";
 import { PartnerPortalFrame } from "@/components/partners/partner-portal-frame";
 import {
@@ -13,10 +13,14 @@ import { Input } from "@/components/ui/input";
 export const Route = createFileRoute("/partner/$token/clients")({
   ssr: false,
   head: () => ({ meta: [{ title: "My Clients — Commission Partner" }] }),
-  component: PartnerClientsPage,
+  component: PartnerClientsLayout,
 });
 
-function PartnerClientsPage() {
+function PartnerClientsLayout() {
+  return <Outlet />;
+}
+
+export function PartnerClientsPage() {
   const { token } = Route.useParams();
   const [search, setSearch] = useState("");
   return (
@@ -42,7 +46,9 @@ function PartnerClientsPage() {
             <div className="mb-5 grid gap-4 sm:grid-cols-3">
               <div className="rounded-2xl border bg-card p-4 text-card-foreground">
                 <div className="text-xs text-muted-foreground">Assigned clients</div>
-                <div className="mt-1 text-2xl font-bold text-violet-700 dark:text-violet-300">{data.clients.length}</div>
+                <div className="mt-1 text-2xl font-bold text-violet-700 dark:text-violet-300">
+                  {data.clients.length}
+                </div>
               </div>
               <div className="rounded-2xl border bg-card p-4 text-card-foreground">
                 <div className="text-xs text-muted-foreground">Active assignments</div>
@@ -84,11 +90,21 @@ function PartnerClientsPage() {
                   const currencies = [
                     ...new Set(client.assignments.map((assignment) => assignment.currency)),
                   ];
+                  const singleAssignment =
+                    client.assignments.length === 1 ? client.assignments[0] : null;
                   return (
                     <Link
                       key={client.id}
-                      to="/partner/$token/clients/$clientId"
-                      params={{ token, clientId: client.id }}
+                      to={
+                        singleAssignment
+                          ? "/partner/$token/assignment/$assignmentId"
+                          : "/partner/$token/clients/$clientId"
+                      }
+                      params={
+                        singleAssignment
+                          ? { token, assignmentId: singleAssignment.id }
+                          : { token, clientId: client.id }
+                      }
                       className="group rounded-2xl border bg-card p-5 text-card-foreground shadow-sm transition hover:-translate-y-0.5 hover:border-violet-300 hover:shadow-md dark:hover:border-violet-700"
                     >
                       <div className="flex items-start justify-between gap-3">

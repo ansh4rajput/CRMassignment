@@ -2,6 +2,7 @@ import {
   DeleteObjectsCommand,
   GetObjectCommand,
   HeadObjectCommand,
+  ListObjectsV2Command,
   PutObjectCommand,
   S3Client,
 } from "@aws-sdk/client-s3";
@@ -94,6 +95,32 @@ export async function getR2ObjectInfo(
     size: response.ContentLength == null ? null : Number(response.ContentLength),
     contentType: response.ContentType ?? null,
   };
+}
+
+export async function getR2StorageUsage(): Promise<{ usedBytes: number; objectCount: number }> {
+  const { client, bucketName } = getR2Config();
+  let continuationToken: string | undefined;
+  let usedBytes = 0;
+  let objectCount = 0;
+
+  do {
+    const response = await client.send(
+      new ListObjectsV2Command({
+        Bucket: bucketName,
+        ContinuationToken: continuationToken,
+        MaxKeys: 1000,
+      }),
+    );
+
+    for (const object of response.Contents ?? []) {
+      usedBytes += Number(object.Size ?? 0);
+      objectCount += 1;
+    }
+
+    continuationToken = response.IsTruncated ? response.NextContinuationToken : undefined;
+  } while (continuationToken);
+
+  return { usedBytes, objectCount };
 }
 
 export async function putR2Object(

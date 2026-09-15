@@ -253,10 +253,15 @@ export const getPartnerSupport = createServerFn({ method: "GET" })
     const { supabase } = await import("@/lib/supabase.server");
     const partner = await requirePartnerAccess(data.token);
 
-    const { data: links, error: linksError } = await supabase
-      .from("commission_partner_clients")
-      .select("client_id, clients(id, name)")
-      .eq("partner_id", partner.id);
+    const [linksResult, messages] = await Promise.all([
+      supabase
+        .from("commission_partner_clients")
+        .select("client_id, clients(id, name)")
+        .eq("partner_id", partner.id),
+      loadMessages(partner.id),
+    ]);
+
+    const { data: links, error: linksError } = linksResult;
 
     if (linksError) throw linksError;
 
@@ -286,7 +291,7 @@ export const getPartnerSupport = createServerFn({ method: "GET" })
       (assignment) => !excludedIds.has(assignment.id),
     );
 
-    const messages = (await loadMessages(partner.id)).map((message) => ({
+    const supportMessages = messages.map((message) => ({
       ...message,
       assignmentTitle: null,
     }));
@@ -304,9 +309,10 @@ export const getPartnerSupport = createServerFn({ method: "GET" })
           .filter((assignment) => assignment.client_id === client.id)
           .map((assignment) => ({ id: assignment.id })),
       })),
-      messages,
-      unreadCount: messages.filter((message) => message.senderType === "staff" && !message.readAt)
-        .length,
+      messages: supportMessages,
+      unreadCount: supportMessages.filter(
+        (message) => message.senderType === "staff" && !message.readAt,
+      ).length,
     };
   });
 
