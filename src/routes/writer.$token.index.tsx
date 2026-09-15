@@ -4,14 +4,17 @@ import { useQuery } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { Loader2, LockKeyhole } from "lucide-react";
 import { toast } from "sonner";
-
 import {
   getWriterPortalHome,
   logoutWriterPortal,
   unlockWriterPortal,
 } from "@/lib/writerFun/writer-portal.functions";
 
-import { WriterDashboardCards } from "@/components/writers/writer-dashboard-cards";
+import {
+  WriterDashboardCards,
+  type WriterDashboardView,
+} from "@/components/writers/writer-dashboard-cards";
+import { WriterAssignmentSummaryDialog } from "@/components/writers/writer-assignment-summary-dialog";
 import { WriterNeedsAttention } from "@/components/writers/writer-needs-attention";
 import { WriterRecentAssignments } from "@/components/writers/writer-recent-assignments";
 import { WriterShell } from "@/components/writers/writer-shell";
@@ -49,6 +52,16 @@ function WriterPortalPage() {
   const [unlocking, setUnlocking] = useState(false);
   const [locking, setLocking] = useState(false);
 
+  /**
+   * Controls the assignment popup opened from:
+   *
+   * Total Assignments
+   * Open
+   * In Progress
+   * Completed
+   */
+  const [dashboardView, setDashboardView] = useState<WriterDashboardView | null>(null);
+
   const { data, isLoading, error, refetch } = useQuery({
     queryKey: ["writer-portal", token],
 
@@ -62,9 +75,10 @@ function WriterPortalPage() {
     retry: false,
   });
 
-  /*
-   * Your current server function returns data.assignments.
-   * We calculate dashboard statistics from that array here.
+  /**
+   * Dashboard statistics.
+   *
+   * Cancelled assignments are not included in the dashboard totals.
    */
   const dashboardStats = useMemo(() => {
     const assignments = data?.assignments ?? [];
@@ -84,9 +98,10 @@ function WriterPortalPage() {
     };
   }, [data?.assignments]);
 
-  /*
-   * Show only the first five assignments on the dashboard.
-   * Your server already returns newest assignments first.
+  /**
+   * Dashboard shows maximum five recent assignments.
+   *
+   * The server already returns assignments newest first.
    */
   const recentAssignments = useMemo(() => {
     return (data?.assignments ?? [])
@@ -144,8 +159,8 @@ function WriterPortalPage() {
     }
   }
 
-  /*
-   * Loading state
+  /**
+   * Loading screen
    */
   if (isLoading) {
     return (
@@ -159,13 +174,13 @@ function WriterPortalPage() {
     );
   }
 
-  /*
-   * Invalid, expired, or disabled Writer link
+  /**
+   * Invalid / expired / disabled Writer link
    */
   if (error || !data) {
     return (
       <div className="grid min-h-screen place-items-center bg-background px-4">
-        <div className="card-soft w-full max-w-md p-8 text-center">
+        <div className="w-full max-w-md rounded-2xl border border-border bg-card p-8 text-center shadow-sm">
           <div className="mx-auto grid size-12 place-items-center rounded-xl bg-destructive/10 text-destructive">
             <LockKeyhole className="size-5" />
           </div>
@@ -182,13 +197,16 @@ function WriterPortalPage() {
     );
   }
 
-  /*
+  /**
    * Password screen
    */
   if (data.locked) {
     return (
       <div className="grid min-h-screen place-items-center bg-background px-4 py-8">
-        <form className="card-soft w-full max-w-sm space-y-5 p-6" onSubmit={handleUnlock}>
+        <form
+          className="w-full max-w-sm space-y-5 rounded-2xl border border-border bg-card p-6 shadow-sm"
+          onSubmit={handleUnlock}
+        >
           <div className="mx-auto grid size-12 place-items-center rounded-xl bg-primary text-primary-foreground">
             <LockKeyhole className="size-5" />
           </div>
@@ -233,8 +251,8 @@ function WriterPortalPage() {
     );
   }
 
-  /*
-   * Unlocked Writer dashboard
+  /**
+   * Writer dashboard
    */
   return (
     <WriterShell
@@ -244,6 +262,7 @@ function WriterPortalPage() {
       onLock={handleLock}
     >
       <div className="space-y-8">
+        {/* Dashboard heading */}
         <div>
           <p className="text-sm font-medium text-primary">Welcome back, {data.writer.name}</p>
 
@@ -261,12 +280,28 @@ function WriterPortalPage() {
           )}
         </div>
 
-        <WriterDashboardCards stats={dashboardStats} />
+        {/* Interactive statistics */}
+        <WriterDashboardCards
+          stats={dashboardStats}
+          activeView={dashboardView}
+          onSelect={setDashboardView}
+        />
 
+        {/* Needs attention */}
         <WriterNeedsAttention token={token} assignments={data.assignments} />
 
+        {/* Recent assignments */}
         <WriterRecentAssignments token={token} assignments={recentAssignments} />
       </div>
+
+      {/* Assignment popup opened by dashboard stat cards */}
+      <WriterAssignmentSummaryDialog
+        open={dashboardView !== null}
+        view={dashboardView ?? "total"}
+        token={token}
+        assignments={data.assignments}
+        onClose={() => setDashboardView(null)}
+      />
     </WriterShell>
   );
 }
