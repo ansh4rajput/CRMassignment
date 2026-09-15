@@ -1,5 +1,5 @@
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
-import { Link } from "@tanstack/react-router";
+import { Link, useNavigate } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
 import { useState } from "react";
 import {
@@ -7,7 +7,6 @@ import {
   getOverdueStats,
 } from "@/features/assignment-dashboard/assignment-dashboard.functions";
 import { AssignmentListDialog } from "./assignment-list-dialog";
-import { OutstandingPaymentsDialog } from "./outstanding-payments-dialog";
 import {
   AlertCircle,
   CalendarDays,
@@ -146,13 +145,12 @@ function FilterCount({ values }: { values: boolean[] }) {
 }
 
 export function AdminDashboardPage() {
+  const navigate = useNavigate();
   const { filters, update } = useAdminDashboardFilters();
   const [drawer, setDrawer] = useState<Drawer>(null);
   const [rankingMonth, setRankingMonth] = useState(dashboardMonth);
   const [rankingMetric, setRankingMetric] = useState<"completed" | "assigned">("completed");
-  const [activeModal, setActiveModal] = useState<
-    "active" | "due-today" | "overdue" | "outstanding" | null
-  >(null);
+  const [activeModal, setActiveModal] = useState<"active" | "due-today" | "overdue" | null>(null);
   const timezoneOffsetMinutes = new Date().getTimezoneOffset();
   const overviewFn = useServerFn(getAdminDashboardOverview),
     deadlinesFn = useServerFn(getAdminDashboardDeadlines),
@@ -383,7 +381,7 @@ export function AdminDashboardPage() {
           }
           note={`Across ${overview.data?.outstandingAssignments ?? 0} assignments`}
           loading={overview.isLoading}
-          onClick={() => setActiveModal("outstanding")}
+          onClick={() => void navigate({ to: "/payments" })}
         />
       </div>
       <div className="grid gap-5 xl:grid-cols-2">
@@ -716,10 +714,6 @@ export function AdminDashboardPage() {
           { label: "Urgent", value: overdueStats.data?.urgent ?? 0 },
           { label: "Outstanding", value: formatPrice(overdueStats.data?.outstanding ?? 0) },
         ]}
-      />
-      <OutstandingPaymentsDialog
-        open={activeModal === "outstanding"}
-        onClose={() => setActiveModal(null)}
       />
     </div>
   );

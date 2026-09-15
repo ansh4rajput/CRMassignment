@@ -10,6 +10,7 @@ import {
   GraduationCap,
   WholeWord,
   BadgeDollarSign,
+  CircleDollarSign,
   MessageSquare,
 } from "lucide-react";
 import { useServerFn } from "@tanstack/react-start";
@@ -30,6 +31,7 @@ const NAV = [
   { to: "/word-count", label: "Word Count", icon: WholeWord },
   { to: "/partners", label: "Partners", icon: BadgeDollarSign },
   { to: "/messages", label: "Messages", icon: MessageSquare },
+  { to: "/payments", label: "Payments", icon: CircleDollarSign },
   { to: "/settings", label: "Settings", icon: SettingsIcon },
 ] as const;
 
