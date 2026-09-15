@@ -54,6 +54,7 @@ import { MessageInboxMenu } from "@/components/message-inbox-menu";
 import { ThemeMenu } from "@/components/theme-menu";
 import { UpcomingDeadlinesList } from "./upcoming-deadlines-list";
 import { OverdueAssignmentsList } from "./overdue-assignments-list";
+import { StorageUsageIndicators } from "./storage-usage-indicators";
 
 type Drawer = "deadlines" | "payments" | "activity" | "workload" | null;
 const periodLabels: Record<ReportingPeriod, string> = {
@@ -314,10 +315,13 @@ export function AdminDashboardPage() {
             Overview of your assignment operations.
           </p>
         </div>
-        <div className="flex items-center gap-2 self-end">
-          <ReportingPeriodPicker filters={filters} onChange={update} />
-          <MessageInboxMenu />
-          <ThemeMenu />
+        <div className="flex flex-col items-end gap-2 self-end">
+          <StorageUsageIndicators />
+          <div className="flex items-center gap-2">
+            <ReportingPeriodPicker filters={filters} onChange={update} />
+            <MessageInboxMenu />
+            <ThemeMenu />
+          </div>
         </div>
       </div>
       <GlobalSearchBar />

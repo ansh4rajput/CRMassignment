@@ -12,7 +12,6 @@ import {
   X,
 } from "lucide-react";
 import { toast } from "sonner";
-import { PartnerShell } from "@/components/partners/partner-shell";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
 import {
@@ -65,8 +64,9 @@ export function PartnerSupportChat({ token }: PartnerSupportChatProps) {
     queryFn: () => loadSupport({ data: { token } }),
     retry: 1,
     retryDelay: 500,
-    refetchInterval: 15_000,
-    refetchOnWindowFocus: true,
+    staleTime: 30_000,
+    refetchInterval: 30_000,
+    refetchOnWindowFocus: false,
   });
 
   const selectedClient = support.data?.clients.find((client) => client.id === clientId);
@@ -172,23 +172,26 @@ export function PartnerSupportChat({ token }: PartnerSupportChatProps) {
     }
   }
 
-  if (support.isLoading) {
+  if (support.isLoading && !support.data) {
     return (
-      <div className="grid min-h-screen place-items-center">
-        <Loader2 className="size-7 animate-spin" />
+      <div className="grid min-h-[420px] place-items-center rounded-3xl border bg-card text-card-foreground">
+        <div className="text-center">
+          <Loader2 className="mx-auto size-7 animate-spin text-violet-600" />
+          <p className="mt-3 text-sm text-muted-foreground">Loading your support conversation…</p>
+        </div>
       </div>
     );
   }
 
-  if (support.isError || !support.data) {
+  if (!support.data) {
     return (
-      <div className="grid min-h-screen place-items-center bg-[#111216] px-4 text-white">
+      <div className="grid min-h-[420px] place-items-center rounded-3xl border bg-card px-4 text-card-foreground">
         <div className="max-w-md text-center">
           <AlertCircle className="mx-auto size-10 text-amber-300" />
-          <h1 className="mt-4 text-xl font-semibold">Partner portal unavailable</h1>
-          <p className="mt-2 text-sm text-white/60">
-            The support conversation could not be loaded. Try again before assuming the link is
-            invalid.
+          <h1 className="mt-4 text-xl font-semibold">Support conversation unavailable</h1>
+          <p className="mt-2 text-sm text-muted-foreground">
+            The conversation could not be loaded. You can retry it or continue using another section
+            from the sidebar.
           </p>
           <Button
             type="button"
@@ -203,10 +206,10 @@ export function PartnerSupportChat({ token }: PartnerSupportChatProps) {
     );
   }
 
-  const { partner, messages } = support.data;
+  const { messages } = support.data;
 
   return (
-    <PartnerShell token={token} name={partner.name} code={partner.code}>
+    <>
       <div className="mb-6 flex items-start gap-3">
         <div className="grid size-11 place-items-center rounded-2xl bg-violet-100 text-violet-700 dark:bg-violet-950/60 dark:text-violet-300">
           <Headphones className="size-5" />
@@ -467,7 +470,7 @@ export function PartnerSupportChat({ token }: PartnerSupportChatProps) {
             disabled={sending || uploading || !body.trim()}
             className="mt-auto gap-2 rounded-xl bg-violet-600 text-white hover:bg-violet-700"
           >
-            {sending ? <Loader2 className="size-4 animate-spin" /> : <Send className="size-4" />} {" "}
+            {sending ? <Loader2 className="size-4 animate-spin" /> : <Send className="size-4" />}{" "}
             Send to Admin
           </Button>
 
@@ -477,6 +480,6 @@ export function PartnerSupportChat({ token }: PartnerSupportChatProps) {
           </p>
         </form>
       </div>
-    </PartnerShell>
+    </>
   );
 }

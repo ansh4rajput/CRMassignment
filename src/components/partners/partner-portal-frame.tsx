@@ -19,18 +19,19 @@ export function PartnerPortalFrame({
   const portal = useQuery({
     queryKey: ["partner-portal", token],
     queryFn: () => loadPortal({ data: { token } }),
-    retry: false,
+    retry: 1,
+    staleTime: 30_000,
     refetchInterval: 30_000,
   });
 
-  if (portal.isLoading) {
+  if (portal.isLoading && !portal.data) {
     return (
       <div className="grid min-h-screen place-items-center bg-[#111216] text-white">
         <Loader2 className="size-7 animate-spin text-amber-300" />
       </div>
     );
   }
-  if (portal.isError || !portal.data) {
+  if (!portal.data) {
     return (
       <div className="grid min-h-screen place-items-center bg-[#111216] px-4 text-white">
         <div className="max-w-md text-center">

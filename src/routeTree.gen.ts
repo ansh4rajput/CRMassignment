@@ -49,6 +49,7 @@ import { Route as WriterTokenAssignmentsRouteImport } from './routes/writer.$tok
 import { Route as WriterTokenWordCountRouteImport } from './routes/writer.$token.word-count'
 import { Route as ClientTokenAssignmentAidRouteImport } from './routes/client.$token.assignment.$aid'
 import { Route as PartnerTokenAssignmentAssignmentIdRouteImport } from './routes/partner.$token.assignment.$assignmentId'
+import { Route as PartnerTokenClientsIndexRouteImport } from './routes/partner.$token.clients.index'
 import { Route as PartnerTokenClientsClientIdRouteImport } from './routes/partner.$token.clients.$clientId'
 import { Route as WriterTokenAssignmentAidRouteImport } from './routes/writer.$token.assignment.$aid'
 
@@ -262,6 +263,12 @@ const PartnerTokenAssignmentAssignmentIdRoute =
     path: '/assignment/$assignmentId',
     getParentRoute: () => PartnerTokenRoute,
   } as any)
+const PartnerTokenClientsIndexRoute =
+  PartnerTokenClientsIndexRouteImport.update({
+    id: '/',
+    path: '/',
+    getParentRoute: () => PartnerTokenClientsRoute,
+  } as any)
 const PartnerTokenClientsClientIdRoute =
   PartnerTokenClientsClientIdRouteImport.update({
     id: '/$clientId',
@@ -317,6 +324,7 @@ export interface FileRoutesByFullPath {
   '/partner/$token/assignment/$assignmentId': typeof PartnerTokenAssignmentAssignmentIdRoute
   '/partner/$token/clients/$clientId': typeof PartnerTokenClientsClientIdRoute
   '/writer/$token/assignment/$aid': typeof WriterTokenAssignmentAidRoute
+  '/partner/$token/clients/': typeof PartnerTokenClientsIndexRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
@@ -338,7 +346,6 @@ export interface FileRoutesByTo {
   '/api/deadline-reminders/evening': typeof ApiDeadlineRemindersEveningRoute
   '/api/deadline-reminders/morning': typeof ApiDeadlineRemindersMorningRoute
   '/client/$token/profile': typeof ClientTokenProfileRoute
-  '/partner/$token/clients': typeof PartnerTokenClientsRouteWithChildren
   '/partner/$token/commissions': typeof PartnerTokenCommissionsRoute
   '/partner/$token/contact-admin': typeof PartnerTokenContactAdminRoute
   '/partner/$token/dashboard': typeof PartnerTokenDashboardRoute
@@ -357,6 +364,7 @@ export interface FileRoutesByTo {
   '/partner/$token/assignment/$assignmentId': typeof PartnerTokenAssignmentAssignmentIdRoute
   '/partner/$token/clients/$clientId': typeof PartnerTokenClientsClientIdRoute
   '/writer/$token/assignment/$aid': typeof WriterTokenAssignmentAidRoute
+  '/partner/$token/clients': typeof PartnerTokenClientsIndexRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
@@ -402,6 +410,7 @@ export interface FileRoutesById {
   '/partner/$token/assignment/$assignmentId': typeof PartnerTokenAssignmentAssignmentIdRoute
   '/partner/$token/clients/$clientId': typeof PartnerTokenClientsClientIdRoute
   '/writer/$token/assignment/$aid': typeof WriterTokenAssignmentAidRoute
+  '/partner/$token/clients/': typeof PartnerTokenClientsIndexRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
@@ -447,6 +456,7 @@ export interface FileRouteTypes {
     | '/partner/$token/assignment/$assignmentId'
     | '/partner/$token/clients/$clientId'
     | '/writer/$token/assignment/$aid'
+    | '/partner/$token/clients/'
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
@@ -468,7 +478,6 @@ export interface FileRouteTypes {
     | '/api/deadline-reminders/evening'
     | '/api/deadline-reminders/morning'
     | '/client/$token/profile'
-    | '/partner/$token/clients'
     | '/partner/$token/commissions'
     | '/partner/$token/contact-admin'
     | '/partner/$token/dashboard'
@@ -487,6 +496,7 @@ export interface FileRouteTypes {
     | '/partner/$token/assignment/$assignmentId'
     | '/partner/$token/clients/$clientId'
     | '/writer/$token/assignment/$aid'
+    | '/partner/$token/clients'
   id:
     | '__root__'
     | '/'
@@ -531,6 +541,7 @@ export interface FileRouteTypes {
     | '/partner/$token/assignment/$assignmentId'
     | '/partner/$token/clients/$clientId'
     | '/writer/$token/assignment/$aid'
+    | '/partner/$token/clients/'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
@@ -830,6 +841,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof PartnerTokenAssignmentAssignmentIdRouteImport
       parentRoute: typeof PartnerTokenRoute
     }
+    '/partner/$token/clients/': {
+      id: '/partner/$token/clients/'
+      path: '/'
+      fullPath: '/partner/$token/clients/'
+      preLoaderRoute: typeof PartnerTokenClientsIndexRouteImport
+      parentRoute: typeof PartnerTokenClientsRoute
+    }
     '/partner/$token/clients/$clientId': {
       id: '/partner/$token/clients/$clientId'
       path: '/$clientId'
@@ -902,10 +920,12 @@ const ClientTokenRouteWithChildren = ClientTokenRoute._addFileChildren(
 
 interface PartnerTokenClientsRouteChildren {
   PartnerTokenClientsClientIdRoute: typeof PartnerTokenClientsClientIdRoute
+  PartnerTokenClientsIndexRoute: typeof PartnerTokenClientsIndexRoute
 }
 
 const PartnerTokenClientsRouteChildren: PartnerTokenClientsRouteChildren = {
   PartnerTokenClientsClientIdRoute: PartnerTokenClientsClientIdRoute,
+  PartnerTokenClientsIndexRoute: PartnerTokenClientsIndexRoute,
 }
 
 const PartnerTokenClientsRouteWithChildren =
