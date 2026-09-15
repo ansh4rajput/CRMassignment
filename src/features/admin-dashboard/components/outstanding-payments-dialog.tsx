@@ -1,14 +1,12 @@
 import { Link } from "@tanstack/react-router";
-import {
-  useMutation,
-  useQuery,
-  useQueryClient,
-} from "@tanstack/react-query";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import {
   AlertCircle,
+  CalendarDays,
   CalendarClock,
   CalendarPlus2,
+  CheckCircle2,
   CircleDollarSign,
   ExternalLink,
   Loader2,
@@ -60,9 +58,15 @@ import {
   updatePaymentScheduleItem,
   type UpcomingPaymentItem,
 } from "@/lib/payment-schedule.functions";
+import {
+  getAdminPaymentWorkspace,
+  type CompletedPaymentItem,
+  type PaymentLedgerAssignment,
+  type PaymentLedgerStatus,
+} from "@/lib/payment-workspace.functions";
 import { formatDate, formatPrice, STATUS_LABEL, type CurrencyCode } from "@/lib/format";
 
-type WorkspaceView = "outstanding" | "upcoming";
+type WorkspaceView = "all" | "outstanding" | "upcoming" | "completed";
 type OutstandingStatusFilter = "all" | "unpaid" | "partial";
 type UpcomingPaymentFilter = "all" | "unpaid" | "partial";
 type UpcomingTimeFilter = "all" | "overdue" | "today" | "next_7" | "next_30" | "next_60";
@@ -90,6 +94,10 @@ function formatPaymentDate(value: string) {
   });
 }
 
+function matchesSelectedMonth(value: string | null, selectedMonth: string) {
+  return selectedMonth === "all" || Boolean(value?.startsWith(selectedMonth));
+}
+
 function daysFromToday(value: string) {
   const today = new Date();
   const todayStart = new Date(today.getFullYear(), today.getMonth(), today.getDate());
@@ -109,28 +117,73 @@ function expectedDateLabel(item: UpcomingPaymentItem) {
   return `Due in ${Math.max(days, 1)} days`;
 }
 
-function CurrencyCards({
-  totals,
-  unitLabel,
+function PaymentSummaryCards({
+  items,
 }: {
-  totals: Array<{ currency: CurrencyCode; amount: number; count: number }>;
-  unitLabel: string;
+  items: Array<{
+    currency: CurrencyCode;
+    total: number;
+    collected: number;
+    remaining: number;
+    upcoming: number;
+    collectionRate: number;
+  }>;
 }) {
-  if (totals.length === 0) return null;
+  if (items.length === 0) {
+    return (
+      <div className="rounded-xl border border-dashed px-4 py-3 text-center text-sm text-muted-foreground">
+        No payment totals are available for this month.
+      </div>
+    );
+  }
 
   return (
-    <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5">
-      {totals.map((total) => (
-        <div key={total.currency} className="card-soft p-4 text-center">
-          <div className="text-lg font-semibold md:text-xl">
-            {formatPrice(total.amount, total.currency)}
+    <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
+      {items.map((item) => (
+        <div key={item.currency} className="card-soft p-3.5">
+          <div className="flex items-center justify-between gap-3">
+            <div className="font-semibold">{item.currency}</div>
+            <div className="rounded-full bg-emerald-500/10 px-2 py-0.5 text-xs font-semibold text-emerald-600">
+              {item.collectionRate}% collected
+            </div>
           </div>
-          <div className="mt-1 text-xs text-muted-foreground">
-            {total.currency} · {total.count} {unitLabel}
-            {total.count === 1 ? "" : "s"}
+          <div className="mt-3 grid grid-cols-2 gap-x-4 gap-y-2 text-xs">
+            <SummaryValue label="Total value" value={formatPrice(item.total, item.currency)} />
+            <SummaryValue
+              label="Collected"
+              value={formatPrice(item.collected, item.currency)}
+              className="text-emerald-600"
+            />
+            <SummaryValue
+              label="Remaining"
+              value={formatPrice(item.remaining, item.currency)}
+              className="text-destructive"
+            />
+            <SummaryValue
+              label="Upcoming"
+              value={formatPrice(item.upcoming, item.currency)}
+              className="text-primary"
+            />
           </div>
         </div>
       ))}
+    </div>
+  );
+}
+
+function SummaryValue({
+  label,
+  value,
+  className,
+}: {
+  label: string;
+  value: string;
+  className?: string;
+}) {
+  return (
+    <div>
+      <div className="text-muted-foreground">{label}</div>
+      <div className={cn("mt-0.5 font-semibold text-foreground", className)}>{value}</div>
     </div>
   );
 }
@@ -187,8 +240,10 @@ export function OutstandingPaymentsDialog({
   const queryClient = useQueryClient();
   const loadOutstandingPayments = useServerFn(getAdminOutstandingPayments);
   const loadUpcomingPayments = useServerFn(getAdminUpcomingPayments);
+  const loadPaymentWorkspace = useServerFn(getAdminPaymentWorkspace);
 
-  const [view, setView] = useState<WorkspaceView>("outstanding");
+  const [view, setView] = useState<WorkspaceView>("all");
+  const [selectedMonth, setSelectedMonth] = useState("all");
   const [outstandingSearch, setOutstandingSearch] = useState("");
   const [outstandingCurrency, setOutstandingCurrency] = useState<"all" | CurrencyCode>("all");
   const [outstandingClient, setOutstandingClient] = useState("all");
@@ -199,6 +254,11 @@ export function OutstandingPaymentsDialog({
   const [upcomingClient, setUpcomingClient] = useState("all");
   const [upcomingPaymentStatus, setUpcomingPaymentStatus] = useState<UpcomingPaymentFilter>("all");
   const [upcomingTime, setUpcomingTime] = useState<UpcomingTimeFilter>("all");
+
+  const [ledgerSearch, setLedgerSearch] = useState("");
+  const [ledgerCurrency, setLedgerCurrency] = useState<"all" | CurrencyCode>("all");
+  const [ledgerClient, setLedgerClient] = useState("all");
+  const [ledgerStatus, setLedgerStatus] = useState<"all" | PaymentLedgerStatus>("all");
 
   const [recordingOutstanding, setRecordingOutstanding] = useState<OutstandingPaymentItem | null>(
     null,
@@ -224,6 +284,76 @@ export function OutstandingPaymentsDialog({
     enabled: open,
   });
 
+  const workspace = useQuery({
+    queryKey: ["payment-workspace"],
+    queryFn: () => loadPaymentWorkspace(),
+    enabled: open,
+  });
+
+  const monthAssignments = useMemo(
+    () =>
+      (workspace.data?.assignments ?? []).filter((item) =>
+        matchesSelectedMonth(item.deadline, selectedMonth),
+      ),
+    [selectedMonth, workspace.data?.assignments],
+  );
+
+  const monthCompletedPayments = useMemo(
+    () =>
+      (workspace.data?.completedPayments ?? []).filter((item) =>
+        matchesSelectedMonth(item.receivedAt, selectedMonth),
+      ),
+    [selectedMonth, workspace.data?.completedPayments],
+  );
+
+  const monthUpcomingPayments = useMemo(
+    () =>
+      (upcoming.data?.items ?? []).filter((item) =>
+        matchesSelectedMonth(item.dueDate, selectedMonth),
+      ),
+    [selectedMonth, upcoming.data?.items],
+  );
+
+  const availableMonths = useMemo(() => {
+    const months = new Set<string>();
+    for (const item of workspace.data?.assignments ?? []) {
+      if (item.deadline) months.add(item.deadline.slice(0, 7));
+    }
+    for (const item of workspace.data?.completedPayments ?? []) {
+      months.add(item.receivedAt.slice(0, 7));
+    }
+    for (const item of upcoming.data?.items ?? []) months.add(item.dueDate.slice(0, 7));
+    return [...months].sort((a, b) => b.localeCompare(a));
+  }, [upcoming.data?.items, workspace.data?.assignments, workspace.data?.completedPayments]);
+
+  const paymentSummary = useMemo(() => {
+    const currencies = new Set<CurrencyCode>();
+    for (const item of monthAssignments) currencies.add(item.currency);
+    for (const item of monthCompletedPayments) currencies.add(item.currency);
+    for (const item of monthUpcomingPayments) currencies.add(item.currency);
+
+    return [...currencies]
+      .sort((a, b) => a.localeCompare(b))
+      .map((currency) => {
+        const assignments = monthAssignments.filter((item) => item.currency === currency);
+        const receipts = monthCompletedPayments.filter((item) => item.currency === currency);
+        const scheduled = monthUpcomingPayments.filter((item) => item.currency === currency);
+        const total = assignments.reduce((sum, item) => sum + (item.total ?? 0), 0);
+        const collected = receipts.reduce((sum, item) => sum + item.amount, 0);
+        const remaining = assignments.reduce((sum, item) => sum + item.remaining, 0);
+        const upcomingAmount = scheduled.reduce((sum, item) => sum + item.remaining, 0);
+
+        return {
+          currency,
+          total,
+          collected,
+          remaining,
+          upcoming: upcomingAmount,
+          collectionRate: total ? Math.min(Math.round((collected / total) * 100), 100) : 0,
+        };
+      });
+  }, [monthAssignments, monthCompletedPayments, monthUpcomingPayments]);
+
   const outstandingClients = useMemo(
     () => [...new Set(outstanding.data?.items.map((item) => item.clientName) ?? [])].sort(),
     [outstanding.data?.items],
@@ -238,6 +368,7 @@ export function OutstandingPaymentsDialog({
     const query = outstandingSearch.trim().toLowerCase();
 
     return (outstanding.data?.items ?? []).filter((item) => {
+      if (!matchesSelectedMonth(item.deadline, selectedMonth)) return false;
       if (outstandingCurrency !== "all" && item.currency !== outstandingCurrency) return false;
       if (outstandingClient !== "all" && item.clientName !== outstandingClient) return false;
       if (outstandingStatus !== "all" && item.paymentStatus !== outstandingStatus) return false;
@@ -250,12 +381,13 @@ export function OutstandingPaymentsDialog({
     outstanding.data?.items,
     outstandingSearch,
     outstandingStatus,
+    selectedMonth,
   ]);
 
   const filteredUpcoming = useMemo(() => {
     const query = upcomingSearch.trim().toLowerCase();
 
-    return (upcoming.data?.items ?? []).filter((item) => {
+    return monthUpcomingPayments.filter((item) => {
       if (upcomingCurrency !== "all" && item.currency !== upcomingCurrency) return false;
       if (upcomingClient !== "all" && item.clientName !== upcomingClient) return false;
       if (upcomingPaymentStatus !== "all" && item.paymentStatus !== upcomingPaymentStatus) {
@@ -284,16 +416,47 @@ export function OutstandingPaymentsDialog({
   }, [
     upcomingClient,
     upcomingCurrency,
-    upcoming.data?.items,
+    monthUpcomingPayments,
     upcomingPaymentStatus,
     upcomingSearch,
     upcomingTime,
   ]);
 
+  const filteredLedgerAssignments = useMemo(() => {
+    const query = ledgerSearch.trim().toLowerCase();
+
+    return monthAssignments.filter((item) => {
+      if (ledgerCurrency !== "all" && item.currency !== ledgerCurrency) return false;
+      if (ledgerClient !== "all" && item.clientName !== ledgerClient) return false;
+      if (ledgerStatus !== "all" && item.paymentStatus !== ledgerStatus) return false;
+      if (query && !`${item.title} ${item.clientName}`.toLowerCase().includes(query)) return false;
+      return true;
+    });
+  }, [ledgerClient, ledgerCurrency, ledgerSearch, ledgerStatus, monthAssignments]);
+
+  const filteredCompletedPayments = useMemo(() => {
+    const query = ledgerSearch.trim().toLowerCase();
+
+    return monthCompletedPayments.filter((item) => {
+      if (ledgerCurrency !== "all" && item.currency !== ledgerCurrency) return false;
+      if (ledgerClient !== "all" && item.clientName !== ledgerClient) return false;
+      if (
+        query &&
+        !`${item.title} ${item.clientName} ${item.note ?? ""} ${item.recordedBy}`
+          .toLowerCase()
+          .includes(query)
+      ) {
+        return false;
+      }
+      return true;
+    });
+  }, [ledgerClient, ledgerCurrency, ledgerSearch, monthCompletedPayments]);
+
   async function refreshAllPayments() {
     await Promise.all([
       queryClient.invalidateQueries({ queryKey: ["admin-dashboard"] }),
       queryClient.invalidateQueries({ queryKey: ["payment-schedule"] }),
+      queryClient.invalidateQueries({ queryKey: ["payment-workspace"] }),
     ]);
   }
 
@@ -327,25 +490,67 @@ export function OutstandingPaymentsDialog({
               <div className="min-w-0 text-left">
                 <DialogTitle>Payments</DialogTitle>
                 <DialogDescription className="mt-1">
-                  Track money still outstanding and the payments you expect to collect next.
+                  Review every balance, scheduled collection and received payment in one place.
                 </DialogDescription>
               </div>
             </DialogHeader>
 
-            <div className="mx-auto grid w-full max-w-md grid-cols-2 gap-1.5 rounded-2xl border bg-muted/50 p-1.5">
-              <PaymentWorkspaceTab
-                active={view === "outstanding"}
-                label="Outstanding"
-                count={outstanding.data?.items.length ?? 0}
-                onClick={() => setView("outstanding")}
-              />
-              <PaymentWorkspaceTab
-                active={view === "upcoming"}
-                label="Upcoming"
-                count={upcoming.data?.items.length ?? 0}
-                onClick={() => setView("upcoming")}
-              />
+            <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
+              <div className="grid w-full grid-cols-2 gap-1.5 rounded-2xl border bg-muted/50 p-1.5 sm:grid-cols-4 lg:max-w-2xl">
+                <PaymentWorkspaceTab
+                  active={view === "all"}
+                  label="All"
+                  count={monthAssignments.length}
+                  onClick={() => setView("all")}
+                />
+                <PaymentWorkspaceTab
+                  active={view === "outstanding"}
+                  label="Outstanding"
+                  count={monthAssignments.filter((item) => item.remaining > 0).length}
+                  onClick={() => setView("outstanding")}
+                />
+                <PaymentWorkspaceTab
+                  active={view === "upcoming"}
+                  label="Upcoming"
+                  count={monthUpcomingPayments.length}
+                  onClick={() => setView("upcoming")}
+                />
+                <PaymentWorkspaceTab
+                  active={view === "completed"}
+                  label="Completed"
+                  count={monthCompletedPayments.length}
+                  onClick={() => setView("completed")}
+                />
+              </div>
+
+              <Select value={selectedMonth} onValueChange={setSelectedMonth}>
+                <SelectTrigger className="w-full shrink-0 sm:w-52">
+                  <CalendarDays className="size-4 text-muted-foreground" />
+                  <SelectValue placeholder="All months" />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="all">All time</SelectItem>
+                  {availableMonths.map((month) => (
+                    <SelectItem key={month} value={month}>
+                      {new Date(`${month}-01T12:00:00`).toLocaleDateString(undefined, {
+                        month: "long",
+                        year: "numeric",
+                      })}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
             </div>
+
+            {workspace.isLoading || upcoming.isLoading ? (
+              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
+                {[1, 2, 3].map((item) => (
+                  <Skeleton key={item} className="h-28" />
+                ))}
+              </div>
+            ) : (
+              <PaymentSummaryCards items={paymentSummary} />
+            )}
           </div>
 
           <div className="min-h-0 flex-1 overflow-hidden">
@@ -353,9 +558,9 @@ export function OutstandingPaymentsDialog({
               key={view}
               style={{
                 animation:
-                  view === "upcoming"
-                    ? "payment-panel-in-right 190ms ease-out"
-                    : "payment-panel-in-left 190ms ease-out",
+                  view === "all" || view === "outstanding"
+                    ? "payment-panel-in-left 190ms ease-out"
+                    : "payment-panel-in-right 190ms ease-out",
               }}
               className="flex h-full min-h-0 flex-col gap-4 pt-1"
             >
@@ -368,23 +573,6 @@ export function OutstandingPaymentsDialog({
                       reduce these totals.
                     </p>
                   </div>
-
-                  {outstanding.isLoading ? (
-                    <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
-                      {[1, 2, 3, 4].map((item) => (
-                        <Skeleton key={item} className="h-24" />
-                      ))}
-                    </div>
-                  ) : (
-                    <CurrencyCards
-                      totals={(outstanding.data?.currencyTotals ?? []).map((total) => ({
-                        currency: total.currency,
-                        amount: total.amount,
-                        count: total.assignments,
-                      }))}
-                      unitLabel="assignment"
-                    />
-                  )}
 
                   <div className="grid gap-2 sm:grid-cols-2 xl:grid-cols-[minmax(260px,1fr)_170px_220px_170px]">
                     <div className="relative">
@@ -548,7 +736,7 @@ export function OutstandingPaymentsDialog({
                     outstanding assignments.
                   </div>
                 </>
-              ) : (
+              ) : view === "upcoming" ? (
                 <>
                   <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
                     <div>
@@ -564,38 +752,30 @@ export function OutstandingPaymentsDialog({
                     </Button>
                   </div>
 
-                  {upcoming.isLoading ? (
-                    <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
-                      {[1, 2, 3, 4].map((item) => (
-                        <Skeleton key={item} className="h-24" />
-                      ))}
-                    </div>
-                  ) : (
-                    <CurrencyCards
-                      totals={(upcoming.data?.currencyTotals ?? []).map((total) => ({
-                        currency: total.currency,
-                        amount: total.amount,
-                        count: total.payments,
-                      }))}
-                      unitLabel="payment"
-                    />
-                  )}
-
                   {!upcoming.isLoading && upcoming.data && (
                     <div className="grid grid-cols-3 gap-3">
                       <MiniStat
                         label="Overdue"
-                        value={upcoming.data.overdueCount}
+                        value={
+                          monthUpcomingPayments.filter((item) => item.timingStatus === "overdue")
+                            .length
+                        }
                         className="text-destructive"
                       />
                       <MiniStat
                         label="Due today"
-                        value={upcoming.data.dueTodayCount}
+                        value={
+                          monthUpcomingPayments.filter((item) => item.timingStatus === "due_today")
+                            .length
+                        }
                         className="text-amber-600"
                       />
                       <MiniStat
                         label="Partial"
-                        value={upcoming.data.partialCount}
+                        value={
+                          monthUpcomingPayments.filter((item) => item.paymentStatus === "partial")
+                            .length
+                        }
                         className="text-primary"
                       />
                     </div>
@@ -783,10 +963,59 @@ export function OutstandingPaymentsDialog({
                   </div>
 
                   <div className="text-xs text-muted-foreground">
-                    Showing {filteredUpcoming.length} of {upcoming.data?.items.length ?? 0} open
+                    Showing {filteredUpcoming.length} of {monthUpcomingPayments.length} open
                     scheduled payments.
                   </div>
                 </>
+              ) : view === "completed" ? (
+                <CompletedPaymentsPanel
+                  items={filteredCompletedPayments}
+                  totalItems={monthCompletedPayments.length}
+                  isLoading={workspace.isLoading}
+                  isError={workspace.isError}
+                  onRetry={() => void workspace.refetch()}
+                  search={ledgerSearch}
+                  onSearchChange={setLedgerSearch}
+                  currency={ledgerCurrency}
+                  onCurrencyChange={setLedgerCurrency}
+                  client={ledgerClient}
+                  onClientChange={setLedgerClient}
+                  currencies={paymentSummary.map((item) => item.currency)}
+                  clients={workspace.data?.clients.map((item) => item.name) ?? []}
+                />
+              ) : (
+                <AllPaymentsPanel
+                  items={filteredLedgerAssignments}
+                  totalItems={monthAssignments.length}
+                  isLoading={workspace.isLoading}
+                  isError={workspace.isError}
+                  onRetry={() => void workspace.refetch()}
+                  search={ledgerSearch}
+                  onSearchChange={setLedgerSearch}
+                  currency={ledgerCurrency}
+                  onCurrencyChange={setLedgerCurrency}
+                  client={ledgerClient}
+                  onClientChange={setLedgerClient}
+                  status={ledgerStatus}
+                  onStatusChange={setLedgerStatus}
+                  currencies={paymentSummary.map((item) => item.currency)}
+                  clients={workspace.data?.clients.map((item) => item.name) ?? []}
+                  onRecord={(item) =>
+                    setRecordingOutstanding({
+                      assignmentId: item.assignmentId,
+                      title: item.title,
+                      clientId: item.clientId,
+                      clientName: item.clientName,
+                      status: item.assignmentStatus,
+                      deadline: item.deadline,
+                      price: item.total ?? 0,
+                      currency: item.currency,
+                      paidAmount: item.paid,
+                      outstanding: item.remaining,
+                      paymentStatus: item.paymentStatus === "partial" ? "partial" : "unpaid",
+                    })
+                  }
+                />
               )}
             </div>
           </div>
@@ -815,6 +1044,387 @@ export function OutstandingPaymentsDialog({
         onClose={() => setEditingSchedule(null)}
         onSaved={refreshAllPayments}
       />
+    </>
+  );
+}
+
+function LedgerFilters({
+  search,
+  onSearchChange,
+  currency,
+  onCurrencyChange,
+  client,
+  onClientChange,
+  currencies,
+  clients,
+  status,
+  onStatusChange,
+}: {
+  search: string;
+  onSearchChange: (value: string) => void;
+  currency: "all" | CurrencyCode;
+  onCurrencyChange: (value: "all" | CurrencyCode) => void;
+  client: string;
+  onClientChange: (value: string) => void;
+  currencies: CurrencyCode[];
+  clients: string[];
+  status?: "all" | PaymentLedgerStatus;
+  onStatusChange?: (value: "all" | PaymentLedgerStatus) => void;
+}) {
+  const uniqueClients = [...new Set(clients)].sort((a, b) => a.localeCompare(b));
+  const uniqueCurrencies = [...new Set(currencies)].sort((a, b) => a.localeCompare(b));
+
+  return (
+    <div
+      className={cn(
+        "grid gap-2 sm:grid-cols-2",
+        onStatusChange
+          ? "xl:grid-cols-[minmax(260px,1fr)_160px_210px_170px]"
+          : "xl:grid-cols-[minmax(260px,1fr)_170px_240px]",
+      )}
+    >
+      <div className="relative">
+        <Search className="absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
+        <Input
+          value={search}
+          onChange={(event) => onSearchChange(event.target.value)}
+          placeholder="Search payments, assignments or clients..."
+          className="pl-9"
+        />
+      </div>
+
+      <Select
+        value={currency}
+        onValueChange={(value) => onCurrencyChange(value as "all" | CurrencyCode)}
+      >
+        <SelectTrigger>
+          <SelectValue placeholder="All currencies" />
+        </SelectTrigger>
+        <SelectContent>
+          <SelectItem value="all">All currencies</SelectItem>
+          {uniqueCurrencies.map((item) => (
+            <SelectItem key={item} value={item}>
+              {item}
+            </SelectItem>
+          ))}
+        </SelectContent>
+      </Select>
+
+      <Select value={client} onValueChange={onClientChange}>
+        <SelectTrigger>
+          <SelectValue placeholder="All clients" />
+        </SelectTrigger>
+        <SelectContent>
+          <SelectItem value="all">All clients</SelectItem>
+          {uniqueClients.map((item) => (
+            <SelectItem key={item} value={item}>
+              {item}
+            </SelectItem>
+          ))}
+        </SelectContent>
+      </Select>
+
+      {onStatusChange && (
+        <Select
+          value={status ?? "all"}
+          onValueChange={(value) => onStatusChange(value as "all" | PaymentLedgerStatus)}
+        >
+          <SelectTrigger>
+            <SelectValue placeholder="All statuses" />
+          </SelectTrigger>
+          <SelectContent>
+            <SelectItem value="all">All statuses</SelectItem>
+            <SelectItem value="no_price">Price not decided</SelectItem>
+            <SelectItem value="unpaid">Unpaid</SelectItem>
+            <SelectItem value="partial">Partially paid</SelectItem>
+            <SelectItem value="paid">Paid</SelectItem>
+            <SelectItem value="overpaid">Overpaid</SelectItem>
+          </SelectContent>
+        </Select>
+      )}
+    </div>
+  );
+}
+
+function PaymentStatusBadge({ status }: { status: PaymentLedgerStatus }) {
+  const label: Record<PaymentLedgerStatus, string> = {
+    no_price: "Price not decided",
+    unpaid: "Unpaid",
+    partial: "Partially paid",
+    paid: "Paid",
+    overpaid: "Overpaid",
+  };
+  const style: Record<PaymentLedgerStatus, string> = {
+    no_price: "border-slate-500/30 bg-slate-500/10 text-slate-600 dark:text-slate-300",
+    unpaid: "border-destructive/30 bg-destructive/10 text-destructive",
+    partial: "border-amber-500/30 bg-amber-500/10 text-amber-700 dark:text-amber-300",
+    paid: "border-emerald-500/30 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300",
+    overpaid: "border-violet-500/30 bg-violet-500/10 text-violet-700 dark:text-violet-300",
+  };
+
+  return (
+    <Badge variant="outline" className={style[status]}>
+      {label[status]}
+    </Badge>
+  );
+}
+
+function AllPaymentsPanel({
+  items,
+  totalItems,
+  isLoading,
+  isError,
+  onRetry,
+  search,
+  onSearchChange,
+  currency,
+  onCurrencyChange,
+  client,
+  onClientChange,
+  status,
+  onStatusChange,
+  currencies,
+  clients,
+  onRecord,
+}: {
+  items: PaymentLedgerAssignment[];
+  totalItems: number;
+  isLoading: boolean;
+  isError: boolean;
+  onRetry: () => void;
+  search: string;
+  onSearchChange: (value: string) => void;
+  currency: "all" | CurrencyCode;
+  onCurrencyChange: (value: "all" | CurrencyCode) => void;
+  client: string;
+  onClientChange: (value: string) => void;
+  status: "all" | PaymentLedgerStatus;
+  onStatusChange: (value: "all" | PaymentLedgerStatus) => void;
+  currencies: CurrencyCode[];
+  clients: string[];
+  onRecord: (item: PaymentLedgerAssignment) => void;
+}) {
+  return (
+    <>
+      <div>
+        <h2 className="text-lg font-semibold">All assignment payments</h2>
+        <p className="mt-1 text-sm text-muted-foreground">
+          Complete ledger of assignment values, received money and current balances.
+        </p>
+      </div>
+
+      <LedgerFilters
+        search={search}
+        onSearchChange={onSearchChange}
+        currency={currency}
+        onCurrencyChange={onCurrencyChange}
+        client={client}
+        onClientChange={onClientChange}
+        status={status}
+        onStatusChange={onStatusChange}
+        currencies={currencies}
+        clients={clients}
+      />
+
+      <div className="min-h-0 flex-1 overflow-y-auto rounded-xl border bg-background">
+        {isLoading ? (
+          <LoadingTable />
+        ) : isError ? (
+          <LoadError title="Unable to load the payment ledger" onRetry={onRetry} />
+        ) : items.length === 0 ? (
+          <EmptyState text="No assignment payments match these filters." />
+        ) : (
+          <div className="overflow-x-auto">
+            <Table>
+              <TableHeader className="sticky top-0 z-10 bg-background">
+                <TableRow>
+                  <TableHead className="min-w-72 pl-5">Assignment</TableHead>
+                  <TableHead className="min-w-36">Deadline</TableHead>
+                  <TableHead className="text-right">Total</TableHead>
+                  <TableHead className="text-right">Paid</TableHead>
+                  <TableHead className="text-right">Remaining</TableHead>
+                  <TableHead>Status</TableHead>
+                  <TableHead className="pr-5 text-right">Actions</TableHead>
+                </TableRow>
+              </TableHeader>
+              <TableBody>
+                {items.map((item) => (
+                  <TableRow key={item.assignmentId}>
+                    <TableCell className="pl-5">
+                      <div className="max-w-80 truncate font-medium">{item.title}</div>
+                      <div className="mt-1 text-xs text-muted-foreground">
+                        {item.clientName} ·{" "}
+                        {STATUS_LABEL[item.assignmentStatus] ?? item.assignmentStatus}
+                      </div>
+                    </TableCell>
+                    <TableCell>{formatDate(item.deadline)}</TableCell>
+                    <TableCell className="text-right">
+                      {formatPrice(item.total, item.currency)}
+                    </TableCell>
+                    <TableCell className="text-right text-emerald-600">
+                      {formatPrice(item.paid, item.currency)}
+                    </TableCell>
+                    <TableCell
+                      className={cn(
+                        "text-right font-semibold",
+                        item.remaining > 0 ? "text-destructive" : "text-muted-foreground",
+                      )}
+                    >
+                      {formatPrice(item.remaining, item.currency)}
+                    </TableCell>
+                    <TableCell>
+                      <PaymentStatusBadge status={item.paymentStatus} />
+                    </TableCell>
+                    <TableCell className="pr-5">
+                      <div className="flex justify-end gap-1">
+                        {item.remaining > 0 && (
+                          <Button variant="outline" size="sm" onClick={() => onRecord(item)}>
+                            Record payment
+                          </Button>
+                        )}
+                        <Button asChild variant="ghost" size="icon">
+                          <Link
+                            to="/assignments/$id"
+                            params={{ id: item.assignmentId }}
+                            search={{ tab: "payments" }}
+                            aria-label={`Open payments for ${item.title}`}
+                          >
+                            <ExternalLink className="size-4" />
+                          </Link>
+                        </Button>
+                      </div>
+                    </TableCell>
+                  </TableRow>
+                ))}
+              </TableBody>
+            </Table>
+          </div>
+        )}
+      </div>
+
+      <div className="text-xs text-muted-foreground">
+        Showing {items.length} of {totalItems} assignments.
+      </div>
+    </>
+  );
+}
+
+function CompletedPaymentsPanel({
+  items,
+  totalItems,
+  isLoading,
+  isError,
+  onRetry,
+  search,
+  onSearchChange,
+  currency,
+  onCurrencyChange,
+  client,
+  onClientChange,
+  currencies,
+  clients,
+}: {
+  items: CompletedPaymentItem[];
+  totalItems: number;
+  isLoading: boolean;
+  isError: boolean;
+  onRetry: () => void;
+  search: string;
+  onSearchChange: (value: string) => void;
+  currency: "all" | CurrencyCode;
+  onCurrencyChange: (value: "all" | CurrencyCode) => void;
+  client: string;
+  onClientChange: (value: string) => void;
+  currencies: CurrencyCode[];
+  clients: string[];
+}) {
+  return (
+    <>
+      <div>
+        <h2 className="text-lg font-semibold">Completed payments</h2>
+        <p className="mt-1 text-sm text-muted-foreground">
+          Actual payments received during the selected month. Partial receipts are included.
+        </p>
+      </div>
+
+      <LedgerFilters
+        search={search}
+        onSearchChange={onSearchChange}
+        currency={currency}
+        onCurrencyChange={onCurrencyChange}
+        client={client}
+        onClientChange={onClientChange}
+        currencies={currencies}
+        clients={clients}
+      />
+
+      <div className="min-h-0 flex-1 overflow-y-auto rounded-xl border bg-background">
+        {isLoading ? (
+          <LoadingTable />
+        ) : isError ? (
+          <LoadError title="Unable to load completed payments" onRetry={onRetry} />
+        ) : items.length === 0 ? (
+          <EmptyState text="No completed payments match these filters." />
+        ) : (
+          <div className="overflow-x-auto">
+            <Table>
+              <TableHeader className="sticky top-0 z-10 bg-background">
+                <TableRow>
+                  <TableHead className="min-w-72 pl-5">Assignment</TableHead>
+                  <TableHead className="min-w-40">Received date</TableHead>
+                  <TableHead>Recorded by</TableHead>
+                  <TableHead className="min-w-52">Note</TableHead>
+                  <TableHead className="text-right">Amount</TableHead>
+                  <TableHead className="pr-5 text-right">Actions</TableHead>
+                </TableRow>
+              </TableHeader>
+              <TableBody>
+                {items.map((item) => (
+                  <TableRow key={item.paymentId}>
+                    <TableCell className="pl-5">
+                      <div className="max-w-80 truncate font-medium">{item.title}</div>
+                      <div className="mt-1 text-xs text-muted-foreground">{item.clientName}</div>
+                    </TableCell>
+                    <TableCell>
+                      <div>{new Date(item.receivedAt).toLocaleDateString()}</div>
+                      <div className="text-xs text-muted-foreground">
+                        {new Date(item.receivedAt).toLocaleTimeString([], {
+                          hour: "2-digit",
+                          minute: "2-digit",
+                        })}
+                      </div>
+                    </TableCell>
+                    <TableCell className="text-sm">{item.recordedBy}</TableCell>
+                    <TableCell className="max-w-64 truncate text-sm text-muted-foreground">
+                      {item.note || "—"}
+                    </TableCell>
+                    <TableCell className="text-right font-semibold text-emerald-600">
+                      {formatPrice(item.amount, item.currency)}
+                    </TableCell>
+                    <TableCell className="pr-5 text-right">
+                      <Button asChild variant="ghost" size="icon">
+                        <Link
+                          to="/assignments/$id"
+                          params={{ id: item.assignmentId }}
+                          search={{ tab: "payments" }}
+                          aria-label={`Open payments for ${item.title}`}
+                        >
+                          <ExternalLink className="size-4" />
+                        </Link>
+                      </Button>
+                    </TableCell>
+                  </TableRow>
+                ))}
+              </TableBody>
+            </Table>
+          </div>
+        )}
+      </div>
+
+      <div className="flex items-center gap-1.5 text-xs text-muted-foreground">
+        <CheckCircle2 className="size-3.5 text-emerald-600" />
+        Showing {items.length} of {totalItems} received payments.
+      </div>
     </>
   );
 }
@@ -1069,12 +1679,14 @@ function UpcomingMobileCard({
   );
 }
 
-function RecordOutstandingPaymentDialog({
+export function RecordOutstandingPaymentDialog({
   item,
   onClose,
+  onSaved,
 }: {
   item: OutstandingPaymentItem | null;
   onClose: () => void;
+  onSaved?: () => Promise<void>;
 }) {
   const savePayment = useServerFn(recordPayment);
   const queryClient = useQueryClient();
@@ -1114,7 +1726,9 @@ function RecordOutstandingPaymentDialog({
       await Promise.all([
         queryClient.invalidateQueries({ queryKey: ["admin-dashboard"] }),
         queryClient.invalidateQueries({ queryKey: ["payment-schedule"] }),
+        queryClient.invalidateQueries({ queryKey: ["payment-workspace"] }),
       ]);
+      await onSaved?.();
     },
     onError: (error) => {
       toast.error(error instanceof Error ? error.message : "Unable to record payment");
@@ -1178,7 +1792,7 @@ function RecordOutstandingPaymentDialog({
   );
 }
 
-function SchedulePaymentDialog({
+export function SchedulePaymentDialog({
   open,
   onClose,
   onSaved,
@@ -1359,7 +1973,7 @@ function SchedulePaymentDialog({
   );
 }
 
-function EditScheduleDialog({
+export function EditScheduleDialog({
   item,
   onClose,
   onSaved,
@@ -1490,7 +2104,7 @@ function EditScheduleForm({
   );
 }
 
-function RecordScheduledPaymentDialog({
+export function RecordScheduledPaymentDialog({
   item,
   onClose,
   onSaved,
