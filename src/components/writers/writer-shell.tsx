@@ -1,6 +1,6 @@
 import type { ReactNode } from "react";
 import { Link, useRouterState } from "@tanstack/react-router";
-import { FolderKanban, LayoutDashboard, LockKeyhole, WholeWord } from "lucide-react";
+import { FilePenLine, FolderKanban, LayoutDashboard, LockKeyhole, WholeWord } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
 import { PortalMessageInboxMenu } from "@/components/portal-message-inbox-menu";
@@ -43,6 +43,12 @@ export function WriterShell({
       icon: WholeWord,
       exact: false,
     },
+    {
+      to: "/writer/$token/report-word-count",
+      label: "Report Word Count",
+      icon: FilePenLine,
+      exact: false,
+    },
   ] as const;
 
   return (
@@ -64,12 +70,7 @@ export function WriterShell({
 
         <nav className="flex-1 space-y-1 px-3 py-4">
           {navigation.map((item) => {
-            const destination =
-              item.to === "/writer/$token"
-                ? `/writer/${token}`
-                : item.to === "/writer/$token/assignments"
-                  ? `/writer/${token}/assignments`
-                  : `/writer/${token}/word-count`;
+            const destination = item.to.replace("$token", token);
 
             const active = item.exact
               ? pathname === destination || pathname === `${destination}/`

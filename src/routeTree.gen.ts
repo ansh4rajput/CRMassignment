@@ -46,6 +46,7 @@ import { Route as PartnerTokenPaymentsRouteImport } from './routes/partner.$toke
 import { Route as PartnerTokenProfileRouteImport } from './routes/partner.$token.profile'
 import { Route as WriterTokenIndexRouteImport } from './routes/writer.$token.index'
 import { Route as WriterTokenAssignmentsRouteImport } from './routes/writer.$token.assignments'
+import { Route as WriterTokenReportWordCountRouteImport } from './routes/writer.$token.report-word-count'
 import { Route as WriterTokenWordCountRouteImport } from './routes/writer.$token.word-count'
 import { Route as ClientTokenAssignmentAidRouteImport } from './routes/client.$token.assignment.$aid'
 import { Route as PartnerTokenAssignmentAssignmentIdRouteImport } from './routes/partner.$token.assignment.$assignmentId'
@@ -246,6 +247,12 @@ const WriterTokenAssignmentsRoute = WriterTokenAssignmentsRouteImport.update({
   path: '/assignments',
   getParentRoute: () => WriterTokenRoute,
 } as any)
+const WriterTokenReportWordCountRoute =
+  WriterTokenReportWordCountRouteImport.update({
+    id: '/report-word-count',
+    path: '/report-word-count',
+    getParentRoute: () => WriterTokenRoute,
+  } as any)
 const WriterTokenWordCountRoute = WriterTokenWordCountRouteImport.update({
   id: '/word-count',
   path: '/word-count',
@@ -312,6 +319,7 @@ export interface FileRoutesByFullPath {
   '/partner/$token/payments': typeof PartnerTokenPaymentsRoute
   '/partner/$token/profile': typeof PartnerTokenProfileRoute
   '/writer/$token/assignments': typeof WriterTokenAssignmentsRoute
+  '/writer/$token/report-word-count': typeof WriterTokenReportWordCountRoute
   '/writer/$token/word-count': typeof WriterTokenWordCountRoute
   '/assignments/': typeof AuthenticatedAssignmentsIndexRoute
   '/clients/': typeof AuthenticatedClientsIndexRoute
@@ -352,6 +360,7 @@ export interface FileRoutesByTo {
   '/partner/$token/payments': typeof PartnerTokenPaymentsRoute
   '/partner/$token/profile': typeof PartnerTokenProfileRoute
   '/writer/$token/assignments': typeof WriterTokenAssignmentsRoute
+  '/writer/$token/report-word-count': typeof WriterTokenReportWordCountRoute
   '/writer/$token/word-count': typeof WriterTokenWordCountRoute
   '/assignments': typeof AuthenticatedAssignmentsIndexRoute
   '/clients': typeof AuthenticatedClientsIndexRoute
@@ -398,6 +407,7 @@ export interface FileRoutesById {
   '/partner/$token/payments': typeof PartnerTokenPaymentsRoute
   '/partner/$token/profile': typeof PartnerTokenProfileRoute
   '/writer/$token/assignments': typeof WriterTokenAssignmentsRoute
+  '/writer/$token/report-word-count': typeof WriterTokenReportWordCountRoute
   '/writer/$token/word-count': typeof WriterTokenWordCountRoute
   '/_authenticated/assignments/': typeof AuthenticatedAssignmentsIndexRoute
   '/_authenticated/clients/': typeof AuthenticatedClientsIndexRoute
@@ -444,6 +454,7 @@ export interface FileRouteTypes {
     | '/partner/$token/payments'
     | '/partner/$token/profile'
     | '/writer/$token/assignments'
+    | '/writer/$token/report-word-count'
     | '/writer/$token/word-count'
     | '/assignments/'
     | '/clients/'
@@ -484,6 +495,7 @@ export interface FileRouteTypes {
     | '/partner/$token/payments'
     | '/partner/$token/profile'
     | '/writer/$token/assignments'
+    | '/writer/$token/report-word-count'
     | '/writer/$token/word-count'
     | '/assignments'
     | '/clients'
@@ -529,6 +541,7 @@ export interface FileRouteTypes {
     | '/partner/$token/payments'
     | '/partner/$token/profile'
     | '/writer/$token/assignments'
+    | '/writer/$token/report-word-count'
     | '/writer/$token/word-count'
     | '/_authenticated/assignments/'
     | '/_authenticated/clients/'
@@ -820,6 +833,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof WriterTokenAssignmentsRouteImport
       parentRoute: typeof WriterTokenRoute
     }
+    '/writer/$token/report-word-count': {
+      id: '/writer/$token/report-word-count'
+      path: '/report-word-count'
+      fullPath: '/writer/$token/report-word-count'
+      preLoaderRoute: typeof WriterTokenReportWordCountRouteImport
+      parentRoute: typeof WriterTokenRoute
+    }
     '/writer/$token/word-count': {
       id: '/writer/$token/word-count'
       path: '/word-count'
@@ -960,6 +980,7 @@ const PartnerTokenRouteWithChildren = PartnerTokenRoute._addFileChildren(
 
 interface WriterTokenRouteChildren {
   WriterTokenAssignmentsRoute: typeof WriterTokenAssignmentsRoute
+  WriterTokenReportWordCountRoute: typeof WriterTokenReportWordCountRoute
   WriterTokenWordCountRoute: typeof WriterTokenWordCountRoute
   WriterTokenIndexRoute: typeof WriterTokenIndexRoute
   WriterTokenAssignmentAidRoute: typeof WriterTokenAssignmentAidRoute
@@ -967,6 +988,7 @@ interface WriterTokenRouteChildren {
 
 const WriterTokenRouteChildren: WriterTokenRouteChildren = {
   WriterTokenAssignmentsRoute: WriterTokenAssignmentsRoute,
+  WriterTokenReportWordCountRoute: WriterTokenReportWordCountRoute,
   WriterTokenWordCountRoute: WriterTokenWordCountRoute,
   WriterTokenIndexRoute: WriterTokenIndexRoute,
   WriterTokenAssignmentAidRoute: WriterTokenAssignmentAidRoute,
