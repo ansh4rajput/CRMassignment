@@ -142,6 +142,32 @@ export interface WriterSubmissionWordCountItem {
   verifiedAt: string | null;
 }
 
+export interface WriterReportedWordCountItem {
+  fileId: string;
+  assignmentId: string;
+  assignmentTitle: string;
+  clientName: string | null;
+  fileName: string;
+  submissionType: "draft" | "revision" | "final";
+  reportedWords: number | null;
+  verifiedWords: number | null;
+  countsTowardCompletedTotal: boolean;
+  uploadedAt: string;
+  verifiedAt: string | null;
+  canEdit: boolean;
+}
+
+export interface WriterReportedWordCountData {
+  writer: Pick<WriterRow, "id" | "writer_code" | "name" | "email" | "status">;
+  files: WriterReportedWordCountItem[];
+  summary: {
+    fileCount: number;
+    reportedWords: number;
+    verifiedWords: number;
+    pendingCount: number;
+  };
+}
+
 export interface WordCountTypeBreakdown {
   dissertation: number;
   ppt: number;

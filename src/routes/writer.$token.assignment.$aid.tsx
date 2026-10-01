@@ -5,7 +5,7 @@ import { ChatComplianceDialog } from "@/components/writers/chat-compliance-dialo
 import type { ResolvedComplianceAnswers } from "@/components/writers/compliance-questions";
 import { useQuery } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
-import { ArrowLeft, Calendar, Loader2, WholeWord } from "lucide-react";
+import { ArrowLeft, Calendar, LayoutDashboard, Loader2, WholeWord } from "lucide-react";
 import { toast } from "sonner";
 import {
   getWriterFileUrl,
@@ -346,16 +346,35 @@ function WriterAssignmentPage() {
 
   return (
     <div className="min-h-screen bg-background pb-12">
-      <header className="border-b border-border bg-background/80 backdrop-blur">
+      <header className="relative border-b border-border bg-background/80 backdrop-blur">
+        <Button
+          asChild
+          variant="outline"
+          size="sm"
+          className="absolute left-4 top-4 hidden xl:inline-flex"
+        >
+          <Link to="/writer/$token" params={{ token }}>
+            <LayoutDashboard className="size-4" />
+            Dashboard
+          </Link>
+        </Button>
         <div className="mx-auto max-w-4xl px-4 py-4">
           <div className="flex items-center justify-between gap-3">
-            <Link
-              to="/writer/$token"
-              params={{ token }}
-              className="inline-flex items-center gap-1.5 text-sm text-muted-foreground hover:text-foreground"
-            >
-              <ArrowLeft className="size-4" /> Back to assignments
-            </Link>
+            <div className="flex flex-wrap items-center gap-2">
+              <Button asChild variant="outline" size="sm" className="xl:hidden">
+                <Link to="/writer/$token" params={{ token }}>
+                  <LayoutDashboard className="size-4" />
+                  Dashboard
+                </Link>
+              </Button>
+              <Link
+                to="/writer/$token/assignments"
+                params={{ token }}
+                className="inline-flex items-center gap-1.5 text-sm text-muted-foreground hover:text-foreground"
+              >
+                <ArrowLeft className="size-4" /> Back to assignments
+              </Link>
+            </div>
             <div className="flex items-center gap-2">
               <PortalMessageInboxMenu role="writer" token={token} />
               <ThemeMenu />

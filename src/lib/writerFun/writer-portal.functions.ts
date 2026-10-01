@@ -8,6 +8,7 @@ import { z } from "zod";
 import type {
   WriterPortalAssignment,
   WriterPortalHome,
+  WriterReportedWordCountData,
   WriterWordCountReport,
   AssessmentType,
   WordCountTypeBreakdown,
@@ -362,6 +363,182 @@ export const getWriterWordCountReport = createServerFn({ method: "GET" })
       breakdown,
       assignments: items,
       submissions,
+    };
+  });
+
+export const getWriterReportedWordCounts = createServerFn({ method: "GET" })
+  .validator(
+    z.object({
+      token: z.string().min(20),
+    }),
+  )
+  .handler(async ({ data }): Promise<WriterReportedWordCountData> => {
+    const writer = await requireWriterPortalAccess(data.token);
+    const { supabase } = await serverDeps();
+
+    const { data: files, error: filesError } = await supabase
+      .from("files")
+      .select(
+        "id, assignment_id, file_name, submission_type, reported_word_count, verified_word_count, counts_toward_completed_total, created_at, word_count_verified_at, related_submission_id",
+      )
+      .eq("uploaded_by_writer_id", writer.id)
+      .eq("uploader_type", "writer")
+      .not("submission_type", "is", null)
+      .is("related_submission_id", null)
+      .order("created_at", { ascending: false });
+
+    if (filesError) throw filesError;
+
+    const fileRows = files ?? [];
+    const assignmentIds = [...new Set(fileRows.map((file) => file.assignment_id))];
+    const { data: assignments, error: assignmentsError } = assignmentIds.length
+      ? await supabase
+          .from("assignments")
+          .select("id, title, client_id, assigned_writer_id")
+          .in("id", assignmentIds)
+      : { data: [], error: null };
+
+    if (assignmentsError) throw assignmentsError;
+
+    const assignmentRows = assignments ?? [];
+    const clientIds = [...new Set(assignmentRows.map((assignment) => assignment.client_id))];
+    const { data: clients, error: clientsError } = clientIds.length
+      ? await supabase.from("clients").select("id, name").in("id", clientIds)
+      : { data: [], error: null };
+
+    if (clientsError) throw clientsError;
+
+    const assignmentMap = new Map(assignmentRows.map((assignment) => [assignment.id, assignment]));
+    const clientMap = new Map((clients ?? []).map((client) => [client.id, client.name]));
+    const items = fileRows.flatMap((file) => {
+      const assignment = assignmentMap.get(file.assignment_id);
+      if (!assignment) return [];
+
+      return [
+        {
+          fileId: file.id,
+          assignmentId: file.assignment_id,
+          assignmentTitle: assignment.title,
+          clientName: clientMap.get(assignment.client_id) ?? null,
+          fileName: file.file_name,
+          submissionType: (file.submission_type ?? "draft") as "draft" | "revision" | "final",
+          reportedWords: file.reported_word_count == null ? null : Number(file.reported_word_count),
+          verifiedWords: file.verified_word_count == null ? null : Number(file.verified_word_count),
+          countsTowardCompletedTotal: Boolean(file.counts_toward_completed_total),
+          uploadedAt: file.created_at,
+          verifiedAt: file.word_count_verified_at,
+          canEdit: assignment.assigned_writer_id === writer.id && file.verified_word_count == null,
+        },
+      ];
+    });
+
+    return {
+      writer: {
+        id: writer.id,
+        writer_code: writer.writer_code,
+        name: writer.name,
+        email: writer.email,
+        status: writer.status as WriterStatus,
+      },
+      files: items,
+      summary: {
+        fileCount: items.length,
+        reportedWords: items.reduce((sum, file) => sum + (file.reportedWords ?? 0), 0),
+        verifiedWords: items.reduce((sum, file) => sum + (file.verifiedWords ?? 0), 0),
+        pendingCount: items.filter(
+          (file) => file.reportedWords != null && file.verifiedWords == null,
+        ).length,
+      },
+    };
+  });
+
+export const updateWriterReportedWordCount = createServerFn({ method: "POST" })
+  .validator(
+    z.object({
+      token: z.string().min(20),
+      fileId: z.string().uuid(),
+      reportedWordCount: z.number().int().positive().max(10_000_000),
+    }),
+  )
+  .handler(async ({ data }) => {
+    const writer = await requireWriterPortalAccess(data.token);
+    const { supabase } = await serverDeps();
+
+    const { data: file, error: fileError } = await supabase
+      .from("files")
+      .select(
+        "id, assignment_id, file_name, uploader_type, uploaded_by_writer_id, submission_type, reported_word_count, verified_word_count, related_submission_id",
+      )
+      .eq("id", data.fileId)
+      .maybeSingle();
+
+    if (fileError) throw fileError;
+    if (
+      !file ||
+      file.uploader_type !== "writer" ||
+      file.uploaded_by_writer_id !== writer.id ||
+      file.submission_type == null ||
+      file.related_submission_id != null
+    ) {
+      throw new Error("Writer submission not found");
+    }
+    if (file.verified_word_count != null) {
+      throw new Error("Admin-verified word counts cannot be changed");
+    }
+
+    const { data: assignment, error: assignmentError } = await supabase
+      .from("assignments")
+      .select("id, title, assigned_writer_id")
+      .eq("id", file.assignment_id)
+      .maybeSingle();
+
+    if (assignmentError) throw assignmentError;
+    if (!assignment || assignment.assigned_writer_id !== writer.id) {
+      throw new Error("This assessment is no longer assigned to you");
+    }
+
+    const previousWords =
+      file.reported_word_count == null ? null : Number(file.reported_word_count);
+    const { data: updated, error: updateError } = await supabase
+      .from("files")
+      .update({
+        reported_word_count: data.reportedWordCount,
+      })
+      .eq("id", file.id)
+      .eq("uploaded_by_writer_id", writer.id)
+      .is("verified_word_count", null)
+      .select("id")
+      .maybeSingle();
+
+    if (updateError) throw updateError;
+    if (!updated) {
+      throw new Error("This report was already verified. Refresh and try again");
+    }
+
+    await supabase.from("timeline_events").insert({
+      assignment_id: file.assignment_id,
+      event_type: "writer_word_count_reported",
+      description: `${writer.writer_code} ${previousWords == null ? "reported" : "updated"} ${file.file_name} at ${data.reportedWordCount.toLocaleString()} words`,
+      actor_type: "writer",
+      actor_name: writer.name,
+      visibility: "internal",
+    });
+
+    const { notificationPreview, notifyStaff } = await import("@/lib/push-notifications.server");
+    await notifyStaff({
+      title: `Word count reported by ${writer.name}`,
+      body: notificationPreview(
+        `${file.file_name}: ${data.reportedWordCount.toLocaleString()} words`,
+        assignment.title,
+      ),
+      url: `/assignments/${assignment.id}?tab=files`,
+      tag: `writer-word-count-${file.id}`,
+      category: "file",
+    });
+
+    return {
+      ok: true,
+      reportedWordCount: data.reportedWordCount,
     };
   });
 
