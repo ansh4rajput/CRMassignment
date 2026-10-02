@@ -1,6 +1,6 @@
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { useEffect, useState } from "react";
+import { useEffect, useState, type FormEvent } from "react";
 import { useServerFn } from "@tanstack/react-start";
 import {
   getAssignmentDetail,
@@ -23,6 +23,7 @@ import {
   deletePayment,
   updateAssignmentDeadline,
   updateAssignmentPrice,
+  updateAssignmentTitle,
   updateClientChatWriterVisibility,
   markClientChatMessagesRead,
   type PaymentRow,
@@ -113,6 +114,7 @@ function AssignmentDetailPage() {
   const getFiles = useServerFn(getAssignmentFiles);
   const getTimelineFn = useServerFn(getTimeline);
   const doUpdateStatus = useServerFn(updateAssignmentStatus);
+  const doUpdateAssignmentTitle = useServerFn(updateAssignmentTitle);
   const doSendMessage = useServerFn(sendStaffMessage);
   const doDeleteStaffMessage = useServerFn(deleteStaffMessage);
   const doEditStaffMessage = useServerFn(editStaffMessage);
@@ -131,6 +133,9 @@ function AssignmentDetailPage() {
   const doMarkWriterChatRead = useServerFn(markWriterChatMessagesRead);
   const [isClientFilePickerOpen, setIsClientFilePickerOpen] = useState(false);
   const [clientAttachments, setClientAttachments] = useState<ChatAttachmentSelection[]>([]);
+  const [isTitleEditOpen, setIsTitleEditOpen] = useState(false);
+  const [titleDraft, setTitleDraft] = useState("");
+  const [titleUpdating, setTitleUpdating] = useState(false);
 
   const { data: a, refetch: refetchA } = useQuery({
     queryKey: ["assignment", id],
@@ -216,6 +221,33 @@ function AssignmentDetailPage() {
       await invalidateAssignmentDashboards(qc);
     } catch (err) {
       toast.error(err instanceof Error ? err.message : "Failed");
+    }
+  }
+
+  async function saveAssignmentTitle(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    const title = titleDraft.trim();
+
+    if (!title) {
+      toast.error("Enter an assignment name");
+      return;
+    }
+
+    setTitleUpdating(true);
+    try {
+      await doUpdateAssignmentTitle({ data: { id, title } });
+      toast.success("Assignment name updated");
+      setIsTitleEditOpen(false);
+      await Promise.all([
+        refetchA(),
+        qc.invalidateQueries({ queryKey: ["assignment-timeline", id] }),
+        qc.invalidateQueries({ queryKey: ["client-assignments"] }),
+        invalidateAssignmentDashboards(qc),
+      ]);
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : "Failed to update assignment name");
+    } finally {
+      setTitleUpdating(false);
     }
   }
 
@@ -537,6 +569,17 @@ function AssignmentDetailPage() {
             </div>
           </div>
           <div className="flex items-center gap-2">
+            <Button
+              variant="outline"
+              className="rounded-full"
+              onClick={() => {
+                setTitleDraft(a.title);
+                setIsTitleEditOpen(true);
+              }}
+            >
+              <Pencil className="mr-1.5 size-4" />
+              Edit assignment
+            </Button>
             <Select value={a.status} onValueChange={updateStatus}>
               <SelectTrigger className="h-10 w-[160px] rounded-full">
                 <SelectValue />
@@ -728,6 +771,56 @@ function AssignmentDetailPage() {
           <InternalNotes initial={a.internal_notes ?? ""} onSave={saveNotes} />
         </TabsContent>
       </Tabs>
+
+      <Dialog
+        open={isTitleEditOpen}
+        onOpenChange={(open) => {
+          if (titleUpdating) return;
+          setIsTitleEditOpen(open);
+          if (open) setTitleDraft(a.title);
+        }}
+      >
+        <DialogContent className="rounded-2xl sm:max-w-md">
+          <DialogHeader>
+            <DialogTitle>Edit assignment</DialogTitle>
+          </DialogHeader>
+          <form onSubmit={saveAssignmentTitle} className="space-y-4">
+            <div className="space-y-2">
+              <Label htmlFor="assignment-title">Assignment name</Label>
+              <Input
+                id="assignment-title"
+                value={titleDraft}
+                onChange={(event) => setTitleDraft(event.target.value)}
+                maxLength={200}
+                required
+                disabled={titleUpdating}
+                autoFocus
+              />
+            </div>
+            <div className="flex justify-end gap-2">
+              <Button
+                type="button"
+                variant="outline"
+                onClick={() => setIsTitleEditOpen(false)}
+                disabled={titleUpdating}
+              >
+                Cancel
+              </Button>
+              <Button
+                type="submit"
+                disabled={titleUpdating || !titleDraft.trim() || titleDraft.trim() === a.title}
+              >
+                {titleUpdating ? (
+                  <Loader2 className="mr-1.5 size-4 animate-spin" />
+                ) : (
+                  <Save className="mr-1.5 size-4" />
+                )}
+                Save changes
+              </Button>
+            </div>
+          </form>
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }
