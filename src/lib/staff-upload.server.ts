@@ -1,11 +1,7 @@
 import { z } from "zod";
 import { supabase } from "@/lib/supabase.server";
 import * as storage from "@/lib/storage.server";
-import {
-  MAX_CHAT_FILE_SIZE,
-  MAX_STANDARD_FILE_SIZE,
-  SUPABASE_SAFE_FILE_SIZE,
-} from "@/lib/chat-limits";
+import { MAX_CHAT_FILE_SIZE, MAX_STANDARD_FILE_SIZE } from "@/lib/chat-limits";
 
 const baseSchema = z.object({
   assignmentId: z.string().uuid(),
@@ -114,8 +110,7 @@ export async function handleStaffDirectUpload(request: Request) {
     );
 
     if (input.action === "prepare") {
-      const provider: storage.StorageProvider =
-        input.fileSize > SUPABASE_SAFE_FILE_SIZE ? "r2" : "supabase";
+      const provider = await storage.selectUploadProvider(input.fileSize);
 
       const storagePath = storage.buildStoragePath(
         input.assignmentId,

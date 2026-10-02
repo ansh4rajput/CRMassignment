@@ -1,7 +1,6 @@
 import { createServerFn } from "@tanstack/react-start";
 
 const GIBIBYTE = 1024 ** 3;
-const SUPABASE_ALLOWANCE_BYTES = GIBIBYTE;
 const R2_FREE_ALLOWANCE_BYTES = 10 * GIBIBYTE;
 
 export interface StorageProviderUsage {
@@ -51,58 +50,21 @@ function usageResult({
   };
 }
 
-async function getSupabaseStorageUsage(): Promise<{ usedBytes: number; objectCount: number }> {
-  const { supabase, FILES_BUCKET } = await import("@/lib/supabase.server");
-  const folders = [""];
-  const visitedFolders = new Set<string>();
-  let usedBytes = 0;
-  let objectCount = 0;
-
-  while (folders.length > 0) {
-    const folder = folders.shift()!;
-    if (visitedFolders.has(folder)) continue;
-    visitedFolders.add(folder);
-
-    let offset = 0;
-    while (true) {
-      const { data, error } = await supabase.storage.from(FILES_BUCKET).list(folder, {
-        limit: 1000,
-        offset,
-        sortBy: { column: "name", order: "asc" },
-      });
-      if (error) throw error;
-
-      const entries = data ?? [];
-      for (const entry of entries) {
-        const metadata = entry.metadata as { size?: number | string } | null;
-        if (!entry.id && !metadata) {
-          folders.push(folder ? `${folder}/${entry.name}` : entry.name);
-          continue;
-        }
-
-        const size = Number(metadata?.size ?? 0);
-        if (Number.isFinite(size) && size > 0) usedBytes += size;
-        objectCount += 1;
-      }
-
-      if (entries.length < 1000) break;
-      offset += entries.length;
-    }
-  }
-
-  return { usedBytes, objectCount };
-}
-
 export const getStorageUsageSummary = createServerFn({ method: "GET" }).handler(
   async (): Promise<StorageUsageSummary> => {
-    const [{ requireStaffUser }, { getR2StorageUsage }] = await Promise.all([
+    const [
+      { requireStaffUser },
+      { getR2StorageUsage },
+      { getSupabaseStorageUsage, SUPABASE_STORAGE_ALLOWANCE_BYTES },
+    ] = await Promise.all([
       import("@/lib/auth-middleware.server"),
       import("@/lib/r2.server"),
+      import("@/lib/supabase-storage-usage.server"),
     ]);
     await requireStaffUser();
 
     const [supabaseResult, r2Result] = await Promise.allSettled([
-      getSupabaseStorageUsage(),
+      getSupabaseStorageUsage({ fresh: true }),
       getR2StorageUsage(),
     ]);
 
@@ -110,7 +72,7 @@ export const getStorageUsageSummary = createServerFn({ method: "GET" }).handler(
       supabase: usageResult({
         provider: "supabase",
         label: "Supabase",
-        allowanceBytes: SUPABASE_ALLOWANCE_BYTES,
+        allowanceBytes: SUPABASE_STORAGE_ALLOWANCE_BYTES,
         note: "1 GB included storage allowance",
         result: supabaseResult,
       }),
