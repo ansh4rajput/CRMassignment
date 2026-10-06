@@ -10,12 +10,15 @@ import { AssignmentListDialog } from "./assignment-list-dialog";
 import {
   AlertCircle,
   CalendarDays,
+  ChevronDown,
   ChevronLeft,
   ChevronRight,
+  ChevronUp,
   CircleDollarSign,
   Clock3,
   FileUp,
   Filter,
+  HardDrive,
   ListTodo,
   MessageSquare,
   RefreshCw,
@@ -149,6 +152,7 @@ export function AdminDashboardPage() {
   const navigate = useNavigate();
   const { filters, update } = useAdminDashboardFilters();
   const [drawer, setDrawer] = useState<Drawer>(null);
+  const [storageOpen, setStorageOpen] = useState(false);
   const [rankingMonth, setRankingMonth] = useState(dashboardMonth);
   const [rankingMetric, setRankingMetric] = useState<"completed" | "assigned">("completed");
   const [activeModal, setActiveModal] = useState<"active" | "due-today" | "overdue" | null>(null);
@@ -316,8 +320,37 @@ export function AdminDashboardPage() {
           </p>
         </div>
         <div className="flex w-full flex-col items-stretch gap-2 sm:w-auto sm:items-end sm:self-end">
-          <StorageUsageIndicators />
+          <div
+            id="dashboard-storage-usage"
+            className={cn(
+              "grid transition-[grid-template-rows,opacity] duration-200 sm:block sm:opacity-100",
+              storageOpen ? "grid-rows-[1fr] opacity-100" : "grid-rows-[0fr] opacity-0",
+            )}
+          >
+            <div className="min-h-0 overflow-hidden sm:overflow-visible">
+              <StorageUsageIndicators />
+            </div>
+          </div>
           <div className="flex items-center justify-end gap-2">
+            <Button
+              type="button"
+              variant={storageOpen ? "secondary" : "outline"}
+              size="sm"
+              className="gap-1 rounded-xl px-2 sm:hidden min-[380px]:px-3"
+              aria-controls="dashboard-storage-usage"
+              aria-expanded={storageOpen}
+              title={storageOpen ? "Hide storage usage" : "Show storage usage"}
+              onClick={() => setStorageOpen((open) => !open)}
+            >
+              <HardDrive className="size-4" />
+              <span className="hidden min-[380px]:inline">Storage</span>
+              {storageOpen ? (
+                <ChevronUp className="size-3.5" />
+              ) : (
+                <ChevronDown className="size-3.5" />
+              )}
+              <span className="sr-only">{storageOpen ? "Hide" : "Show"} storage usage</span>
+            </Button>
             <ReportingPeriodPicker filters={filters} onChange={update} />
             <MessageInboxMenu />
             <ThemeMenu />
