@@ -191,7 +191,7 @@ export function PartnerDetailsDialog({
       <Dialog open={open} onOpenChange={handleOpenChange}>
         <DialogContent className="max-h-[92dvh] overflow-hidden p-0 sm:max-w-5xl">
           <div className="flex max-h-[92dvh] flex-col">
-            <DialogHeader className="border-b px-4 py-4 text-left sm:px-6 sm:py-5">
+            <DialogHeader className="border-b px-6 py-5 text-left">
               {selectedClient ? (
                 <div className="space-y-3">
                   <Button
@@ -223,7 +223,7 @@ export function PartnerDetailsDialog({
               )}
             </DialogHeader>
 
-            <div className="overflow-y-auto px-4 py-4 sm:px-6 sm:py-5">
+            <div className="overflow-y-auto px-6 py-5">
               {details.isLoading ? (
                 <div className="grid min-h-72 place-items-center">
                   <Loader2 className="size-6 animate-spin text-muted-foreground" />
@@ -307,108 +307,62 @@ export function PartnerDetailsDialog({
                         </p>
                       </div>
                     ) : (
-                      <>
-                        <div className="divide-y rounded-2xl border md:hidden">
-                          {detailData.clients.map((client) => (
-                            <article key={client.id} className="space-y-3 p-4">
-                              <div className="flex items-center justify-between gap-3">
-                                <div className="min-w-0">
-                                  <h4 className="truncate text-sm font-semibold">{client.name}</h4>
-                                  <p className="mt-1 text-xs text-muted-foreground">
-                                    {client.assignmentCount} assignment
-                                    {client.assignmentCount === 1 ? "" : "s"}
-                                  </p>
-                                </div>
-                                <span className="inline-flex min-w-8 justify-center rounded-full bg-muted px-2.5 py-1 text-xs font-semibold">
-                                  {client.assignmentCount}
-                                </span>
-                              </div>
-                              <div className="grid grid-cols-2 gap-2">
-                                <Button
-                                  type="button"
-                                  variant="outline"
-                                  size="sm"
-                                  className="gap-1.5 rounded-full"
-                                  onClick={() => setSelectedClient(client)}
-                                >
-                                  <BriefcaseBusiness className="size-3.5" /> Assignments
-                                </Button>
-                                <Button
-                                  type="button"
-                                  variant="ghost"
-                                  size="sm"
-                                  className="gap-1.5 rounded-full text-destructive hover:bg-destructive/10 hover:text-destructive"
-                                  onClick={() =>
-                                    setRemovalTarget({
-                                      kind: "client",
-                                      id: client.id,
-                                      label: client.name,
-                                    })
-                                  }
-                                >
-                                  <Trash2 className="size-3.5" /> Remove
-                                </Button>
-                              </div>
-                            </article>
-                          ))}
-                        </div>
-                        <div className="hidden overflow-x-auto rounded-2xl border md:block">
-                          <table className="w-full min-w-[720px] text-sm">
-                            <thead className="bg-muted/50 text-left text-xs uppercase tracking-wide text-muted-foreground">
-                              <tr>
-                                <th className="px-4 py-3 font-medium">Client Name</th>
-                                <th className="px-4 py-3 text-center font-medium">
-                                  No. of Assignments
-                                </th>
-                                <th className="px-4 py-3 font-medium">Assignments</th>
-                                <th className="px-4 py-3 text-right font-medium">Action</th>
+                      <div className="overflow-x-auto rounded-2xl border">
+                        <table className="w-full min-w-[720px] text-sm">
+                          <thead className="bg-muted/50 text-left text-xs uppercase tracking-wide text-muted-foreground">
+                            <tr>
+                              <th className="px-4 py-3 font-medium">Client Name</th>
+                              <th className="px-4 py-3 text-center font-medium">
+                                No. of Assignments
+                              </th>
+                              <th className="px-4 py-3 font-medium">Assignments</th>
+                              <th className="px-4 py-3 text-right font-medium">Action</th>
+                            </tr>
+                          </thead>
+                          <tbody className="divide-y">
+                            {detailData.clients.map((client) => (
+                              <tr key={client.id} className="hover:bg-muted/20">
+                                <td className="px-4 py-4">
+                                  <div className="font-medium">{client.name}</div>
+                                </td>
+                                <td className="px-4 py-4 text-center">
+                                  <span className="inline-flex min-w-8 justify-center rounded-full bg-muted px-2.5 py-1 text-xs font-semibold">
+                                    {client.assignmentCount}
+                                  </span>
+                                </td>
+                                <td className="px-4 py-4">
+                                  <Button
+                                    type="button"
+                                    variant="outline"
+                                    size="sm"
+                                    className="gap-2 rounded-full"
+                                    onClick={() => setSelectedClient(client)}
+                                  >
+                                    <BriefcaseBusiness className="size-3.5" /> View Assignments
+                                  </Button>
+                                </td>
+                                <td className="px-4 py-4 text-right">
+                                  <Button
+                                    type="button"
+                                    variant="ghost"
+                                    size="sm"
+                                    className="gap-2 rounded-full text-destructive hover:bg-destructive/10 hover:text-destructive"
+                                    onClick={() =>
+                                      setRemovalTarget({
+                                        kind: "client",
+                                        id: client.id,
+                                        label: client.name,
+                                      })
+                                    }
+                                  >
+                                    <Trash2 className="size-3.5" /> Remove
+                                  </Button>
+                                </td>
                               </tr>
-                            </thead>
-                            <tbody className="divide-y">
-                              {detailData.clients.map((client) => (
-                                <tr key={client.id} className="hover:bg-muted/20">
-                                  <td className="px-4 py-4">
-                                    <div className="font-medium">{client.name}</div>
-                                  </td>
-                                  <td className="px-4 py-4 text-center">
-                                    <span className="inline-flex min-w-8 justify-center rounded-full bg-muted px-2.5 py-1 text-xs font-semibold">
-                                      {client.assignmentCount}
-                                    </span>
-                                  </td>
-                                  <td className="px-4 py-4">
-                                    <Button
-                                      type="button"
-                                      variant="outline"
-                                      size="sm"
-                                      className="gap-2 rounded-full"
-                                      onClick={() => setSelectedClient(client)}
-                                    >
-                                      <BriefcaseBusiness className="size-3.5" /> View Assignments
-                                    </Button>
-                                  </td>
-                                  <td className="px-4 py-4 text-right">
-                                    <Button
-                                      type="button"
-                                      variant="ghost"
-                                      size="sm"
-                                      className="gap-2 rounded-full text-destructive hover:bg-destructive/10 hover:text-destructive"
-                                      onClick={() =>
-                                        setRemovalTarget({
-                                          kind: "client",
-                                          id: client.id,
-                                          label: client.name,
-                                        })
-                                      }
-                                    >
-                                      <Trash2 className="size-3.5" /> Remove
-                                    </Button>
-                                  </td>
-                                </tr>
-                              ))}
-                            </tbody>
-                          </table>
-                        </div>
-                      </>
+                            ))}
+                          </tbody>
+                        </table>
+                      </div>
                     )}
                   </section>
                 </div>
@@ -523,100 +477,7 @@ function AssignmentView({
         </span>
       </div>
 
-      <div className="divide-y rounded-2xl border md:hidden">
-        {rows.map((assignment) => {
-          const isEditing = editingAssignmentId === assignment.id;
-          return (
-            <article key={assignment.id} className="space-y-3 p-4">
-              <div className="flex items-start justify-between gap-3">
-                <div className="min-w-0">
-                  <h4 className="line-clamp-2 text-sm font-semibold">{assignment.title}</h4>
-                  <p className="mt-1 text-xs capitalize text-muted-foreground">
-                    {String(assignment.status).replaceAll("_", " ")}
-                  </p>
-                </div>
-                <span className="shrink-0 text-sm font-semibold">
-                  {assignment.price == null
-                    ? "No price"
-                    : formatPrice(assignment.price, assignment.currency)}
-                </span>
-              </div>
-              <div className="flex items-center justify-between gap-3 rounded-xl bg-muted/40 p-3">
-                <span className="text-xs text-muted-foreground">Commission</span>
-                {isEditing ? (
-                  <div className="flex items-center gap-2">
-                    <Input
-                      type="number"
-                      min="0"
-                      max="100"
-                      step="0.01"
-                      value={rateDraft}
-                      onChange={(event) => onRateDraftChange(event.target.value)}
-                      className="h-9 w-24"
-                      aria-label={`Commission rate for ${assignment.title}`}
-                    />
-                    <span className="text-muted-foreground">%</span>
-                  </div>
-                ) : (
-                  <span className="rounded-full bg-violet-50 px-2.5 py-1 text-xs font-semibold text-violet-700">
-                    {assignment.commissionRate}%
-                  </span>
-                )}
-              </div>
-              <div className="flex flex-wrap justify-end gap-1">
-                {isEditing ? (
-                  <>
-                    <Button
-                      type="button"
-                      size="sm"
-                      className="gap-1.5 rounded-full"
-                      disabled={savingRate}
-                      onClick={() => onSaveRate(assignment.id)}
-                    >
-                      {savingRate ? (
-                        <Loader2 className="size-3.5 animate-spin" />
-                      ) : (
-                        <Save className="size-3.5" />
-                      )}
-                      Save
-                    </Button>
-                    <Button
-                      type="button"
-                      variant="ghost"
-                      size="sm"
-                      className="gap-1.5 rounded-full"
-                      disabled={savingRate}
-                      onClick={onCancelEditing}
-                    >
-                      <X className="size-3.5" /> Cancel
-                    </Button>
-                  </>
-                ) : (
-                  <Button
-                    type="button"
-                    variant="outline"
-                    size="sm"
-                    className="gap-1.5 rounded-full"
-                    onClick={() => onStartEditing(assignment.id, assignment.commissionRate)}
-                  >
-                    <Pencil className="size-3.5" /> Edit rate
-                  </Button>
-                )}
-                <Button
-                  type="button"
-                  variant="ghost"
-                  size="sm"
-                  className="gap-1.5 rounded-full text-destructive hover:bg-destructive/10 hover:text-destructive"
-                  onClick={() => onRemove(assignment.id, assignment.title)}
-                >
-                  <Trash2 className="size-3.5" /> Remove
-                </Button>
-              </div>
-            </article>
-          );
-        })}
-      </div>
-      <div className="hidden overflow-x-auto rounded-2xl border md:block">
+      <div className="overflow-x-auto rounded-2xl border">
         <table className="w-full min-w-[760px] text-sm">
           <thead className="bg-muted/50 text-left text-xs uppercase tracking-wide text-muted-foreground">
             <tr>

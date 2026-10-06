@@ -11,13 +11,6 @@ import {
   putR2Object,
   readR2Object,
 } from "./r2.server.ts";
-import { SUPABASE_SAFE_FILE_SIZE } from "./chat-limits.ts";
-import {
-  getSupabaseStorageUsage,
-  invalidateSupabaseStorageUsageCache,
-  reserveSupabaseStorageBytes,
-  SUPABASE_STORAGE_SWITCH_BYTES,
-} from "./supabase-storage-usage.server.ts";
 
 export type StorageProvider = "supabase" | "r2";
 export type BrowserUploadMode = "supabase-form" | "raw-put";
@@ -36,23 +29,6 @@ export function getProviderObjectPath(storagePath: string): string {
   return storagePath.startsWith(R2_PATH_PREFIX)
     ? storagePath.slice(R2_PATH_PREFIX.length)
     : storagePath;
-}
-
-export async function selectUploadProvider(fileSize: number): Promise<StorageProvider> {
-  if (fileSize > SUPABASE_SAFE_FILE_SIZE) return "r2";
-
-  try {
-    const { usedBytes } = await getSupabaseStorageUsage();
-    const projectedUsage = usedBytes + fileSize;
-
-    if (projectedUsage >= SUPABASE_STORAGE_SWITCH_BYTES) return "r2";
-
-    reserveSupabaseStorageBytes(fileSize);
-    return "supabase";
-  } catch (error) {
-    console.error("Unable to check Supabase storage usage; routing upload to R2:", error);
-    return "r2";
-  }
 }
 
 export function buildStoragePath(
@@ -90,7 +66,6 @@ export async function saveFile(
     upsert: false,
   });
   if (error) throw error;
-  invalidateSupabaseStorageUsageCache();
 }
 
 export async function createSignedUploadUrl(
@@ -173,7 +148,6 @@ export async function deleteFiles(storagePaths: string[]): Promise<void> {
   if (supabasePaths.length > 0) {
     const { error } = await supabase.storage.from(FILES_BUCKET).remove(supabasePaths);
     if (error) throw error;
-    invalidateSupabaseStorageUsageCache();
   }
 
   if (r2Keys.length > 0) {

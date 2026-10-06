@@ -16,7 +16,7 @@ function AuthedLayout() {
   const { user } = Route.useRouteContext();
 
   return (
-    <AppShell userEmail={user?.email ?? null} userId={user?.id ?? null}>
+    <AppShell userEmail={user?.email ?? null}>
       <Outlet />
     </AppShell>
   );

@@ -209,39 +209,6 @@
   --sidebar-ring: oklch(0.7 0.21 295);
 }
 
-.theme-custom {
-  --background: var(--custom-background);
-  --foreground: var(--custom-foreground);
-  --card: var(--custom-card);
-  --card-foreground: var(--custom-foreground);
-  --popover: var(--custom-card);
-  --popover-foreground: var(--custom-foreground);
-  --primary: var(--custom-primary);
-  --primary-foreground: var(--custom-primary-foreground);
-  --secondary: color-mix(in srgb, var(--custom-card) 88%, var(--custom-foreground));
-  --secondary-foreground: var(--custom-foreground);
-  --muted: color-mix(in srgb, var(--custom-card) 88%, var(--custom-foreground));
-  --muted-foreground: color-mix(in srgb, var(--custom-foreground) 66%, var(--custom-background));
-  --accent: color-mix(in srgb, var(--custom-card) 82%, var(--custom-primary));
-  --accent-foreground: var(--custom-foreground);
-  --border: color-mix(in srgb, var(--custom-foreground) 18%, transparent);
-  --input: color-mix(in srgb, var(--custom-foreground) 22%, transparent);
-  --ring: var(--custom-primary);
-  --chart-1: var(--custom-primary);
-  --chart-2: color-mix(in srgb, var(--custom-primary) 62%, #10b981);
-  --chart-3: color-mix(in srgb, var(--custom-primary) 58%, #f59e0b);
-  --chart-4: color-mix(in srgb, var(--custom-primary) 54%, #ef4444);
-  --chart-5: color-mix(in srgb, var(--custom-primary) 65%, #ec4899);
-  --sidebar: var(--custom-sidebar);
-  --sidebar-foreground: var(--custom-sidebar-foreground);
-  --sidebar-primary: var(--custom-primary);
-  --sidebar-primary-foreground: var(--custom-primary-foreground);
-  --sidebar-accent: color-mix(in srgb, var(--custom-sidebar) 82%, var(--custom-primary));
-  --sidebar-accent-foreground: var(--custom-sidebar-foreground);
-  --sidebar-border: color-mix(in srgb, var(--custom-sidebar-foreground) 18%, transparent);
-  --sidebar-ring: var(--custom-primary);
-}
-
 @layer base {
   * {
     border-color: var(--color-border);

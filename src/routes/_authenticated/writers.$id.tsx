@@ -91,17 +91,13 @@ function WriterDetailPage() {
             </div>
           </div>
 
-          <div className="grid w-full grid-cols-2 gap-2 sm:flex sm:w-auto sm:flex-wrap">
-            <Button
-              variant="outline"
-              className="w-full rounded-full sm:w-auto"
-              onClick={() => setIsEditOpen(true)}
-            >
+          <div className="flex flex-wrap gap-2">
+            <Button variant="outline" className="rounded-full" onClick={() => setIsEditOpen(true)}>
               <Pencil className="mr-2 size-4" /> Edit writer
             </Button>
             <Button
               variant="outline"
-              className="w-full rounded-full sm:w-auto"
+              className="rounded-full"
               disabled={saving}
               onClick={async () => {
                 setSaving(true);

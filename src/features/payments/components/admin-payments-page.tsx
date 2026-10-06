@@ -328,9 +328,9 @@ export function AdminPaymentsPage() {
           </p>
         </div>
 
-        <div className="flex w-full flex-wrap gap-2 xl:w-auto">
+        <div className="flex flex-wrap gap-2">
           <Select value={month} onValueChange={setMonth}>
-            <SelectTrigger className="w-full rounded-xl sm:w-48">
+            <SelectTrigger className="w-48 rounded-xl">
               <CalendarDays className="size-4 text-muted-foreground" />
               <SelectValue />
             </SelectTrigger>
@@ -343,7 +343,7 @@ export function AdminPaymentsPage() {
               ))}
             </SelectContent>
           </Select>
-          <div className="flex w-full rounded-xl border bg-muted/30 p-1 sm:w-auto">
+          <div className="flex rounded-xl border bg-muted/30 p-1">
             <ViewButton active={mode === "table"} onClick={() => setMode("table")}>
               <Table2 className="size-4" /> Table
             </ViewButton>
@@ -351,7 +351,7 @@ export function AdminPaymentsPage() {
               <BarChart3 className="size-4" /> Graph
             </ViewButton>
           </div>
-          <Button className="w-full sm:w-auto" onClick={() => setScheduleOpen(true)}>
+          <Button onClick={() => setScheduleOpen(true)}>
             <CalendarPlus2 className="size-4" /> Schedule payment
           </Button>
         </div>
@@ -374,7 +374,7 @@ export function AdminPaymentsPage() {
         <CurrencySummaryCards items={summaries} />
       )}
 
-      <section className="card-soft p-3 sm:p-4">
+      <section className="card-soft p-4">
         <PaymentFilters
           search={search}
           onSearchChange={setSearch}
@@ -500,7 +500,7 @@ function ViewButton({
       type="button"
       onClick={onClick}
       className={cn(
-        "flex flex-1 items-center justify-center gap-1.5 rounded-lg px-3 py-1.5 text-sm font-medium transition-colors sm:flex-none",
+        "flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-sm font-medium transition-colors",
         active ? "bg-background text-foreground shadow-sm" : "text-muted-foreground",
       )}
     >
@@ -681,190 +681,90 @@ function AssignmentPaymentTable({
 }) {
   if (!items.length) return <Empty text="No assignments match this view and its filters." />;
   return (
-    <>
-      <div className="divide-y divide-border md:hidden">
-        {items.map((item) => (
-          <article
-            key={item.assignmentId}
-            className={cn("space-y-3 p-4", item.assignmentStatus === "cancelled" && "opacity-55")}
-          >
-            <div className="flex items-start justify-between gap-3">
-              <div className="min-w-0">
-                <Link
-                  to="/assignments/$id"
-                  params={{ id: item.assignmentId }}
-                  search={{ tab: "payments" }}
-                  className="line-clamp-2 text-sm font-semibold"
-                >
-                  {item.title}
-                </Link>
-                <p className="mt-1 text-xs text-muted-foreground">
-                  {item.clientName} · Due {formatDate(item.deadline)}
-                </p>
-              </div>
-              <Badge
-                variant="outline"
-                className={cn("shrink-0", paymentBadgeClass(item.paymentStatus))}
-              >
-                {statusLabel(item.paymentStatus)}
-              </Badge>
-            </div>
-            <div className="grid grid-cols-3 gap-2 rounded-xl bg-muted/40 p-3 text-center">
-              <SummaryValue
-                label="Total"
-                value={item.total == null ? "Not set" : formatPrice(item.total, item.currency)}
-              />
-              <SummaryValue
-                label="Paid"
-                value={formatPrice(item.paid, item.currency)}
-                tone="green"
-              />
-              <SummaryValue
-                label="Remaining"
-                value={item.total == null ? "—" : formatPrice(item.remaining, item.currency)}
-                tone={item.remaining > 0 ? "red" : undefined}
-              />
-            </div>
-            {item.total == null && item.assignmentStatus === "completed" && (
-              <Badge
-                variant="outline"
-                className="border-amber-500/30 bg-amber-500/10 text-amber-700 dark:text-amber-300"
-              >
-                Completed · Pricing required
-              </Badge>
-            )}
-            <div className="flex gap-2">
-              {item.total == null && item.assignmentStatus !== "cancelled" ? (
-                <Button
-                  className="flex-1"
-                  size="sm"
-                  variant="outline"
-                  onClick={() => onSetPrice(item)}
-                >
-                  <Tags className="size-3.5" /> Set price
-                </Button>
-              ) : item.remaining > 0 && item.assignmentStatus !== "cancelled" ? (
-                <Button
-                  className="flex-1"
-                  size="sm"
-                  variant="outline"
-                  onClick={() => onRecord(item)}
-                >
-                  Record payment
-                </Button>
-              ) : (
-                <Button asChild className="flex-1" size="sm" variant="outline">
-                  <Link
-                    to="/assignments/$id"
-                    params={{ id: item.assignmentId }}
-                    search={{ tab: "payments" }}
-                  >
-                    View assignment
-                  </Link>
-                </Button>
-              )}
-              <Button asChild variant="ghost" size="icon" className="shrink-0">
-                <Link
-                  to="/assignments/$id"
-                  params={{ id: item.assignmentId }}
-                  search={{ tab: "payments" }}
-                  aria-label={`Open ${item.title}`}
-                >
-                  <ExternalLink className="size-4" />
-                </Link>
-              </Button>
-            </div>
-          </article>
-        ))}
-      </div>
-      <div className="hidden overflow-x-auto md:block">
-        <Table>
-          <TableHeader>
-            <TableRow>
-              <TableHead className="min-w-72 pl-5">Assignment</TableHead>
-              <TableHead>Deadline</TableHead>
-              <TableHead className="text-right">Total</TableHead>
-              <TableHead className="text-right">Paid</TableHead>
-              <TableHead className="text-right">Remaining</TableHead>
-              <TableHead>Status</TableHead>
-              <TableHead className="pr-5 text-right">Actions</TableHead>
-            </TableRow>
-          </TableHeader>
-          <TableBody>
-            {items.map((item) => (
-              <TableRow
-                key={item.assignmentId}
-                className={cn(item.assignmentStatus === "cancelled" && "opacity-55")}
-              >
-                <TableCell className="pl-5">
-                  <div className="max-w-80 truncate font-medium">{item.title}</div>
-                  <div className="mt-1 flex flex-wrap gap-1.5 text-xs text-muted-foreground">
-                    <span>{item.clientName}</span>
-                    <span>·</span>
-                    <span>{STATUS_LABEL[item.assignmentStatus] ?? item.assignmentStatus}</span>
-                    {item.total == null && item.assignmentStatus === "completed" && (
-                      <Badge
-                        variant="outline"
-                        className="border-amber-500/30 bg-amber-500/10 text-amber-700 dark:text-amber-300"
-                      >
-                        Completed · Pricing required
-                      </Badge>
-                    )}
-                  </div>
-                </TableCell>
-                <TableCell>{formatDate(item.deadline)}</TableCell>
-                <TableCell className="text-right">
-                  {item.total == null ? (
-                    <span className="text-muted-foreground">Not decided</span>
-                  ) : (
-                    formatPrice(item.total, item.currency)
+    <div className="overflow-x-auto">
+      <Table>
+        <TableHeader>
+          <TableRow>
+            <TableHead className="min-w-72 pl-5">Assignment</TableHead>
+            <TableHead>Deadline</TableHead>
+            <TableHead className="text-right">Total</TableHead>
+            <TableHead className="text-right">Paid</TableHead>
+            <TableHead className="text-right">Remaining</TableHead>
+            <TableHead>Status</TableHead>
+            <TableHead className="pr-5 text-right">Actions</TableHead>
+          </TableRow>
+        </TableHeader>
+        <TableBody>
+          {items.map((item) => (
+            <TableRow
+              key={item.assignmentId}
+              className={cn(item.assignmentStatus === "cancelled" && "opacity-55")}
+            >
+              <TableCell className="pl-5">
+                <div className="max-w-80 truncate font-medium">{item.title}</div>
+                <div className="mt-1 flex flex-wrap gap-1.5 text-xs text-muted-foreground">
+                  <span>{item.clientName}</span>
+                  <span>·</span>
+                  <span>{STATUS_LABEL[item.assignmentStatus] ?? item.assignmentStatus}</span>
+                  {item.total == null && item.assignmentStatus === "completed" && (
+                    <Badge
+                      variant="outline"
+                      className="border-amber-500/30 bg-amber-500/10 text-amber-700 dark:text-amber-300"
+                    >
+                      Completed · Pricing required
+                    </Badge>
                   )}
-                </TableCell>
-                <TableCell className="text-right text-emerald-600">
-                  {formatPrice(item.paid, item.currency)}
-                </TableCell>
-                <TableCell
-                  className={cn(
-                    "text-right font-semibold",
-                    item.remaining > 0 && "text-destructive",
-                  )}
-                >
-                  {item.total == null ? "—" : formatPrice(item.remaining, item.currency)}
-                </TableCell>
-                <TableCell>
-                  <Badge variant="outline" className={paymentBadgeClass(item.paymentStatus)}>
-                    {statusLabel(item.paymentStatus)}
-                  </Badge>
-                </TableCell>
-                <TableCell className="pr-5">
-                  <div className="flex justify-end gap-1">
-                    {item.total == null && item.assignmentStatus !== "cancelled" ? (
-                      <Button size="sm" variant="outline" onClick={() => onSetPrice(item)}>
-                        <Tags className="size-3.5" /> Set price
-                      </Button>
-                    ) : item.remaining > 0 && item.assignmentStatus !== "cancelled" ? (
-                      <Button size="sm" variant="outline" onClick={() => onRecord(item)}>
-                        Record payment
-                      </Button>
-                    ) : null}
-                    <Button asChild variant="ghost" size="icon">
-                      <Link
-                        to="/assignments/$id"
-                        params={{ id: item.assignmentId }}
-                        search={{ tab: "payments" }}
-                        aria-label={`Open ${item.title}`}
-                      >
-                        <ExternalLink className="size-4" />
-                      </Link>
+                </div>
+              </TableCell>
+              <TableCell>{formatDate(item.deadline)}</TableCell>
+              <TableCell className="text-right">
+                {item.total == null ? (
+                  <span className="text-muted-foreground">Not decided</span>
+                ) : (
+                  formatPrice(item.total, item.currency)
+                )}
+              </TableCell>
+              <TableCell className="text-right text-emerald-600">
+                {formatPrice(item.paid, item.currency)}
+              </TableCell>
+              <TableCell
+                className={cn("text-right font-semibold", item.remaining > 0 && "text-destructive")}
+              >
+                {item.total == null ? "—" : formatPrice(item.remaining, item.currency)}
+              </TableCell>
+              <TableCell>
+                <Badge variant="outline" className={paymentBadgeClass(item.paymentStatus)}>
+                  {statusLabel(item.paymentStatus)}
+                </Badge>
+              </TableCell>
+              <TableCell className="pr-5">
+                <div className="flex justify-end gap-1">
+                  {item.total == null && item.assignmentStatus !== "cancelled" ? (
+                    <Button size="sm" variant="outline" onClick={() => onSetPrice(item)}>
+                      <Tags className="size-3.5" /> Set price
                     </Button>
-                  </div>
-                </TableCell>
-              </TableRow>
-            ))}
-          </TableBody>
-        </Table>
-      </div>
-    </>
+                  ) : item.remaining > 0 && item.assignmentStatus !== "cancelled" ? (
+                    <Button size="sm" variant="outline" onClick={() => onRecord(item)}>
+                      Record payment
+                    </Button>
+                  ) : null}
+                  <Button asChild variant="ghost" size="icon">
+                    <Link
+                      to="/assignments/$id"
+                      params={{ id: item.assignmentId }}
+                      search={{ tab: "payments" }}
+                      aria-label={`Open ${item.title}`}
+                    >
+                      <ExternalLink className="size-4" />
+                    </Link>
+                  </Button>
+                </div>
+              </TableCell>
+            </TableRow>
+          ))}
+        </TableBody>
+      </Table>
+    </div>
   );
 }
 
@@ -881,214 +781,119 @@ function UpcomingTable({
 }) {
   if (!items.length) return <Empty text="No scheduled payments match these filters." />;
   return (
-    <>
-      <div className="divide-y divide-border md:hidden">
-        {items.map((item) => (
-          <article key={item.scheduleId} className="space-y-3 p-4">
-            <div className="flex items-start justify-between gap-3">
-              <div className="min-w-0">
-                <h3 className="line-clamp-2 text-sm font-semibold">{item.title}</h3>
-                <p className="mt-1 text-xs text-muted-foreground">
-                  {item.clientName} · Expected {formatDate(item.dueDate)}
-                </p>
-              </div>
-              <Badge
-                variant="outline"
-                className={cn(
-                  "shrink-0",
-                  item.timingStatus === "overdue"
-                    ? "border-destructive/30 bg-destructive/10 text-destructive"
-                    : "border-primary/30 bg-primary/10 text-primary",
-                )}
-              >
-                {item.timingStatus === "overdue"
-                  ? "Overdue"
-                  : item.timingStatus === "due_today"
-                    ? "Due today"
-                    : "Upcoming"}
-              </Badge>
-            </div>
-            <div className="grid grid-cols-3 gap-2 rounded-xl bg-muted/40 p-3 text-center">
-              <SummaryValue label="Scheduled" value={formatPrice(item.amount, item.currency)} />
-              <SummaryValue
-                label="Received"
-                value={formatPrice(item.receivedAmount, item.currency)}
-                tone="green"
-              />
-              <SummaryValue
-                label="Remaining"
-                value={formatPrice(item.remaining, item.currency)}
-                tone="red"
-              />
-            </div>
-            <div className="grid grid-cols-3 gap-2">
-              <Button size="sm" variant="outline" onClick={() => onRecord(item)}>
-                Record
-              </Button>
-              <Button size="sm" variant="outline" onClick={() => onEdit(item)}>
-                Edit
-              </Button>
-              <Button
-                size="sm"
-                variant="ghost"
-                className="text-destructive"
-                onClick={() => onCancel(item)}
-              >
-                Cancel
-              </Button>
-            </div>
-          </article>
-        ))}
-      </div>
-      <div className="hidden overflow-x-auto md:block">
-        <Table>
-          <TableHeader>
-            <TableRow>
-              <TableHead className="min-w-72 pl-5">Assignment</TableHead>
-              <TableHead>Expected date</TableHead>
-              <TableHead className="text-right">Scheduled</TableHead>
-              <TableHead className="text-right">Received</TableHead>
-              <TableHead className="text-right">Remaining</TableHead>
-              <TableHead>Status</TableHead>
-              <TableHead className="pr-5 text-right">Actions</TableHead>
-            </TableRow>
-          </TableHeader>
-          <TableBody>
-            {items.map((item) => (
-              <TableRow key={item.scheduleId}>
-                <TableCell className="pl-5">
-                  <div className="max-w-80 truncate font-medium">{item.title}</div>
-                  <div className="mt-1 text-xs text-muted-foreground">{item.clientName}</div>
-                </TableCell>
-                <TableCell>{formatDate(item.dueDate)}</TableCell>
-                <TableCell className="text-right">
-                  {formatPrice(item.amount, item.currency)}
-                </TableCell>
-                <TableCell className="text-right text-emerald-600">
-                  {formatPrice(item.receivedAmount, item.currency)}
-                </TableCell>
-                <TableCell className="text-right font-semibold text-destructive">
-                  {formatPrice(item.remaining, item.currency)}
-                </TableCell>
-                <TableCell>
-                  <Badge
-                    variant="outline"
-                    className={
-                      item.timingStatus === "overdue"
-                        ? "border-destructive/30 bg-destructive/10 text-destructive"
-                        : "border-primary/30 bg-primary/10 text-primary"
-                    }
+    <div className="overflow-x-auto">
+      <Table>
+        <TableHeader>
+          <TableRow>
+            <TableHead className="min-w-72 pl-5">Assignment</TableHead>
+            <TableHead>Expected date</TableHead>
+            <TableHead className="text-right">Scheduled</TableHead>
+            <TableHead className="text-right">Received</TableHead>
+            <TableHead className="text-right">Remaining</TableHead>
+            <TableHead>Status</TableHead>
+            <TableHead className="pr-5 text-right">Actions</TableHead>
+          </TableRow>
+        </TableHeader>
+        <TableBody>
+          {items.map((item) => (
+            <TableRow key={item.scheduleId}>
+              <TableCell className="pl-5">
+                <div className="max-w-80 truncate font-medium">{item.title}</div>
+                <div className="mt-1 text-xs text-muted-foreground">{item.clientName}</div>
+              </TableCell>
+              <TableCell>{formatDate(item.dueDate)}</TableCell>
+              <TableCell className="text-right">
+                {formatPrice(item.amount, item.currency)}
+              </TableCell>
+              <TableCell className="text-right text-emerald-600">
+                {formatPrice(item.receivedAmount, item.currency)}
+              </TableCell>
+              <TableCell className="text-right font-semibold text-destructive">
+                {formatPrice(item.remaining, item.currency)}
+              </TableCell>
+              <TableCell>
+                <Badge
+                  variant="outline"
+                  className={
+                    item.timingStatus === "overdue"
+                      ? "border-destructive/30 bg-destructive/10 text-destructive"
+                      : "border-primary/30 bg-primary/10 text-primary"
+                  }
+                >
+                  {item.timingStatus === "overdue"
+                    ? "Overdue"
+                    : item.timingStatus === "due_today"
+                      ? "Due today"
+                      : "Upcoming"}
+                </Badge>
+              </TableCell>
+              <TableCell className="pr-5">
+                <div className="flex justify-end gap-1">
+                  <Button size="sm" variant="outline" onClick={() => onRecord(item)}>
+                    Record
+                  </Button>
+                  <Button size="sm" variant="ghost" onClick={() => onEdit(item)}>
+                    Edit
+                  </Button>
+                  <Button
+                    size="sm"
+                    variant="ghost"
+                    className="text-destructive"
+                    onClick={() => onCancel(item)}
                   >
-                    {item.timingStatus === "overdue"
-                      ? "Overdue"
-                      : item.timingStatus === "due_today"
-                        ? "Due today"
-                        : "Upcoming"}
-                  </Badge>
-                </TableCell>
-                <TableCell className="pr-5">
-                  <div className="flex justify-end gap-1">
-                    <Button size="sm" variant="outline" onClick={() => onRecord(item)}>
-                      Record
-                    </Button>
-                    <Button size="sm" variant="ghost" onClick={() => onEdit(item)}>
-                      Edit
-                    </Button>
-                    <Button
-                      size="sm"
-                      variant="ghost"
-                      className="text-destructive"
-                      onClick={() => onCancel(item)}
-                    >
-                      Cancel
-                    </Button>
-                  </div>
-                </TableCell>
-              </TableRow>
-            ))}
-          </TableBody>
-        </Table>
-      </div>
-    </>
+                    Cancel
+                  </Button>
+                </div>
+              </TableCell>
+            </TableRow>
+          ))}
+        </TableBody>
+      </Table>
+    </div>
   );
 }
 
 function HistoryTable({ items }: { items: CompletedPaymentItem[] }) {
   if (!items.length) return <Empty text="No received payments match these filters." />;
   return (
-    <>
-      <div className="divide-y divide-border md:hidden">
-        {items.map((item) => (
-          <article key={item.paymentId} className="space-y-3 p-4">
-            <div className="flex items-start justify-between gap-3">
-              <div className="min-w-0">
+    <div className="overflow-x-auto">
+      <Table>
+        <TableHeader>
+          <TableRow>
+            <TableHead className="min-w-72 pl-5">Assignment</TableHead>
+            <TableHead>Received</TableHead>
+            <TableHead>Recorded by</TableHead>
+            <TableHead>Note</TableHead>
+            <TableHead className="pr-5 text-right">Amount</TableHead>
+          </TableRow>
+        </TableHeader>
+        <TableBody>
+          {items.map((item) => (
+            <TableRow key={item.paymentId}>
+              <TableCell className="pl-5">
                 <Link
                   to="/assignments/$id"
                   params={{ id: item.assignmentId }}
                   search={{ tab: "payments" }}
-                  className="line-clamp-2 text-sm font-semibold"
+                  className="font-medium hover:underline"
                 >
                   {item.title}
                 </Link>
-                <p className="mt-1 text-xs text-muted-foreground">{item.clientName}</p>
-              </div>
-              <span className="shrink-0 text-sm font-semibold text-emerald-600">
+                <div className="mt-1 text-xs text-muted-foreground">{item.clientName}</div>
+              </TableCell>
+              <TableCell>{formatDate(item.receivedAt)}</TableCell>
+              <TableCell>{item.recordedBy}</TableCell>
+              <TableCell className="max-w-64 truncate text-muted-foreground">
+                {item.note || "—"}
+              </TableCell>
+              <TableCell className="pr-5 text-right font-semibold text-emerald-600">
                 {formatPrice(item.amount, item.currency)}
-              </span>
-            </div>
-            <dl className="grid grid-cols-2 gap-3 rounded-xl bg-muted/40 p-3 text-xs">
-              <div>
-                <dt className="text-muted-foreground">Received</dt>
-                <dd className="mt-0.5 font-medium">{formatDate(item.receivedAt)}</dd>
-              </div>
-              <div>
-                <dt className="text-muted-foreground">Recorded by</dt>
-                <dd className="mt-0.5 font-medium">{item.recordedBy}</dd>
-              </div>
-            </dl>
-            {item.note && <p className="text-xs text-muted-foreground">{item.note}</p>}
-          </article>
-        ))}
-      </div>
-      <div className="hidden overflow-x-auto md:block">
-        <Table>
-          <TableHeader>
-            <TableRow>
-              <TableHead className="min-w-72 pl-5">Assignment</TableHead>
-              <TableHead>Received</TableHead>
-              <TableHead>Recorded by</TableHead>
-              <TableHead>Note</TableHead>
-              <TableHead className="pr-5 text-right">Amount</TableHead>
+              </TableCell>
             </TableRow>
-          </TableHeader>
-          <TableBody>
-            {items.map((item) => (
-              <TableRow key={item.paymentId}>
-                <TableCell className="pl-5">
-                  <Link
-                    to="/assignments/$id"
-                    params={{ id: item.assignmentId }}
-                    search={{ tab: "payments" }}
-                    className="font-medium hover:underline"
-                  >
-                    {item.title}
-                  </Link>
-                  <div className="mt-1 text-xs text-muted-foreground">{item.clientName}</div>
-                </TableCell>
-                <TableCell>{formatDate(item.receivedAt)}</TableCell>
-                <TableCell>{item.recordedBy}</TableCell>
-                <TableCell className="max-w-64 truncate text-muted-foreground">
-                  {item.note || "—"}
-                </TableCell>
-                <TableCell className="pr-5 text-right font-semibold text-emerald-600">
-                  {formatPrice(item.amount, item.currency)}
-                </TableCell>
-              </TableRow>
-            ))}
-          </TableBody>
-        </Table>
-      </div>
-    </>
+          ))}
+        </TableBody>
+      </Table>
+    </div>
   );
 }
 

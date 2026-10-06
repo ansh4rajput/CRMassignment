@@ -115,7 +115,7 @@ export function WriterShell({
 
         <div className="flex items-center gap-2">
           <PortalMessageInboxMenu role="writer" token={token} />
-          <ThemeMenu role="writer" token={token} />
+          <ThemeMenu />
           <Button variant="ghost" size="sm" onClick={onLock}>
             <LockKeyhole className="size-4" />
           </Button>
@@ -125,7 +125,7 @@ export function WriterShell({
       <main className="md:pl-64">
         <div className="mx-auto hidden max-w-6xl items-center justify-end gap-2 px-8 pt-5 md:flex">
           <PortalMessageInboxMenu role="writer" token={token} />
-          <ThemeMenu role="writer" token={token} />
+          <ThemeMenu />
         </div>
         <div className="mx-auto max-w-6xl px-4 py-6 md:px-8 md:pb-10 md:pt-4">{children}</div>
       </main>
