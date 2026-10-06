@@ -20,8 +20,10 @@ function SettingsPage() {
       </div>
       <div className="card-soft space-y-4 p-5">
         <div>
-          <div className="text-xs font-medium uppercase tracking-wide text-muted-foreground">Signed in as</div>
-          <div className="mt-1 text-sm">{user?.email}</div>
+          <div className="text-xs font-medium uppercase tracking-wide text-muted-foreground">
+            Signed in as
+          </div>
+          <div className="mt-1 break-all text-sm">{user?.email}</div>
         </div>
         <Button
           variant="outline"
@@ -35,7 +37,9 @@ function SettingsPage() {
         </Button>
       </div>
       <div className="card-soft p-5 text-sm text-muted-foreground">
-        <div className="mb-1 text-xs font-medium uppercase tracking-wide text-muted-foreground">Coming soon</div>
+        <div className="mb-1 text-xs font-medium uppercase tracking-wide text-muted-foreground">
+          Coming soon
+        </div>
         Team roles, notifications, WhatsApp integration, payments, invoices.
       </div>
     </div>

@@ -315,9 +315,9 @@ export function AdminDashboardPage() {
             Overview of your assignment operations.
           </p>
         </div>
-        <div className="flex flex-col items-end gap-2 self-end">
+        <div className="flex w-full flex-col items-stretch gap-2 sm:w-auto sm:items-end sm:self-end">
           <StorageUsageIndicators />
-          <div className="flex items-center gap-2">
+          <div className="flex items-center justify-end gap-2">
             <ReportingPeriodPicker filters={filters} onChange={update} />
             <MessageInboxMenu />
             <ThemeMenu />
@@ -335,7 +335,7 @@ export function AdminDashboardPage() {
           </Button>
         </div>
       )}
-      <div className="grid grid-cols-2 gap-3 xl:grid-cols-4">
+      <div className="grid grid-cols-1 gap-3 min-[400px]:grid-cols-2 xl:grid-cols-4">
         <Kpi
           icon={ListTodo}
           tone="blue"
@@ -749,7 +749,7 @@ function Kpi({
   return (
     <div
       className={cn(
-        "card-soft flex items-center gap-3 p-4",
+        "card-soft flex min-h-24 items-center gap-3 p-4 min-[400px]:min-h-0",
         onClick && "cursor-pointer transition-shadow hover:shadow-[var(--shadow-elevated)]",
       )}
       onClick={onClick}

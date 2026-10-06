@@ -515,7 +515,7 @@ function ClientsPage() {
 
         <Dialog open={open} onOpenChange={setOpen}>
           <DialogTrigger asChild>
-            <Button className="h-10 rounded-full px-4">
+            <Button className="h-10 w-full rounded-full px-4 sm:w-auto">
               <Plus className="mr-1.5 size-4" />
               New Client
             </Button>

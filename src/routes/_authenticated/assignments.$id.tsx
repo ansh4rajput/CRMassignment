@@ -568,10 +568,10 @@ function AssignmentDetailPage() {
               )}
             </div>
           </div>
-          <div className="flex items-center gap-2">
+          <div className="grid w-full grid-cols-[1fr_1fr_auto] items-center gap-2 sm:flex sm:w-auto">
             <Button
               variant="outline"
-              className="rounded-full"
+              className="w-full rounded-full sm:w-auto"
               onClick={() => {
                 setTitleDraft(a.title);
                 setIsTitleEditOpen(true);
@@ -581,7 +581,7 @@ function AssignmentDetailPage() {
               Edit assignment
             </Button>
             <Select value={a.status} onValueChange={updateStatus}>
-              <SelectTrigger className="h-10 w-[160px] rounded-full">
+              <SelectTrigger className="h-10 w-full rounded-full sm:w-[160px]">
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>
@@ -610,7 +610,7 @@ function AssignmentDetailPage() {
           })
         }
       >
-        <TabsList className="w-full justify-start overflow-x-auto rounded-full bg-muted p-1 md:w-auto">
+        <TabsList className="w-full max-w-full justify-start overflow-x-auto rounded-full bg-muted p-1 [scrollbar-width:none] md:w-auto">
           <TabsTrigger value="overview" className="rounded-full">
             Overview
           </TabsTrigger>

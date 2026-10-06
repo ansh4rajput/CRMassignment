@@ -23,6 +23,7 @@ import {
 } from "@/features/partner-support/partner-admin.functions";
 import { PartnerDetailsDialog } from "@/features/partner-support/components/partner-details-dialog";
 import { CURRENCIES, type CurrencyCode } from "@/lib/format";
+import { cn } from "@/lib/utils";
 
 export const Route = createFileRoute("/_authenticated/partners/")({
   head: () => ({ meta: [{ title: "Commission Partners — Assignment CRM" }] }),
@@ -148,7 +149,7 @@ function PartnersPage() {
             </div>
           </div>
         </div>
-        <Button onClick={() => setCreateOpen(true)} className="gap-2 rounded-full">
+        <Button onClick={() => setCreateOpen(true)} className="w-full gap-2 rounded-full sm:w-auto">
           <Plus className="size-4" /> Add partner
         </Button>
       </div>
@@ -202,13 +203,18 @@ function PartnersPage() {
                   aria-label={`Toggle ${partner.name} access`}
                 />
               </div>
-              <div className="mt-4 flex items-center justify-between rounded-xl bg-muted/50 p-3 text-sm">
-                <span>
+              <div className="mt-4 grid grid-cols-3 gap-2 rounded-xl bg-muted/50 p-3 text-center text-xs sm:text-sm">
+                <span className="leading-snug">
                   {partner.clientIds.length} assigned client
                   {partner.clientIds.length === 1 ? "" : "s"}
                 </span>
-                <span>Starting {partner.defaultCommissionRate}%</span>
-                <span className={partner.isActive ? "text-emerald-700" : "text-muted-foreground"}>
+                <span className="leading-snug">Starting {partner.defaultCommissionRate}%</span>
+                <span
+                  className={cn(
+                    "leading-snug",
+                    partner.isActive ? "text-emerald-700" : "text-muted-foreground",
+                  )}
+                >
                   {partner.isActive ? "Active" : "Disabled"}
                 </span>
               </div>
