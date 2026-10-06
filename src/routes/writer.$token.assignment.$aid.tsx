@@ -1,9 +1,9 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
-import { useRef, useState } from "react";
+import { useCallback, useRef, useState } from "react";
 import { WriterSubmissions } from "@/components/writers/writer-submissions";
 import { ChatComplianceDialog } from "@/components/writers/chat-compliance-dialog";
 import type { ResolvedComplianceAnswers } from "@/components/writers/compliance-questions";
-import { useQuery } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { ArrowLeft, Calendar, LayoutDashboard, Loader2, WholeWord } from "lucide-react";
 import { toast } from "sonner";
@@ -27,6 +27,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Button } from "@/components/ui/button";
 import { formatDate } from "@/lib/format";
 import type { FileRow } from "@/lib/assignments.functions";
+import type { WriterPortalAssignment, WriterPortalHome } from "@/lib/writerFun/writers.types";
 import { uploadWriterFileDirect } from "@/lib/writer-direct-upload";
 import { PortalMessageInboxMenu } from "@/components/portal-message-inbox-menu";
 import { ThemeMenu } from "@/components/theme-menu";
@@ -50,6 +51,7 @@ function WriterAssignmentPage() {
   const { token, aid } = Route.useParams();
   const { tab: requestedTab } = Route.useSearch();
   const navigate = Route.useNavigate();
+  const queryClient = useQueryClient();
   const activeTab = requestedTab ?? "chat";
   const getAssignment = useServerFn(getWriterPortalAssignment);
   const getFileUrl = useServerFn(getWriterFileUrl);
@@ -148,13 +150,126 @@ function WriterAssignmentPage() {
     return result.url;
   }
 
-  async function markPrivateChatRead(messageIds: string[]) {
-    await markPrivateRead({ data: { token, assignmentId: aid, messageIds } });
-  }
+  const reduceAssignmentListUnread = useCallback(
+    (source: "admin" | "client", amount: number) => {
+      if (amount <= 0) return;
+      queryClient.setQueryData<WriterPortalHome>(["writer-portal", token], (current) => {
+        if (!current) return current;
+        return {
+          ...current,
+          assignments: current.assignments.map((assignment) => {
+            if (assignment.id !== aid) return assignment;
+            const adminUnread =
+              source === "admin"
+                ? Math.max(0, assignment.admin_unread_count - amount)
+                : assignment.admin_unread_count;
+            const clientUnread =
+              source === "client"
+                ? Math.max(0, assignment.client_unread_count - amount)
+                : assignment.client_unread_count;
+            return {
+              ...assignment,
+              admin_unread_count: adminUnread,
+              client_unread_count: clientUnread,
+              unread_count: adminUnread + clientUnread,
+            };
+          }),
+        };
+      });
+    },
+    [aid, queryClient, token],
+  );
 
-  async function markClientChatSeen(messageIds: string[]) {
-    await markClientChatSeenFn({ data: { token, assignmentId: aid, messageIds } });
-  }
+  const refreshWriterUnreadQueries = useCallback(() => {
+    void queryClient.invalidateQueries({ queryKey: ["writer-portal", token] });
+    void queryClient.invalidateQueries({
+      queryKey: ["writer", "portal-message-inbox", token],
+    });
+  }, [queryClient, token]);
+
+  const markPrivateChatRead = useCallback(
+    async (messageIds: string[]) => {
+      const selectedIds = new Set(messageIds);
+      const currentMessages =
+        queryClient.getQueryData<ChatMessage[]>(["writer-private-chat", token, aid]) ?? [];
+      const newlyReadCount = currentMessages.filter(
+        (message) =>
+          selectedIds.has(message.id) &&
+          message.sender_type === "staff" &&
+          !message.read_at &&
+          !message.deleted_at,
+      ).length;
+
+      try {
+        await markPrivateRead({ data: { token, assignmentId: aid, messageIds } });
+        const readAt = new Date().toISOString();
+        queryClient.setQueryData<ChatMessage[]>(["writer-private-chat", token, aid], (messages) =>
+          messages?.map((message) =>
+            selectedIds.has(message.id) && message.sender_type === "staff" && !message.read_at
+              ? { ...message, read_at: readAt }
+              : message,
+          ),
+        );
+        reduceAssignmentListUnread("admin", newlyReadCount);
+        refreshWriterUnreadQueries();
+      } catch {
+        toast.error("Could not update the Admin Chat unread status. Please try again.");
+      }
+    },
+    [
+      aid,
+      markPrivateRead,
+      queryClient,
+      reduceAssignmentListUnread,
+      refreshWriterUnreadQueries,
+      token,
+    ],
+  );
+
+  const markClientChatSeen = useCallback(
+    async (messageIds: string[]) => {
+      const selectedIds = new Set(messageIds);
+      const currentAssignment = queryClient.getQueryData<WriterPortalAssignment>([
+        "writer-assignment",
+        token,
+        aid,
+      ]);
+      const newlyReadCount = (currentAssignment?.messages ?? []).filter(
+        (message) => selectedIds.has(message.id) && !message.writer_seen_at && !message.deleted_at,
+      ).length;
+
+      try {
+        await markClientChatSeenFn({ data: { token, assignmentId: aid, messageIds } });
+        const seenAt = new Date().toISOString();
+        queryClient.setQueryData<WriterPortalAssignment>(
+          ["writer-assignment", token, aid],
+          (assignment) =>
+            assignment
+              ? {
+                  ...assignment,
+                  messages: assignment.messages.map((message) =>
+                    selectedIds.has(message.id) && !message.writer_seen_at
+                      ? { ...message, writer_seen_at: seenAt }
+                      : message,
+                  ),
+                }
+              : assignment,
+        );
+        reduceAssignmentListUnread("client", newlyReadCount);
+        refreshWriterUnreadQueries();
+      } catch {
+        toast.error("Could not update the Client Requirements unread status. Please try again.");
+      }
+    },
+    [
+      aid,
+      markClientChatSeenFn,
+      queryClient,
+      reduceAssignmentListUnread,
+      refreshWriterUnreadQueries,
+      token,
+    ],
+  );
 
   async function updateWriterStatus(status: "in_progress" | "draft_ready") {
     setStatusUpdating(true);

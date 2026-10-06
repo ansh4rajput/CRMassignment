@@ -24,10 +24,10 @@ export function WriterReadonlyChat({
 
   const pendingSeenIds = useRef<Set<string>>(new Set());
   const seenDebounceRef = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const observerRef = useRef<IntersectionObserver | null>(null);
 
   useEffect(() => {
-    if (!onMessagesSeen) return;
+    const container = scrollRef.current;
+    if (!onMessagesSeen || !container) return;
     const observer = new IntersectionObserver(
       (entries) => {
         for (const entry of entries) {
@@ -46,23 +46,16 @@ export function WriterReadonlyChat({
           }, 500);
         }
       },
-      { threshold: 0.6 },
+      { root: container, threshold: 0.1 },
     );
-    observerRef.current = observer;
+    const elements = container.querySelectorAll<HTMLElement>('[data-needs-seen="true"]');
+    elements.forEach((element) => observer.observe(element));
+
     return () => {
       observer.disconnect();
       if (seenDebounceRef.current) clearTimeout(seenDebounceRef.current);
     };
-  }, [onMessagesSeen]);
-
-  useEffect(() => {
-    const observer = observerRef.current;
-    const container = scrollRef.current;
-    if (!observer || !container) return;
-    const elements = container.querySelectorAll<HTMLElement>('[data-needs-seen="true"]');
-    elements.forEach((el) => observer.observe(el));
-    return () => elements.forEach((el) => observer.unobserve(el));
-  }, [messages]);
+  }, [messages, onMessagesSeen]);
 
   return (
     <div
@@ -93,7 +86,9 @@ export function WriterReadonlyChat({
                 <div
                   key={message.id}
                   data-message-id={message.id}
-                  data-needs-seen={!message.writer_seen_at ? "true" : "false"}
+                  data-needs-seen={
+                    !message.writer_seen_at && !message.deleted_at ? "true" : "false"
+                  }
                   className={cn("flex", fromStaff ? "justify-end" : "justify-start")}
                 >
                   <div

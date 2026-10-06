@@ -215,10 +215,10 @@ export function ChatPanel({
   // Read receipts: observe incoming, unread message bubbles and report them once they're actually visible.
   const pendingReadIds = useRef<Set<string>>(new Set());
   const readDebounceRef = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const observerRef = useRef<IntersectionObserver | null>(null);
 
   useEffect(() => {
-    if (!onMessagesRead) return;
+    const container = scrollRef.current;
+    if (!onMessagesRead || !container) return;
     const observer = new IntersectionObserver(
       (entries) => {
         for (const entry of entries) {
@@ -237,23 +237,16 @@ export function ChatPanel({
           }, 500);
         }
       },
-      { threshold: 0.6 },
+      { root: container, threshold: 0.1 },
     );
-    observerRef.current = observer;
+    const elements = container.querySelectorAll<HTMLElement>('[data-needs-read="true"]');
+    elements.forEach((element) => observer.observe(element));
+
     return () => {
       observer.disconnect();
       if (readDebounceRef.current) clearTimeout(readDebounceRef.current);
     };
-  }, [onMessagesRead]);
-
-  useEffect(() => {
-    const observer = observerRef.current;
-    const container = scrollRef.current;
-    if (!observer || !container) return;
-    const elements = container.querySelectorAll<HTMLElement>('[data-needs-read="true"]');
-    elements.forEach((el) => observer.observe(el));
-    return () => elements.forEach((el) => observer.unobserve(el));
-  }, [messages]);
+  }, [messages, onMessagesRead]);
 
   async function onSend() {
     const body = text.trim();
