@@ -10,7 +10,6 @@ import {
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { PushNotificationManager } from "@/components/push-notification-manager";
-import { ThemeMenu } from "@/components/theme-menu";
 import { cn } from "@/lib/utils";
 
 export function PartnerShell({
@@ -77,9 +76,6 @@ export function PartnerShell({
             <div className="truncate text-sm font-medium">{name}</div>
             <div className="mt-0.5 text-xs text-amber-300">{code}</div>
           </div>
-          <div className="mt-3">
-            <ThemeMenu showLabel role="partner" token={token} />
-          </div>
         </div>
       </aside>
 
@@ -88,16 +84,13 @@ export function PartnerShell({
           <div className="text-sm font-semibold">Partner Portal</div>
           <div className="text-xs text-muted-foreground">{name}</div>
         </div>
-        <div className="flex items-center gap-2">
-          <ThemeMenu role="partner" token={token} />
-          <Link
-            to="/partner/$token/profile"
-            params={{ token }}
-            className="grid size-9 place-items-center rounded-full border text-violet-700 dark:text-violet-300"
-          >
-            <UserRound className="size-4" />
-          </Link>
-        </div>
+        <Link
+          to="/partner/$token/profile"
+          params={{ token }}
+          className="grid size-9 place-items-center rounded-full border text-violet-700 dark:text-violet-300"
+        >
+          <UserRound className="size-4" />
+        </Link>
       </header>
 
       <main className="pb-20 md:pl-64 md:pb-0">

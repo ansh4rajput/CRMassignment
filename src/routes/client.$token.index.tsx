@@ -84,7 +84,7 @@ function ClientPortalPage() {
           </div>
           <div className="flex items-center gap-2">
             <PortalMessageInboxMenu role="client" token={token} />
-            <ThemeMenu role="client" token={token} />
+            <ThemeMenu />
           </div>
         </div>
       </header>

@@ -492,7 +492,7 @@ function WriterAssignmentPage() {
             </div>
             <div className="flex items-center gap-2">
               <PortalMessageInboxMenu role="writer" token={token} />
-              <ThemeMenu role="writer" token={token} />
+              <ThemeMenu />
             </div>
           </div>
           <div className="mt-4 flex flex-wrap items-start justify-between gap-3">

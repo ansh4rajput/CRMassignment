@@ -127,17 +127,17 @@ function UserDetailPage() {
                 )}
               </div>
             </div>
-            <div className="grid w-full grid-cols-2 gap-2 sm:flex sm:w-auto sm:flex-wrap">
+            <div className="flex flex-wrap gap-2">
               <Button
                 variant="outline"
-                className="w-full rounded-full sm:w-auto"
+                className="rounded-full"
                 onClick={() => setIsEditOpen(true)}
               >
                 <Pencil className="mr-1.5 size-4" /> Edit client
               </Button>
               <Button
                 variant="outline"
-                className="w-full rounded-full sm:w-auto"
+                className="rounded-full"
                 onClick={() => {
                   navigator.clipboard.writeText(clientPortalUrl(client.client_token));
                   toast.success("Portal link copied");
@@ -156,11 +156,11 @@ function UserDetailPage() {
       {client && <UserEditDialog user={client} open={isEditOpen} onOpenChange={setIsEditOpen} />}
 
       <section className="space-y-4">
-        <div className="flex items-center justify-between gap-3">
+        <div className="flex items-center justify-between">
           <h2 className="text-lg font-semibold">Assignments</h2>
           <Dialog open={open} onOpenChange={setOpen}>
             <DialogTrigger asChild>
-              <Button className="shrink-0 rounded-full">
+              <Button className="rounded-full">
                 <Plus className="mr-1.5 size-4" /> Create Assignment
               </Button>
             </DialogTrigger>
@@ -187,7 +187,7 @@ function UserDetailPage() {
               key={a.id}
               to="/assignments/$id"
               params={{ id: a.id }}
-              className="flex items-start justify-between gap-3 px-4 py-4 transition-colors hover:bg-accent/40 sm:items-center md:px-5"
+              className="flex items-center justify-between gap-4 px-4 py-4 transition-colors hover:bg-accent/40 md:px-5"
             >
               <div className="min-w-0 flex-1">
                 <div className="truncate text-sm font-medium">{a.title}</div>
@@ -211,7 +211,7 @@ function UserDetailPage() {
                   </span>
                 </div>
               </div>
-              <div className="flex shrink-0 flex-col items-end gap-2 sm:flex-row sm:items-center sm:gap-3">
+              <div className="flex items-center gap-3">
                 <StatusBadge status={a.status} />
                 <AssignmentRowMenu
                   assignment={a}
@@ -427,7 +427,7 @@ function CreateAssignmentDialog({
             className="rounded-xl"
           />
         </div>
-        <div className="grid gap-3 sm:grid-cols-2">
+        <div className="grid grid-cols-2 gap-3">
           <div className="space-y-2">
             <Label htmlFor="price">Price</Label>
             <div className="flex gap-2">
@@ -465,7 +465,7 @@ function CreateAssignmentDialog({
             />
           </div>
         </div>
-        <div className="grid gap-3 sm:grid-cols-2">
+        <div className="grid grid-cols-2 gap-3">
           <div className="space-y-2">
             <Label>Status</Label>
             <Select value={status} onValueChange={setStatus}>
@@ -630,7 +630,7 @@ function UpdateAssignmentDialog({
             className="rounded-xl"
           />
         </div>
-        <div className="grid gap-3 sm:grid-cols-2">
+        <div className="grid grid-cols-2 gap-3">
           <div className="space-y-2">
             <Label htmlFor="update-price">Price</Label>
             <div className="flex gap-2">
@@ -667,7 +667,7 @@ function UpdateAssignmentDialog({
             />
           </div>
         </div>
-        <div className="grid gap-3 sm:grid-cols-2">
+        <div className="grid grid-cols-2 gap-3">
           <div className="space-y-2">
             <Label>Status</Label>
             <Select value={status} onValueChange={setStatus}>
@@ -699,7 +699,7 @@ function UpdateAssignmentDialog({
             </Select>
           </div>
         </div>
-        <div className="grid gap-3 sm:grid-cols-2">
+        <div className="grid grid-cols-2 gap-3">
           <div className="space-y-2">
             <Label htmlFor="update-word-count">Estimated words (optional)</Label>
             <Input

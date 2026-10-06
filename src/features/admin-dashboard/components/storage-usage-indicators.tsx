@@ -18,7 +18,7 @@ function StorageCard({ usage }: { usage: StorageProviderUsage }) {
   const warning = usage.percentage >= 80;
 
   return (
-    <div className="w-full min-w-0 rounded-xl border bg-card px-3 py-2 text-card-foreground shadow-sm sm:w-auto sm:min-w-48">
+    <div className="min-w-48 rounded-xl border bg-card px-3 py-2 text-card-foreground shadow-sm">
       <div className="flex items-center justify-between gap-3">
         <div className="flex min-w-0 items-center gap-2">
           <Icon
@@ -67,7 +67,7 @@ export function StorageUsageIndicators() {
 
   if (usage.isLoading) {
     return (
-      <div className="flex h-[58px] w-full min-w-0 items-center justify-center rounded-xl border bg-card text-muted-foreground sm:w-auto sm:min-w-48">
+      <div className="flex h-[58px] min-w-48 items-center justify-center rounded-xl border bg-card text-muted-foreground">
         <Loader2 className="size-4 animate-spin" />
         <span className="ml-2 text-xs">Checking storage…</span>
       </div>
@@ -83,7 +83,7 @@ export function StorageUsageIndicators() {
   }
 
   return (
-    <div className="grid w-full grid-cols-1 gap-2 min-[430px]:grid-cols-[1fr_1fr_auto] sm:flex sm:w-auto sm:flex-wrap sm:items-center sm:justify-end">
+    <div className="flex flex-wrap items-center justify-end gap-2">
       <StorageCard usage={usage.data.supabase} />
       <StorageCard usage={usage.data.r2} />
       <Button

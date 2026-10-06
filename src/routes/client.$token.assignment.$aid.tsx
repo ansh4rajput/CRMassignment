@@ -198,7 +198,7 @@ function ClientAssignmentPage() {
           </div>
           <div className="flex shrink-0 items-center gap-2">
             <PortalMessageInboxMenu role="client" token={token} />
-            <ThemeMenu role="client" token={token} />
+            <ThemeMenu />
           </div>
         </div>
       </header>
