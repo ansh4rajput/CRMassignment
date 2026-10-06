@@ -156,7 +156,7 @@ function StaffPartnerSupportPage() {
         </div>
       </div>
 
-      <section className="card-soft flex h-[min(72dvh,760px)] min-h-[520px] flex-col overflow-hidden">
+      <section className="card-soft flex h-[calc(100dvh-9rem)] min-h-[420px] flex-col overflow-hidden sm:h-[min(72dvh,760px)] sm:min-h-[520px]">
         <div className="border-b bg-gradient-to-r from-violet-50 to-amber-50 px-5 py-4 dark:from-violet-950/30 dark:to-amber-950/20">
           <div className="font-semibold">Partner support conversation</div>
           <div className="text-xs text-muted-foreground">
@@ -178,7 +178,7 @@ function StaffPartnerSupportPage() {
                 >
                   <div
                     className={cn(
-                      "max-w-[82%] rounded-2xl px-4 py-3 text-sm",
+                      "max-w-[92%] rounded-2xl px-3 py-3 text-sm sm:max-w-[82%] sm:px-4",
                       mine ? "bg-primary text-primary-foreground" : "border bg-muted/30",
                     )}
                   >

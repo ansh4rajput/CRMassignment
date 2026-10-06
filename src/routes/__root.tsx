@@ -110,7 +110,7 @@ function RootShell({ children }: { children: ReactNode }) {
         <HeadContent />
         <script
           dangerouslySetInnerHTML={{
-            __html: `(function(){try{var t=localStorage.getItem("assignment-crm-theme");var r=document.documentElement;if(t&&t!=="normal"){r.classList.add("dark")}if(t==="soft-purple"){r.classList.add("theme-soft-purple")}if(t==="deep-purple"){r.classList.add("theme-deep-purple")}if(t){r.dataset.theme=t}}catch(e){}})();`,
+            __html: `(function(){try{var k="assignment-crm-theme-preference",p=JSON.parse(localStorage.getItem(k)||"null"),t=p&&p.mode||localStorage.getItem("assignment-crm-theme"),c=p&&p.custom,r=document.documentElement,d=false,l=function(h){var n=parseInt(String(h).slice(1),16),a=[(n>>16)&255,(n>>8)&255,n&255].map(function(v){v/=255;return v<=.03928?v/12.92:Math.pow((v+.055)/1.055,2.4)});return .2126*a[0]+.7152*a[1]+.0722*a[2]};if(t==="custom"&&c){d=l(c.background)<.32;r.style.setProperty("--custom-background",c.background);r.style.setProperty("--custom-card",c.card);r.style.setProperty("--custom-foreground",c.foreground);r.style.setProperty("--custom-primary",c.primary);r.style.setProperty("--custom-primary-foreground",l(c.primary)>.42?"#111827":"#ffffff");r.style.setProperty("--custom-sidebar",c.sidebar);r.style.setProperty("--custom-sidebar-foreground",l(c.sidebar)>.42?"#111827":"#ffffff");r.classList.add("theme-custom")}if(t==="dark"||t==="soft-purple"||t==="deep-purple"||d)r.classList.add("dark");if(t==="soft-purple")r.classList.add("theme-soft-purple");if(t==="deep-purple")r.classList.add("theme-deep-purple");if(t)r.dataset.theme=t}catch(e){}})();`,
           }}
         />
       </head>

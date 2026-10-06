@@ -448,6 +448,48 @@ export const updateAssignment = createServerFn({ method: "POST" })
     return { ok: true };
   });
 
+export const updateAssignmentTitle = createServerFn({ method: "POST" })
+  .validator(
+    z.object({
+      id: z.string(),
+      title: z.string().trim().min(1, "Assignment name is required").max(200),
+    }),
+  )
+  .handler(async ({ data }) => {
+    const { supabase, requireStaffUser } = await serverDeps();
+    const staffUser = await requireStaffUser();
+
+    const { data: current, error: currentError } = await supabase
+      .from("assignments")
+      .select("id, title")
+      .eq("id", data.id)
+      .maybeSingle();
+
+    if (currentError) throw currentError;
+    if (!current) throw new Error("Assignment not found");
+    if (current.title === data.title) return { title: current.title };
+
+    const { data: assignment, error } = await supabase
+      .from("assignments")
+      .update({ title: data.title })
+      .eq("id", data.id)
+      .select("title")
+      .single();
+
+    if (error) throw error;
+
+    await supabase.from("timeline_events").insert({
+      assignment_id: data.id,
+      event_type: "assignment_title_changed",
+      description: `Assignment renamed from "${current.title}" to "${assignment.title}"`,
+      actor_type: "staff",
+      actor_name: staffUser.name,
+      visibility: "shared",
+    });
+
+    return { title: assignment.title };
+  });
+
 export const updateAssignmentDeadline = createServerFn({ method: "POST" })
   .validator(
     z.object({

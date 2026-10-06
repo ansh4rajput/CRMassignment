@@ -126,10 +126,7 @@ export function AssignmentMobileCard({
       <div className="flex items-start justify-between gap-3">
         <div className="flex min-w-0 items-start gap-3">
           {onToggleSelect && (
-            <div
-              className="pt-0.5"
-              onClick={(event) => event.stopPropagation()}
-            >
+            <div className="pt-0.5" onClick={(event) => event.stopPropagation()}>
               <Checkbox
                 checked={selected}
                 onCheckedChange={() => onToggleSelect(row.id)}
@@ -138,8 +135,8 @@ export function AssignmentMobileCard({
             </div>
           )}
           <div className="min-w-0">
-            <h3 className="truncate text-sm font-semibold">{row.title}</h3>
-            <div className="mt-1 flex items-center gap-1.5 text-xs text-muted-foreground">
+            <h3 className="line-clamp-2 text-sm font-semibold">{row.title}</h3>
+            <div className="mt-1 flex flex-wrap items-center gap-1.5 text-xs text-muted-foreground">
               <UserRound className="size-3" /> {row.client.name}
               <span>·</span> {row.writer?.name ?? "Unassigned"}
             </div>

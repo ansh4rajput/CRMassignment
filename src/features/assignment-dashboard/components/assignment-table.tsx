@@ -83,10 +83,10 @@ export function AssignmentTable({
         <div className="text-sm font-semibold">
           {total} Assignment{total === 1 ? "" : "s"}
         </div>
-        <div className="flex items-center gap-2 text-xs text-muted-foreground">
+        <div className="flex w-full items-center gap-2 text-xs text-muted-foreground sm:w-auto">
           <ArrowDownUp className="size-3.5" /> Sort by
           <Select value={sort} onValueChange={(value) => onSortChange(value as AssignmentSort)}>
-            <SelectTrigger className="h-8 w-40 border-0 shadow-none">
+            <SelectTrigger className="h-8 min-w-0 flex-1 border-0 shadow-none sm:w-40 sm:flex-none">
               <SelectValue />
             </SelectTrigger>
             <SelectContent>

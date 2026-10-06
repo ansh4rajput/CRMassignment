@@ -101,7 +101,7 @@ function WordCountPage() {
             Compare monthly workload, completed words, and assessment types.
           </p>
         </div>
-        <div className="flex flex-wrap items-center gap-2">
+        <div className="grid grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-2 sm:flex sm:flex-wrap">
           <Button variant="outline" size="icon" onClick={() => setMonth(shiftMonth(month, -1))}>
             <ChevronLeft className="size-4" />
           </Button>
@@ -109,7 +109,7 @@ function WordCountPage() {
             type="month"
             value={month}
             onChange={(event) => event.target.value && setMonth(event.target.value)}
-            className="w-44 rounded-xl"
+            className="w-full min-w-0 rounded-xl sm:w-44"
             aria-label="Reporting month"
           />
           <Button variant="outline" size="icon" onClick={() => setMonth(shiftMonth(month, 1))}>
@@ -135,9 +135,9 @@ function WordCountPage() {
               </p>
             </div>
           </div>
-          <div className="flex flex-wrap gap-2">
+          <div className="grid grid-cols-2 gap-2 sm:flex sm:flex-wrap">
             <Select value={metric} onValueChange={(value) => setMetric(value as typeof metric)}>
-              <SelectTrigger className="w-40 rounded-xl">
+              <SelectTrigger className="w-full rounded-xl sm:w-40">
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>
@@ -146,7 +146,7 @@ function WordCountPage() {
               </SelectContent>
             </Select>
             <Select value={type} onValueChange={(value) => setType(value as typeof type)}>
-              <SelectTrigger className="w-40 rounded-xl">
+              <SelectTrigger className="w-full rounded-xl sm:w-40">
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>
@@ -174,57 +174,107 @@ function WordCountPage() {
             No writer word counts were recorded for {monthLabel(month)}.
           </div>
         ) : (
-          <div className="overflow-x-auto">
-            <table className="w-full min-w-[850px] text-left text-sm">
-              <thead className="bg-muted/40 text-xs text-muted-foreground">
-                <tr>
-                  <th className="px-4 py-3">Rank</th>
-                  <th className="px-4 py-3">Writer</th>
-                  <th className="px-4 py-3 text-right">Completed</th>
-                  <th className="px-4 py-3 text-right">Assigned</th>
-                  <th className="px-4 py-3 text-right">Assessments</th>
-                  <th className="px-4 py-3">Work breakdown</th>
-                  <th className="px-4 py-3" />
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-border">
-                {ranked.map((writer, index) => (
-                  <tr key={writer.writerId} className="hover:bg-muted/30">
-                    <td className="px-4 py-3 font-semibold">
-                      {index < 3 ? ["🥇", "🥈", "🥉"][index] : `#${index + 1}`}
-                    </td>
-                    <td className="px-4 py-3">
-                      <div className="font-medium">{writer.writerName}</div>
-                      <div className="text-xs text-muted-foreground">{writer.writerCode}</div>
-                    </td>
-                    <td className="px-4 py-3 text-right font-medium">
-                      {writer.completedWords.toLocaleString()}
-                    </td>
-                    <td className="px-4 py-3 text-right">
-                      {writer.assignedWords.toLocaleString()}
-                    </td>
-                    <td className="px-4 py-3 text-right">{writer.assessmentCount}</td>
-                    <td className="px-4 py-3 text-xs text-muted-foreground">
-                      {breakdownText(writer)}
-                    </td>
-                    <td className="px-4 py-3 text-right">
-                      <Button
-                        variant="outline"
-                        size="sm"
-                        onClick={() =>
-                          setSelectedWriterId(
-                            selectedWriterId === writer.writerId ? null : writer.writerId,
-                          )
-                        }
-                      >
-                        {selectedWriterId === writer.writerId ? "Hide" : "View details"}
-                      </Button>
-                    </td>
+          <>
+            <div className="hidden overflow-x-auto md:block">
+              <table className="w-full min-w-[850px] text-left text-sm">
+                <thead className="bg-muted/40 text-xs text-muted-foreground">
+                  <tr>
+                    <th className="px-4 py-3">Rank</th>
+                    <th className="px-4 py-3">Writer</th>
+                    <th className="px-4 py-3 text-right">Completed</th>
+                    <th className="px-4 py-3 text-right">Assigned</th>
+                    <th className="px-4 py-3 text-right">Assessments</th>
+                    <th className="px-4 py-3">Work breakdown</th>
+                    <th className="px-4 py-3" />
                   </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
+                </thead>
+                <tbody className="divide-y divide-border">
+                  {ranked.map((writer, index) => (
+                    <tr key={writer.writerId} className="hover:bg-muted/30">
+                      <td className="px-4 py-3 font-semibold">
+                        {index < 3 ? ["🥇", "🥈", "🥉"][index] : `#${index + 1}`}
+                      </td>
+                      <td className="px-4 py-3">
+                        <div className="font-medium">{writer.writerName}</div>
+                        <div className="text-xs text-muted-foreground">{writer.writerCode}</div>
+                      </td>
+                      <td className="px-4 py-3 text-right font-medium">
+                        {writer.completedWords.toLocaleString()}
+                      </td>
+                      <td className="px-4 py-3 text-right">
+                        {writer.assignedWords.toLocaleString()}
+                      </td>
+                      <td className="px-4 py-3 text-right">{writer.assessmentCount}</td>
+                      <td className="px-4 py-3 text-xs text-muted-foreground">
+                        {breakdownText(writer)}
+                      </td>
+                      <td className="px-4 py-3 text-right">
+                        <Button
+                          variant="outline"
+                          size="sm"
+                          onClick={() =>
+                            setSelectedWriterId(
+                              selectedWriterId === writer.writerId ? null : writer.writerId,
+                            )
+                          }
+                        >
+                          {selectedWriterId === writer.writerId ? "Hide" : "View details"}
+                        </Button>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+            <div className="divide-y divide-border md:hidden">
+              {ranked.map((writer, index) => (
+                <article key={writer.writerId} className="space-y-3 p-4">
+                  <div className="flex items-start justify-between gap-3">
+                    <div className="flex min-w-0 items-center gap-3">
+                      <span className="grid size-9 shrink-0 place-items-center rounded-full bg-muted text-sm font-semibold">
+                        {index < 3 ? ["🥇", "🥈", "🥉"][index] : `#${index + 1}`}
+                      </span>
+                      <div className="min-w-0">
+                        <div className="truncate text-sm font-semibold">{writer.writerName}</div>
+                        <div className="text-xs text-muted-foreground">{writer.writerCode}</div>
+                      </div>
+                    </div>
+                    <Button
+                      variant="outline"
+                      size="sm"
+                      className="shrink-0"
+                      onClick={() =>
+                        setSelectedWriterId(
+                          selectedWriterId === writer.writerId ? null : writer.writerId,
+                        )
+                      }
+                    >
+                      {selectedWriterId === writer.writerId ? "Hide" : "Details"}
+                    </Button>
+                  </div>
+                  <div className="grid grid-cols-3 gap-2 rounded-xl bg-muted/40 p-3 text-center">
+                    <div>
+                      <div className="text-[10px] text-muted-foreground">Completed</div>
+                      <div className="mt-0.5 text-sm font-semibold">
+                        {writer.completedWords.toLocaleString()}
+                      </div>
+                    </div>
+                    <div>
+                      <div className="text-[10px] text-muted-foreground">Assigned</div>
+                      <div className="mt-0.5 text-sm font-semibold">
+                        {writer.assignedWords.toLocaleString()}
+                      </div>
+                    </div>
+                    <div>
+                      <div className="text-[10px] text-muted-foreground">Assessments</div>
+                      <div className="mt-0.5 text-sm font-semibold">{writer.assessmentCount}</div>
+                    </div>
+                  </div>
+                  <p className="text-xs text-muted-foreground">{breakdownText(writer)}</p>
+                </article>
+              ))}
+            </div>
+          </>
         )}
       </section>
 
@@ -257,7 +307,7 @@ function WordCountPage() {
                     assigned {new Date(assignment.assignedAt).toLocaleDateString()}
                   </div>
                 </div>
-                <div className="flex items-center gap-2">
+                <div className="flex flex-wrap items-center gap-2">
                   <span className="font-semibold">{words(assignment.wordCount)}</span>
                   {assignment.status === "reassigned" ? (
                     <span className="rounded-full bg-muted px-2.5 py-1 text-xs text-muted-foreground">
