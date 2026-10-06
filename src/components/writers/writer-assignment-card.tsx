@@ -1,27 +1,12 @@
-import {
-  Link,
-} from "@tanstack/react-router";
+import { Link } from "@tanstack/react-router";
 
-import {
-  ArrowRight,
-  Calendar,
-  MessageCircle,
-  UserRound,
-  WholeWord,
-} from "lucide-react";
+import { ArrowRight, Calendar, MessageCircle, UserRound, WholeWord } from "lucide-react";
 
-import type {
-  WriterAssignmentSummary,
-} from "@/lib/writerFun/writers.types";
+import type { WriterAssignmentSummary } from "@/lib/writerFun/writers.types";
 
-import {
-  PriorityBadge,
-  StatusBadge,
-} from "@/components/status-badge";
+import { PriorityBadge, StatusBadge } from "@/components/status-badge";
 
-import {
-  formatDate,
-} from "@/lib/format";
+import { formatDate } from "@/lib/format";
 
 export function WriterAssignmentCard({
   token,
@@ -36,6 +21,9 @@ export function WriterAssignmentCard({
       params={{
         token,
         aid: assignment.id,
+      }}
+      search={{
+        tab: assignment.admin_unread_count > 0 ? "admin-chat" : "chat",
       }}
       className="
         group/assignment
@@ -82,20 +70,15 @@ export function WriterAssignmentCard({
 
             <span className="inline-flex items-center gap-1.5">
               <Calendar className="size-3.5" />
-
               Due {formatDate(assignment.deadline)}
             </span>
 
             {assignment.word_count != null && (
               <span className="inline-flex items-center gap-1.5">
                 <WholeWord className="size-3.5" />
-
                 {assignment.word_count.toLocaleString()} words
-
                 {assignment.assessment_type && (
-                  <span className="capitalize">
-                    · {assignment.assessment_type}
-                  </span>
+                  <span className="capitalize">· {assignment.assessment_type}</span>
                 )}
               </span>
             )}
@@ -104,24 +87,14 @@ export function WriterAssignmentCard({
 
         {/* Status / priority / unread */}
         <div className="flex shrink-0 flex-wrap items-center gap-2">
-          <StatusBadge
-            status={assignment.status}
-          />
+          <StatusBadge status={assignment.status} />
 
-          <PriorityBadge
-            priority={assignment.priority}
-          />
+          <PriorityBadge priority={assignment.priority} />
 
           {assignment.unread_count > 0 && (
             <span className="inline-flex items-center gap-1.5 rounded-full bg-primary px-2.5 py-1 text-xs font-semibold text-primary-foreground shadow-sm">
               <MessageCircle className="size-3.5" />
-
-              {assignment.unread_count > 99
-                ? "99+"
-                : assignment.unread_count}
-
-              {" "}
-              unread
+              {assignment.unread_count > 99 ? "99+" : assignment.unread_count} unread
             </span>
           )}
 
