@@ -38,9 +38,11 @@ const NAV = [
 export function AppShell({
   children,
   userEmail,
+  userId,
 }: {
   children: ReactNode;
   userEmail?: string | null;
+  userId?: string | null;
 }) {
   const pathname = useRouterState({ select: (s) => s.location.pathname });
   const doLogout = useServerFn(logout);
@@ -116,6 +118,9 @@ export function AppShell({
         </nav>
         <div className="border-t border-border p-4">
           <div className="mb-2 truncate text-xs text-muted-foreground">{userEmail}</div>
+          <div className="mb-2">
+            <ThemeMenu showLabel identityKey={userId ?? undefined} />
+          </div>
           <Button
             variant="ghost"
             size="sm"
@@ -136,7 +141,7 @@ export function AppShell({
           <span className="text-sm font-semibold">Assignment CRM</span>
         </div>
         <div className="flex items-center gap-2">
-          <ThemeMenu />
+          <ThemeMenu identityKey={userId ?? undefined} />
           <Button variant="ghost" size="sm" onClick={signOut}>
             <LogOut className="size-4" />
           </Button>

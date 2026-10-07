@@ -39,7 +39,7 @@ function ClientProfilePage() {
           <h1 className="text-xl font-semibold tracking-tight">Profile</h1>
           <div className="flex items-center gap-2">
             <PortalMessageInboxMenu role="client" token={token} />
-            <ThemeMenu />
+            <ThemeMenu role="client" token={token} />
           </div>
         </div>
       </header>
