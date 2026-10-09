@@ -59,6 +59,11 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
+import { ConversationActivityStatus } from "@/components/conversation-activity-status";
+import {
+  useConversationActivity,
+  type ConversationActivityConfig,
+} from "@/hooks/use-conversation-activity";
 
 export type ChatAttachment = {
   id: string;
@@ -133,6 +138,7 @@ export function ChatPanel({
   beforeSend,
   deleteMessage,
   editMessage,
+  conversationActivity,
 }: {
   me: { type: "staff" | "client" | "writer"; name: string };
   send: (body: string, fileIds?: string[], replyToMessageId?: string | null) => Promise<void>;
@@ -156,6 +162,8 @@ export function ChatPanel({
   deleteMessage?: (messageId: string) => Promise<void>;
   /** Edit the body of one of the current participant's messages for everyone. */
   editMessage?: (messageId: string, body: string) => Promise<void>;
+  /** Secure online/last-active and typing state for this assignment conversation. */
+  conversationActivity?: ConversationActivityConfig;
 }) {
   const [messages, setMessages] = useState<ChatMessage[]>(initialMessages);
   const [text, setText] = useState("");
@@ -175,6 +183,12 @@ export function ChatPanel({
   const textareaRef = useRef<HTMLTextAreaElement>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
   const [visibilityUpdatingId, setVisibilityUpdatingId] = useState<string | null>(null);
+  const {
+    activity,
+    isLoading: activityLoading,
+    reportInput,
+    stopTyping,
+  } = useConversationActivity(conversationActivity);
   const touchGestureRef = useRef<{
     id: string;
     startX: number;
@@ -260,6 +274,7 @@ export function ChatPanel({
       if (!proceed) return;
     }
 
+    stopTyping();
     setSending(true);
     try {
       const attachments: ChatAttachment[] = [];
@@ -525,6 +540,9 @@ export function ChatPanel({
 
   return (
     <div className="card-soft flex h-[70vh] flex-col overflow-hidden md:h-[600px]">
+      {conversationActivity ? (
+        <ConversationActivityStatus activity={activity} loading={activityLoading} />
+      ) : null}
       <div
         ref={scrollRef}
         className="flex-1 space-y-4 overflow-y-auto bg-muted/20 px-4 py-4 md:px-6"
@@ -937,7 +955,12 @@ export function ChatPanel({
           <Textarea
             ref={textareaRef}
             value={text}
-            onChange={(event) => setText(event.target.value)}
+            onChange={(event) => {
+              const next = event.target.value;
+              setText(next);
+              reportInput(Boolean(next.trim()));
+            }}
+            onBlur={stopTyping}
             onKeyDown={(event) => {
               if (event.key === "Enter" && !event.shiftKey) {
                 event.preventDefault();

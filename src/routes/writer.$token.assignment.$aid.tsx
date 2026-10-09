@@ -592,6 +592,12 @@ function WriterAssignmentPage() {
           <TabsContent value="admin-chat" className="mt-5">
             <ChatPanel
               me={{ type: "writer", name: data.writer.name }}
+              conversationActivity={{
+                role: "writer",
+                token,
+                assignmentId: aid,
+                conversation: "writer",
+              }}
               send={sendWriterMessage}
               deleteMessage={deleteWriterMessage}
               editMessage={editWriterMessage}

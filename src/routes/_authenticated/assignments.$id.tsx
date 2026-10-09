@@ -620,6 +620,11 @@ function AssignmentDetailPage() {
           </div>
           <ChatPanel
             me={{ type: "staff", name: staffName }}
+            conversationActivity={{
+              role: "staff",
+              assignmentId: id,
+              conversation: "client",
+            }}
             send={sendMessage}
             deleteMessage={deleteClientChatMessage}
             editMessage={editClientChatMessage}
@@ -660,6 +665,11 @@ function AssignmentDetailPage() {
                 me={{
                   type: "staff",
                   name: staffName,
+                }}
+                conversationActivity={{
+                  role: "staff",
+                  assignmentId: id,
+                  conversation: "writer",
                 }}
                 send={sendWriterMessage}
                 deleteMessage={deleteWriterChatMessage}
