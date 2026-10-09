@@ -479,11 +479,8 @@ export async function findRecentOverdueAssignments(input: {
       "id, client_id, title, deadline, status, priority, assigned_writer_id, created_at, updated_at",
       { count: "exact" },
     )
-    .neq("status", "completed")
-    .neq("status", "cancelled")
     .lt("deadline", ranges.today.start)
-    .order("deadline", { ascending: false })
-    .limit(3);
+    .order("deadline", { ascending: false });
   if (error) throw error;
 
   const assignments = (data ?? []) as AssignmentRecord[];

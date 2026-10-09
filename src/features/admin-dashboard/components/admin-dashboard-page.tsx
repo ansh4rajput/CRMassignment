@@ -389,11 +389,11 @@ export function AdminDashboardPage() {
         />
       </div>
       <div className="grid gap-5 xl:grid-cols-2">
-        <Widget title="Overdue assignments" count={recentOverdue.data?.total}>
+        <Widget title="Overdue & past-deadline history" count={recentOverdue.data?.total}>
           {recentOverdue.isLoading ? (
             <LoadingRows />
           ) : !recentOverdue.data?.items.length ? (
-            <Empty text="There are no overdue assignments." />
+            <Empty text="There are no assignments with past deadlines." />
           ) : (
             <OverdueAssignmentsList
               items={recentOverdue.data.items}
@@ -704,9 +704,14 @@ export function AdminDashboardPage() {
         open={activeModal === "overdue"}
         onClose={() => setActiveModal(null)}
         icon={Clock3}
-        title="Overdue Assignments"
-        description="Assignments that have passed their deadlines and require attention."
-        initialFilters={{ deadline: "overdue" }}
+        title="Overdue & Past-Deadline History"
+        description="Current overdue assignments and all assignments with past deadlines."
+        initialFilters={{
+          deadline: "past_deadline_history",
+          sort: "deadline_latest",
+          pageSize: 50,
+        }}
+        showFilters={false}
         stats={[
           { label: "Overdue", value: overview.data?.overdue ?? 0 },
           {
