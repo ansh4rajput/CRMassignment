@@ -231,6 +231,12 @@ function ClientAssignmentPage() {
           <TabsContent value="chat" className="mt-5 space-y-4">
             <ChatPanel
               me={{ type: "client", name: client.name }}
+              conversationActivity={{
+                role: "client",
+                token,
+                assignmentId: aid,
+                conversation: "client",
+              }}
               initialMessages={messages as never}
               refetch={refetch}
               send={async (body, fileIds, replyToMessageId) => {

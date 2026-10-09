@@ -25,6 +25,7 @@ import { SidebarMessagePreview } from "@/components/sidebar-message-preview";
 import { getStaffMessageInbox } from "@/features/message-inbox/message-inbox.functions";
 import { Sheet, SheetContent, SheetHeader, SheetTitle } from "@/components/ui/sheet";
 import { useState, type ReactNode } from "react";
+import { PresenceHeartbeat } from "@/components/presence-heartbeat";
 
 const NAV = [
   { to: "/dashboard", label: "Dashboard", icon: LayoutDashboard },
@@ -75,6 +76,7 @@ export function AppShell({
 
   return (
     <div className="min-h-screen bg-background">
+      <PresenceHeartbeat role="staff" />
       <PushNotificationManager role="staff" />
       {/* Desktop sidebar */}
       <aside className="fixed inset-y-0 left-0 z-30 hidden w-64 flex-col border-r border-border bg-sidebar md:flex">
