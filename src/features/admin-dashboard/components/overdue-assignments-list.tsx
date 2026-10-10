@@ -1,8 +1,8 @@
 import { Link } from "@tanstack/react-router";
-import { AlertTriangle, ArrowRight } from "lucide-react";
+import { AlertTriangle, ArrowRight, CircleCheck, CircleX } from "lucide-react";
 import { useEffect, useState } from "react";
 import { Button } from "@/components/ui/button";
-import { formatDate } from "@/lib/format";
+import { formatDate, STATUS_LABEL } from "@/lib/format";
 import { cn } from "@/lib/utils";
 import type { DeadlineItem } from "../admin-dashboard.types";
 
@@ -35,12 +35,19 @@ export function OverdueAssignmentsList({
 
   return (
     <>
-      <div className="divide-y">
+      <div className="max-h-44 divide-y overflow-y-auto overscroll-contain [scrollbar-gutter:stable] [scrollbar-width:thin] [-webkit-overflow-scrolling:touch]">
         {items.map((item) => {
+          const isCompleted = item.status === "completed";
+          const isCancelled = item.status === "cancelled";
+          const isHistorical = isCompleted || isCancelled;
           const elapsed =
             now != null && item.deadline ? now - new Date(item.deadline).getTime() : 0;
-          const critical = elapsed > OVERDUE_CRITICAL_MS;
-          const label = now != null && item.deadline ? overdueLabel(item.deadline, now) : null;
+          const critical = !isHistorical && elapsed > OVERDUE_CRITICAL_MS;
+          const label = isHistorical
+            ? (STATUS_LABEL[item.status] ?? item.status)
+            : now != null && item.deadline
+              ? overdueLabel(item.deadline, now)
+              : null;
 
           return (
             <Link
@@ -49,19 +56,34 @@ export function OverdueAssignmentsList({
               params={{ id: item.assignmentId }}
               className={cn(
                 "grid grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-3 px-4 py-3 text-xs transition-colors",
-                !critical &&
+                isCompleted &&
+                  "bg-emerald-500/10 text-emerald-950 hover:bg-emerald-500/15 dark:text-emerald-50",
+                isCancelled && "bg-muted/60 text-muted-foreground hover:bg-muted",
+                !isHistorical &&
+                  !critical &&
                   "bg-orange-500/15 text-orange-950 hover:bg-orange-500/25 dark:bg-orange-400/20 dark:text-orange-50 dark:hover:bg-orange-400/30",
-                critical &&
+                !isHistorical &&
+                  critical &&
                   "bg-red-600 text-white hover:bg-red-700 dark:bg-red-700 dark:text-white dark:hover:bg-red-600",
               )}
             >
-              <AlertTriangle className="size-4" aria-hidden="true" />
+              {isCompleted ? (
+                <CircleCheck className="size-4" aria-hidden="true" />
+              ) : isCancelled ? (
+                <CircleX className="size-4" aria-hidden="true" />
+              ) : (
+                <AlertTriangle className="size-4" aria-hidden="true" />
+              )}
               <div className="min-w-0">
                 <div className="truncate font-semibold">{item.title}</div>
                 <div
                   className={cn(
                     "truncate",
-                    critical ? "text-white/85" : "text-orange-800 dark:text-orange-100",
+                    !isHistorical && critical
+                      ? "text-white/85"
+                      : !isHistorical
+                        ? "text-orange-800 dark:text-orange-100"
+                        : undefined,
                   )}
                 >
                   {item.clientName} · {item.writerName ?? "Unassigned"}
@@ -70,7 +92,13 @@ export function OverdueAssignmentsList({
               <div className="text-right">
                 <div className="font-semibold tabular-nums">{label ?? "Overdue"}</div>
                 <div
-                  className={critical ? "text-white/85" : "text-orange-800 dark:text-orange-100"}
+                  className={cn(
+                    !isHistorical && critical
+                      ? "text-white/85"
+                      : !isHistorical
+                        ? "text-orange-800 dark:text-orange-100"
+                        : undefined,
+                  )}
                 >
                   Due {formatDate(item.deadline, { month: "short", day: "numeric" })}
                 </div>
@@ -81,7 +109,7 @@ export function OverdueAssignmentsList({
       </div>
       <div className="border-t p-3 text-center">
         <Button variant="outline" size="sm" onClick={onViewAll}>
-          View all overdue <ArrowRight className="size-3.5" />
+          View all history <ArrowRight className="size-3.5" />
         </Button>
       </div>
     </>

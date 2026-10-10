@@ -60,6 +60,7 @@ export function getDeadlineRange(
 
   switch (filters.deadline) {
     case "overdue":
+    case "past_deadline_history":
       return { end: startToday };
     case "today":
       return { start: startToday, end: startTomorrow };

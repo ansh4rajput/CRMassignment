@@ -3,7 +3,13 @@ import { useServerFn } from "@tanstack/react-start";
 import { AlertCircle, RefreshCw, type LucideIcon } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
-import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from "@/components/ui/dialog";
+import {
+  Dialog,
+  DialogContent,
+  DialogHeader,
+  DialogTitle,
+  DialogDescription,
+} from "@/components/ui/dialog";
 import { getStaffFileDownloadUrl } from "@/lib/assignments.functions";
 import {
   getAssignmentDashboard,
@@ -31,6 +37,7 @@ export function AssignmentListDialog({
   description,
   initialFilters,
   stats,
+  showFilters = true,
 }: {
   open: boolean;
   onClose: () => void;
@@ -39,6 +46,7 @@ export function AssignmentListDialog({
   description: string;
   initialFilters: Partial<AssignmentDashboardFilters>;
   stats: StatCard[];
+  showFilters?: boolean;
 }) {
   const { filters, update, setDeadline, setDateRange, setYear, setMonth, clear } =
     useLocalAssignmentFilters(initialFilters);
@@ -105,17 +113,19 @@ export function AssignmentListDialog({
         </div>
 
         <div className="min-h-0 flex-1 space-y-4 overflow-y-auto">
-          <AssignmentFilterBar
-            filters={filters}
-            options={options.data}
-            summary={dashboard.data?.summary}
-            onUpdate={update}
-            onDeadlineChange={setDeadline}
-            onDateRangeChange={setDateRange}
-            onYearChange={setYear}
-            onMonthChange={setMonth}
-            onClear={clear}
-          />
+          {showFilters ? (
+            <AssignmentFilterBar
+              filters={filters}
+              options={options.data}
+              summary={dashboard.data?.summary}
+              onUpdate={update}
+              onDeadlineChange={setDeadline}
+              onDateRangeChange={setDateRange}
+              onYearChange={setYear}
+              onMonthChange={setMonth}
+              onClear={clear}
+            />
+          ) : null}
 
           <section className="card-soft overflow-hidden" aria-live="polite">
             {dashboard.isLoading ? (

@@ -288,36 +288,20 @@ export const quickAssignWriterToAssignment = createServerFn({ method: "POST" })
     if (!writer || writer.status !== "active") throw new Error("Select an active writer");
     if (!currentAssignment) throw new Error("Assignment not found");
 
-    const { error: assignmentError } = await supabase
-      .from("assignments")
-      .update({ assigned_writer_id: writer.id, assigned_staff: writer.name })
-      .eq("id", data.assignmentId);
-    if (assignmentError) throw assignmentError;
-
     const isReassignment =
       Boolean(currentAssignment.assigned_writer_id) &&
       currentAssignment.assigned_writer_id !== writer.id;
     const isInitialAssignment = !currentAssignment.assigned_writer_id;
 
-    if (isReassignment) {
-      const { error: endError } = await supabase
-        .from("writer_assignment_history")
-        .update({ ended_at: new Date().toISOString(), end_reason: "reassigned" })
-        .eq("assignment_id", data.assignmentId)
-        .is("ended_at", null);
-      if (endError) throw endError;
-    }
-
-    if (isInitialAssignment || isReassignment) {
-      const { error: historyError } = await supabase.from("writer_assignment_history").insert({
-        assignment_id: data.assignmentId,
-        writer_id: writer.id,
-        word_count: currentAssignment.word_count,
-        assessment_type: currentAssignment.assessment_type ?? "other",
-        assigned_by_staff_id: staffUser.id,
-      });
-      if (historyError) throw historyError;
-    }
+    // The database function locks the assignment and changes both assignment
+    // ownership and Writer history in one transaction. A failed history write
+    // can no longer leave the assignment pointing at the wrong Writer.
+    const { error: assignmentError } = await supabase.rpc("set_assignment_writer", {
+      p_assignment_id: data.assignmentId,
+      p_writer_id: writer.id,
+      p_staff_id: staffUser.id,
+    });
+    if (assignmentError) throw assignmentError;
 
     await supabase.from("timeline_events").insert({
       assignment_id: data.assignmentId,
@@ -422,12 +406,6 @@ export const updateAssignmentPriority = createServerFn({ method: "POST" })
       .eq("id", data.assignmentId);
     if (error) throw error;
 
-    const { error: historyError } = await supabase
-      .from("writer_assignment_history")
-      .update({ ended_at: new Date().toISOString(), end_reason: "removed" })
-      .eq("assignment_id", data.assignmentId)
-      .is("ended_at", null);
-    if (historyError) throw historyError;
     return { ok: true };
   });
 
@@ -437,17 +415,12 @@ export const removeWriterFromAssignment = createServerFn({ method: "POST" })
     const { supabase, requireStaffUser } = await serverDeps();
     const staffUser = await requireStaffUser();
 
-    const { error } = await supabase
-      .from("assignments")
-      .update({ assigned_writer_id: null, assigned_staff: null })
-      .eq("id", data.assignmentId);
+    const { error } = await supabase.rpc("set_assignment_writer", {
+      p_assignment_id: data.assignmentId,
+      p_writer_id: null,
+      p_staff_id: staffUser.id,
+    });
     if (error) throw error;
-
-    await supabase
-      .from("writer_file_access")
-      .update({ revoked_at: new Date().toISOString() })
-      .eq("assignment_id", data.assignmentId)
-      .is("revoked_at", null);
 
     await supabase.from("timeline_events").insert({
       assignment_id: data.assignmentId,

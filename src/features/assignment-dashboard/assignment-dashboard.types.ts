@@ -1,6 +1,7 @@
 export const DEADLINE_FILTERS = [
   "all",
   "overdue",
+  "past_deadline_history",
   "today",
   "tomorrow",
   "this_week",

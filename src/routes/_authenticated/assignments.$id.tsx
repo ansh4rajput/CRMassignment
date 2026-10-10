@@ -53,6 +53,7 @@ import { ChatUnreadBadge } from "@/components/chat-unread-badge";
 import { ClientFileSharePicker } from "@/components/files/client-file-share-picker";
 import { TimelinePanel } from "@/components/timeline-panel";
 import { WriterAccessPanel } from "@/components/writers/writer-access-panel";
+import { AssignmentMonthlyProgress } from "@/components/assignment-monthly-progress";
 import { ArrowLeft, Trash2, Loader2, Lock, CalendarClock, Save, Pencil } from "lucide-react";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { toast } from "sonner";
@@ -605,6 +606,7 @@ function AssignmentDetailPage() {
             </div>
           </div>
           <WriterAccessPanel assignmentId={id} />
+          <AssignmentMonthlyProgress assignmentId={id} />
         </TabsContent>
 
         <TabsContent value="chat" className="mt-5">

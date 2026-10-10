@@ -40,7 +40,9 @@ export const getAdminWordCountReport = createServerFn({ method: "GET" })
 
     const { data: history, error: historyError } = await supabase
       .from("writer_assignment_history")
-      .select("assignment_id, writer_id, word_count, assessment_type, assigned_at, ended_at")
+      .select(
+        "assignment_id, writer_id, word_count, contributed_word_count, assessment_type, assigned_at, ended_at",
+      )
       .gte("assigned_at", range.start)
       .lt("assigned_at", range.end)
       .order("assigned_at", { ascending: false });
@@ -102,7 +104,16 @@ export const getAdminWordCountReport = createServerFn({ method: "GET" })
       const assignment = assignmentMap.get(row.assignment_id);
       if (!writer || !assignment) continue;
       const isCurrent = row.ended_at == null && assignment.assigned_writer_id === row.writer_id;
-      const words = row.word_count == null ? 0 : Number(row.word_count);
+      // Active allocations use the assignment target. Once reassigned, show
+      // only the actual contribution entered through Edit contribution so the
+      // old Writer never keeps the new Writer's target word count.
+      const words = isCurrent
+        ? row.word_count == null
+          ? 0
+          : Number(row.word_count)
+        : row.contributed_word_count == null
+          ? 0
+          : Number(row.contributed_word_count);
       const type = row.assessment_type as AssessmentType;
       let summary = grouped.get(writer.id);
       if (!summary) {

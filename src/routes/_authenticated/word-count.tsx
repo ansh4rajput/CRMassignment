@@ -235,7 +235,8 @@ function WordCountPage() {
               {selectedWriter.writerName} · {monthLabel(month)}
             </h2>
             <p className="mt-1 text-xs text-muted-foreground">
-              Current allocations count toward totals; reassigned work remains visible as history.
+              Current allocations count toward totals; reassigned rows show only the previous
+              Writer&apos;s recorded contribution.
             </p>
           </header>
           <div className="divide-y divide-border">
