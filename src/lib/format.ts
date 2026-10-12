@@ -56,6 +56,8 @@ export const CURRENCIES = [
   { code: "AUD", label: "Australian Dollar" },
   { code: "CAD", label: "Canadian Dollar" },
   { code: "GBP", label: "British Pound" },
+  { code: "INR", label: "Indian Rupee" },
+  { code: "NZD", label: "New Zealand Dollar" },
 ] as const;
 export type CurrencyCode = (typeof CURRENCIES)[number]["code"];
 export const DEFAULT_CURRENCY: CurrencyCode = "USD";
