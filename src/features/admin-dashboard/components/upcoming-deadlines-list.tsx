@@ -28,7 +28,7 @@ export function UpcomingDeadlinesList({ items }: { items: DeadlineItem[] }) {
   );
 
   return (
-    <div className="divide-y">
+    <div className="max-h-44 divide-y overflow-y-auto overscroll-contain [scrollbar-gutter:stable] [scrollbar-width:thin] [-webkit-overflow-scrolling:touch]">
       {items.map((item) => {
         const urgency = now == null ? "normal" : getDeadlineUrgency(item.deadline, now);
         const showCountdown =

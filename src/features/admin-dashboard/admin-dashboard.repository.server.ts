@@ -456,7 +456,7 @@ export async function findDashboardDeadlines(input: {
     if (input.deadlineSort === "updated") return b.updated_at.localeCompare(a.updated_at);
     return (a.deadline ?? "9999").localeCompare(b.deadline ?? "9999");
   });
-  return assignments.slice(0, 8).map((assignment) => ({
+  return assignments.map((assignment) => ({
     assignmentId: assignment.id,
     title: assignment.title,
     clientName: clients.get(assignment.client_id) ?? "Unknown client",
