@@ -13,6 +13,7 @@ import {
   Paperclip,
   Pencil,
   Reply,
+  RotateCcw,
   Send,
   Trash2,
   X,
@@ -26,7 +27,9 @@ import { previewType } from "@/lib/preview-type";
 import {
   MAX_CHAT_FILE_SIZE,
   MAX_CHAT_MESSAGE_CHARACTERS,
+  CHAT_MESSAGE_DELETE_RETENTION_MS,
   isWithinChatMessageEditWindow,
+  isWithinChatMessageRestoreWindow,
 } from "@/lib/chat-limits";
 import {
   DropdownMenu,
@@ -103,6 +106,7 @@ export type ChatMessage = {
   reply_to_message_id?: string | null;
   deleted_at?: string | null;
   deleted_by_type?: "staff" | "client" | "writer" | null;
+  purge_after?: string | null;
   edited_at?: string | null;
   /** @deprecated use `attachments` */
   attachment?: ChatAttachment | null;
@@ -137,6 +141,7 @@ export function ChatPanel({
   onMessagesRead,
   beforeSend,
   deleteMessage,
+  restoreMessage,
   editMessage,
   conversationActivity,
 }: {
@@ -160,6 +165,8 @@ export function ChatPanel({
   beforeSend?: (localFileCount: number) => Promise<boolean>;
   /** Soft-delete one of the current participant's messages for everyone. */
   deleteMessage?: (messageId: string) => Promise<void>;
+  /** Restore one of the current participant's deleted messages while its retention window is open. */
+  restoreMessage?: (messageId: string) => Promise<void>;
   /** Edit the body of one of the current participant's messages for everyone. */
   editMessage?: (messageId: string, body: string) => Promise<void>;
   /** Secure online/last-active and typing state for this assignment conversation. */
@@ -177,6 +184,7 @@ export function ChatPanel({
   const [editWindowNow, setEditWindowNow] = useState(() => Date.now());
   const [mobileActionMessage, setMobileActionMessage] = useState<ChatMessage | null>(null);
   const [deleting, setDeleting] = useState(false);
+  const [restoringMessageId, setRestoringMessageId] = useState<string | null>(null);
   const [swipe, setSwipe] = useState<{ id: string; offset: number } | null>(null);
   const [highlightedMessageId, setHighlightedMessageId] = useState<string | null>(null);
   const scrollRef = useRef<HTMLDivElement>(null);
@@ -436,10 +444,21 @@ export function ChatPanel({
     setDeleting(true);
     try {
       await deleteMessage(deleteCandidate.id);
+      const deletedAt = new Date();
       setMessages((current) =>
         current.map((message) =>
           message.id === deleteCandidate.id
-            ? { ...message, body: null, deleted_at: new Date().toISOString() }
+            ? {
+                ...message,
+                body: null,
+                deleted_at: deletedAt.toISOString(),
+                deleted_by_type: me.type,
+                purge_after: new Date(
+                  deletedAt.getTime() + CHAT_MESSAGE_DELETE_RETENTION_MS,
+                ).toISOString(),
+                attachment: null,
+                attachments: [],
+              }
             : message,
         ),
       );
@@ -451,6 +470,25 @@ export function ChatPanel({
       toast.error(error instanceof Error ? error.message : "Unable to delete message");
     } finally {
       setDeleting(false);
+    }
+  }
+
+  async function restoreDeletedMessage(message: ChatMessage) {
+    if (!restoreMessage || !message.deleted_at) return;
+    if (!isWithinChatMessageRestoreWindow(message.deleted_at, message.purge_after)) {
+      toast.error("The 24-hour restore window has expired");
+      return;
+    }
+
+    setRestoringMessageId(message.id);
+    try {
+      await restoreMessage(message.id);
+      await refetch?.();
+      toast.success("Message restored");
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : "Unable to restore message");
+    } finally {
+      setRestoringMessageId(null);
     }
   }
 
@@ -566,6 +604,16 @@ export function ChatPanel({
                 Boolean(editMessage) &&
                 Boolean(message.body) &&
                 isWithinChatMessageEditWindow(message.created_at, editWindowNow);
+              const canRestore =
+                mine &&
+                Boolean(restoreMessage) &&
+                Boolean(message.deleted_at) &&
+                message.deleted_by_type === me.type &&
+                isWithinChatMessageRestoreWindow(
+                  message.deleted_at!,
+                  message.purge_after,
+                  editWindowNow,
+                );
               const visibleToWriter = message.visible_to_writer !== false;
               const changingVisibility = visibilityUpdatingId === message.id;
               const attachments =
@@ -661,7 +709,25 @@ export function ChatPanel({
                       </div>
                     )}
                     {message.deleted_at ? (
-                      <div className="italic opacity-75">This message was deleted.</div>
+                      <div className="flex flex-wrap items-center gap-2">
+                        <span className="italic opacity-75">This message was deleted.</span>
+                        {canRestore && (
+                          <button
+                            type="button"
+                            disabled={restoringMessageId === message.id}
+                            onClick={() => void restoreDeletedMessage(message)}
+                            className="inline-flex items-center gap-1 rounded-full bg-black/10 px-2 py-1 text-[11px] font-semibold not-disabled:hover:bg-black/20 disabled:cursor-not-allowed disabled:opacity-60"
+                            title="Restore this message before it is permanently deleted"
+                          >
+                            {restoringMessageId === message.id ? (
+                              <Loader2 className="size-3 animate-spin" />
+                            ) : (
+                              <RotateCcw className="size-3" />
+                            )}
+                            Undo
+                          </button>
+                        )}
+                      </div>
                     ) : (
                       <>
                         {message.reply_to_message_id && (
@@ -1094,6 +1160,9 @@ export function ChatPanel({
             <AlertDialogDescription>
               The message will be replaced with “This message was deleted.” for everyone in this
               conversation.
+              {restoreMessage
+                ? " You can undo this for 24 hours; after that, it will be permanently deleted."
+                : null}
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>

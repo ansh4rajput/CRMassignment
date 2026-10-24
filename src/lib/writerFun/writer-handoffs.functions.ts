@@ -623,9 +623,10 @@ export const getWriterPreviousConversation = createServerFn({
       throw messageError;
     }
 
-    const messageIds = (messages ?? []).map((message) => message.id);
+    const visibleMessages = (messages ?? []).filter((message) => !message.deleted_at);
+    const messageIds = visibleMessages.map((message) => message.id);
 
-    const legacyFileIds = (messages ?? [])
+    const legacyFileIds = visibleMessages
       .map((message) => message.file_id)
       .filter((id): id is string => Boolean(id));
 
@@ -704,6 +705,16 @@ export const getWriterPreviousConversation = createServerFn({
     }
 
     const historicalMessages = (messages ?? []).map((message) => {
+      if (message.deleted_at) {
+        return {
+          ...message,
+          body: null,
+          file_id: null,
+          attachment: null,
+          attachments: [],
+        } as WriterHistoricalMessage;
+      }
+
       const legacy = message.file_id ? (legacyFileMap.get(message.file_id) ?? null) : null;
 
       return {

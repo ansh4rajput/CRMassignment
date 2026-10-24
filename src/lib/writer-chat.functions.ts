@@ -30,6 +30,7 @@ export type WriterConversationMessage = {
   reply_to_message_id: string | null;
   deleted_at: string | null;
   deleted_by_type: "staff" | "writer" | null;
+  purge_after: string | null;
   edited_at: string | null;
   attachment: WriterConversationAttachment | null;
   attachments: WriterConversationAttachment[];
@@ -44,12 +45,15 @@ async function deps() {
   return { supabase, requireStaffUser };
 }
 
-async function attachFiles<T extends { id: string; file_id: string | null }>(messages: T[]) {
+async function attachFiles<
+  T extends { id: string; file_id: string | null; body: string | null; deleted_at: string | null },
+>(messages: T[]) {
   const { supabase } = await deps();
   const fileIds = messages
+    .filter((message) => !message.deleted_at)
     .map((message) => message.file_id)
     .filter((id): id is string => Boolean(id));
-  const messageIds = messages.map((m) => m.id);
+  const messageIds = messages.filter((message) => !message.deleted_at).map((message) => message.id);
   const [{ data: files, error }, { data: junctionRows, error: junctionError }] = await Promise.all([
     fileIds.length
       ? supabase
@@ -79,6 +83,15 @@ async function attachFiles<T extends { id: string; file_id: string | null }>(mes
     extraByMessageId.set(row.message_id, list);
   }
   return messages.map((message) => {
+    if (message.deleted_at) {
+      return {
+        ...message,
+        body: null,
+        file_id: null,
+        attachment: null,
+        attachments: [],
+      };
+    }
     const legacy = message.file_id ? (fileMap.get(message.file_id) ?? null) : null;
     return {
       ...message,
@@ -96,7 +109,7 @@ export const getStaffWriterConversation = createServerFn({ method: "GET" })
     const { data: messages, error } = await supabase
       .from("assignment_writer_messages")
       .select(
-        "id, assignment_id, writer_id, sender_type, sender_name, body, file_id, delivered_at, read_at, reply_to_message_id, deleted_at, deleted_by_type, edited_at, created_at",
+        "id, assignment_id, writer_id, sender_type, sender_name, body, file_id, delivered_at, read_at, reply_to_message_id, deleted_at, deleted_by_type, purge_after, edited_at, created_at",
       )
       .eq("assignment_id", data.assignmentId)
       .order("created_at");

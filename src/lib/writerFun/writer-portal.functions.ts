@@ -1,8 +1,10 @@
 import { createServerFn } from "@tanstack/react-start";
 import {
+  CHAT_MESSAGE_DELETE_RETENTION_MS,
   CHAT_MESSAGE_EDIT_WINDOW_MS,
   MAX_CHAT_MESSAGE_CHARACTERS,
   isWithinChatMessageEditWindow,
+  isWithinChatMessageRestoreWindow,
 } from "@/lib/chat-limits";
 import { z } from "zod";
 import type {
@@ -1072,7 +1074,7 @@ export const getWriterPrivateConversation = createServerFn({ method: "GET" })
     const { data: messages, error } = await supabase
       .from("assignment_writer_messages")
       .select(
-        "id, assignment_id, writer_id, sender_type, sender_name, body, file_id, delivered_at, read_at, reply_to_message_id, deleted_at, deleted_by_type, edited_at, created_at",
+        "id, assignment_id, writer_id, sender_type, sender_name, body, file_id, delivered_at, read_at, reply_to_message_id, deleted_at, deleted_by_type, purge_after, edited_at, created_at",
       )
       .eq("assignment_id", data.assignmentId)
       .eq("writer_id", writer.id)
@@ -1094,8 +1096,10 @@ export const getWriterPrivateConversation = createServerFn({ method: "GET" })
       }
     }
 
-    const messageIds = (messages ?? []).map((m) => m.id);
+    const visibleMessages = (messages ?? []).filter((message) => !message.deleted_at);
+    const messageIds = visibleMessages.map((message) => message.id);
     const fileIds = (messages ?? [])
+      .filter((message) => !message.deleted_at)
       .map((message) => message.file_id)
       .filter((id): id is string => Boolean(id));
     const [{ data: files, error: fileError }, { data: junctionRows, error: junctionError }] =
@@ -1139,6 +1143,15 @@ export const getWriterPrivateConversation = createServerFn({ method: "GET" })
     }
 
     return (messages ?? []).map((message) => {
+      if (message.deleted_at) {
+        return {
+          ...message,
+          body: null,
+          file_id: null,
+          attachment: null,
+          attachments: [],
+        };
+      }
       const legacy = message.file_id ? (fileMap.get(message.file_id) ?? null) : null;
       return {
         ...message,
@@ -1326,9 +1339,17 @@ export const deleteWriterPrivateMessage = createServerFn({ method: "POST" })
     if (message.sender_type !== "writer") throw new Error("You can delete only your messages");
     if (message.deleted_at) return { ok: true };
 
+    const deletedAt = new Date();
+    const purgeAfter = new Date(
+      deletedAt.getTime() + CHAT_MESSAGE_DELETE_RETENTION_MS,
+    ).toISOString();
     const { error } = await supabase
       .from("assignment_writer_messages")
-      .update({ body: null, deleted_at: new Date().toISOString(), deleted_by_type: "writer" })
+      .update({
+        deleted_at: deletedAt.toISOString(),
+        deleted_by_type: "writer",
+        purge_after: purgeAfter,
+      })
       .eq("id", data.messageId)
       .eq("assignment_id", data.assignmentId)
       .eq("writer_id", writer.id)
@@ -1340,6 +1361,61 @@ export const deleteWriterPrivateMessage = createServerFn({ method: "POST" })
       assignment_id: data.assignmentId,
       event_type: "writer_message_deleted",
       description: `${writer.name} deleted a private message for everyone`,
+      actor_type: "writer",
+      actor_name: writer.name,
+      visibility: "internal",
+    });
+    return { ok: true };
+  });
+
+export const restoreWriterPrivateMessage = createServerFn({ method: "POST" })
+  .validator(
+    z.object({
+      token: z.string().min(20),
+      assignmentId: z.string().uuid(),
+      messageId: z.string().uuid(),
+    }),
+  )
+  .handler(async ({ data }) => {
+    const writer = await requireWriterPortalAccess(data.token);
+    const { supabase } = await serverDeps();
+    const { data: message, error: lookupError } = await supabase
+      .from("assignment_writer_messages")
+      .select("id, sender_type, writer_id, deleted_at, deleted_by_type, purge_after")
+      .eq("id", data.messageId)
+      .eq("assignment_id", data.assignmentId)
+      .eq("writer_id", writer.id)
+      .maybeSingle();
+    if (lookupError) throw lookupError;
+    if (!message) throw new Error("Message not found");
+    if (message.sender_type !== "writer") throw new Error("You can restore only your messages");
+    if (!message.deleted_at) return { ok: true };
+    if (message.deleted_by_type !== "writer") {
+      throw new Error("Only a message deleted by you can be restored");
+    }
+    if (!isWithinChatMessageRestoreWindow(message.deleted_at, message.purge_after, Date.now())) {
+      throw new Error("The 24-hour restore window has expired");
+    }
+
+    const now = new Date().toISOString();
+    const { data: restored, error } = await supabase
+      .from("assignment_writer_messages")
+      .update({ deleted_at: null, deleted_by_type: null, purge_after: null })
+      .eq("id", data.messageId)
+      .eq("assignment_id", data.assignmentId)
+      .eq("writer_id", writer.id)
+      .eq("sender_type", "writer")
+      .eq("deleted_by_type", "writer")
+      .gt("purge_after", now)
+      .select("id")
+      .maybeSingle();
+    if (error) throw error;
+    if (!restored) throw new Error("The 24-hour restore window has expired");
+
+    await supabase.from("timeline_events").insert({
+      assignment_id: data.assignmentId,
+      event_type: "writer_message_restored",
+      description: `${writer.name} restored a deleted private message`,
       actor_type: "writer",
       actor_name: writer.name,
       visibility: "internal",
