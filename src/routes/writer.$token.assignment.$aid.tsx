@@ -13,6 +13,7 @@ import {
   getWriterPortalAssignment,
   sendWriterPrivateMessage,
   deleteWriterPrivateMessage,
+  restoreWriterPrivateMessage,
   editWriterPrivateMessage,
   updateWriterAssignmentStatus,
   writerMarkMessagesRead,
@@ -58,6 +59,7 @@ function WriterAssignmentPage() {
   const getPrivateConversation = useServerFn(getWriterPrivateConversation);
   const sendPrivateMessage = useServerFn(sendWriterPrivateMessage);
   const deletePrivateMessage = useServerFn(deleteWriterPrivateMessage);
+  const restorePrivateMessage = useServerFn(restoreWriterPrivateMessage);
   const editPrivateMessage = useServerFn(editWriterPrivateMessage);
   const markPrivateRead = useServerFn(writerMarkMessagesRead);
   const markClientChatSeenFn = useServerFn(writerMarkClientChatSeen);
@@ -100,6 +102,11 @@ function WriterAssignmentPage() {
 
   async function deleteWriterMessage(messageId: string) {
     await deletePrivateMessage({ data: { token, assignmentId: aid, messageId } });
+    await refetchPrivateMessages();
+  }
+
+  async function restoreWriterMessage(messageId: string) {
+    await restorePrivateMessage({ data: { token, assignmentId: aid, messageId } });
     await refetchPrivateMessages();
   }
 
@@ -600,6 +607,7 @@ function WriterAssignmentPage() {
               }}
               send={sendWriterMessage}
               deleteMessage={deleteWriterMessage}
+              restoreMessage={restoreWriterMessage}
               editMessage={editWriterMessage}
               initialMessages={privateMessages}
               refetch={refetchPrivateMessages}

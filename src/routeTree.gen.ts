@@ -18,6 +18,7 @@ import { Route as AuthenticatedMessagesRouteImport } from './routes/_authenticat
 import { Route as AuthenticatedPaymentsRouteImport } from './routes/_authenticated/payments'
 import { Route as AuthenticatedSettingsRouteImport } from './routes/_authenticated/settings'
 import { Route as AuthenticatedWordCountRouteImport } from './routes/_authenticated/word-count'
+import { Route as ApiMessagePurgeRouteImport } from './routes/api/message-purge'
 import { Route as ApiPartnerSupportUploadRouteImport } from './routes/api/partner-support-upload'
 import { Route as ApiUploadRouteImport } from './routes/api/upload'
 import { Route as ApiWriterChatUploadRouteImport } from './routes/api/writer-chat-upload'
@@ -97,6 +98,11 @@ const AuthenticatedWordCountRoute = AuthenticatedWordCountRouteImport.update({
   id: '/word-count',
   path: '/word-count',
   getParentRoute: () => AuthenticatedRouteRoute,
+} as any)
+const ApiMessagePurgeRoute = ApiMessagePurgeRouteImport.update({
+  id: '/api/message-purge',
+  path: '/api/message-purge',
+  getParentRoute: () => rootRouteImport,
 } as any)
 const ApiPartnerSupportUploadRoute = ApiPartnerSupportUploadRouteImport.update({
   id: '/api/partner-support-upload',
@@ -298,6 +304,7 @@ export interface FileRoutesByFullPath {
   '/payments': typeof AuthenticatedPaymentsRoute
   '/settings': typeof AuthenticatedSettingsRoute
   '/word-count': typeof AuthenticatedWordCountRoute
+  '/api/message-purge': typeof ApiMessagePurgeRoute
   '/api/partner-support-upload': typeof ApiPartnerSupportUploadRoute
   '/api/upload': typeof ApiUploadRoute
   '/api/writer-chat-upload': typeof ApiWriterChatUploadRoute
@@ -343,6 +350,7 @@ export interface FileRoutesByTo {
   '/payments': typeof AuthenticatedPaymentsRoute
   '/settings': typeof AuthenticatedSettingsRoute
   '/word-count': typeof AuthenticatedWordCountRoute
+  '/api/message-purge': typeof ApiMessagePurgeRoute
   '/api/partner-support-upload': typeof ApiPartnerSupportUploadRoute
   '/api/upload': typeof ApiUploadRoute
   '/api/writer-chat-upload': typeof ApiWriterChatUploadRoute
@@ -386,6 +394,7 @@ export interface FileRoutesById {
   '/_authenticated/payments': typeof AuthenticatedPaymentsRoute
   '/_authenticated/settings': typeof AuthenticatedSettingsRoute
   '/_authenticated/word-count': typeof AuthenticatedWordCountRoute
+  '/api/message-purge': typeof ApiMessagePurgeRoute
   '/api/partner-support-upload': typeof ApiPartnerSupportUploadRoute
   '/api/upload': typeof ApiUploadRoute
   '/api/writer-chat-upload': typeof ApiWriterChatUploadRoute
@@ -433,6 +442,7 @@ export interface FileRouteTypes {
     | '/payments'
     | '/settings'
     | '/word-count'
+    | '/api/message-purge'
     | '/api/partner-support-upload'
     | '/api/upload'
     | '/api/writer-chat-upload'
@@ -478,6 +488,7 @@ export interface FileRouteTypes {
     | '/payments'
     | '/settings'
     | '/word-count'
+    | '/api/message-purge'
     | '/api/partner-support-upload'
     | '/api/upload'
     | '/api/writer-chat-upload'
@@ -520,6 +531,7 @@ export interface FileRouteTypes {
     | '/_authenticated/payments'
     | '/_authenticated/settings'
     | '/_authenticated/word-count'
+    | '/api/message-purge'
     | '/api/partner-support-upload'
     | '/api/upload'
     | '/api/writer-chat-upload'
@@ -561,6 +573,7 @@ export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
   AuthenticatedRouteRoute: typeof AuthenticatedRouteRouteWithChildren
   AuthRoute: typeof AuthRoute
+  ApiMessagePurgeRoute: typeof ApiMessagePurgeRoute
   ApiPartnerSupportUploadRoute: typeof ApiPartnerSupportUploadRoute
   ApiUploadRoute: typeof ApiUploadRoute
   ApiWriterChatUploadRoute: typeof ApiWriterChatUploadRoute
@@ -636,6 +649,13 @@ declare module '@tanstack/react-router' {
       fullPath: '/word-count'
       preLoaderRoute: typeof AuthenticatedWordCountRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
+    }
+    '/api/message-purge': {
+      id: '/api/message-purge'
+      path: '/api/message-purge'
+      fullPath: '/api/message-purge'
+      preLoaderRoute: typeof ApiMessagePurgeRouteImport
+      parentRoute: typeof rootRouteImport
     }
     '/api/partner-support-upload': {
       id: '/api/partner-support-upload'
@@ -1002,6 +1022,7 @@ const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
   AuthenticatedRouteRoute: AuthenticatedRouteRouteWithChildren,
   AuthRoute: AuthRoute,
+  ApiMessagePurgeRoute: ApiMessagePurgeRoute,
   ApiPartnerSupportUploadRoute: ApiPartnerSupportUploadRoute,
   ApiUploadRoute: ApiUploadRoute,
   ApiWriterChatUploadRoute: ApiWriterChatUploadRoute,
