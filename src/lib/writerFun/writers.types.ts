@@ -91,7 +91,7 @@ export interface WriterPortalAssignment {
     client_name: string | null;
   };
   messages: WriterChatMessage[];
-  // Files selected by the admin.
+  // Admin-approved files and visible Client Requirements attachments.
   files: FileRow[];
   // Files uploaded by the writer.
   submissions: FileRow[];

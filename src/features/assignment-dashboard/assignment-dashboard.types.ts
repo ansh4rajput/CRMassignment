@@ -22,7 +22,13 @@ export type DeadlineFilter = (typeof DEADLINE_FILTERS)[number];
 export type AssignmentSort = (typeof ASSIGNMENT_SORTS)[number];
 export type AssignmentPageSize = (typeof PAGE_SIZES)[number];
 export type AssignmentDashboardStatus =
-  "pending" | "in_progress" | "draft_ready" | "revision" | "completed" | "cancelled";
+  | "pending"
+  | "in_progress"
+  | "draft_ready"
+  | "revision"
+  | "to_be_continued"
+  | "completed"
+  | "cancelled";
 export type AssignmentDashboardPriority = "low" | "normal" | "high" | "urgent";
 
 export interface AssignmentDashboardFilters {
@@ -39,7 +45,7 @@ export interface AssignmentDashboardFilters {
   sort: AssignmentSort;
   page: number;
   pageSize: AssignmentPageSize;
-  /** When true, excludes completed/cancelled assignments regardless of the `status` filter. */
+  /** When true, excludes paused, completed, and cancelled assignments. */
   activeOnly: boolean;
 }
 

@@ -81,6 +81,7 @@ export function PartnerStatus({ status }: { status: string }) {
         in_progress: "In Progress",
         draft_ready: "In Checking",
         revision: "Revision",
+        to_be_continued: "To be continued",
         completed: "Delivered",
         cancelled: "Cancelled",
         scheduled: "Scheduled",
@@ -90,7 +91,10 @@ export function PartnerStatus({ status }: { status: string }) {
   const style =
     status === "completed" || status === "delivered" || status === "paid"
       ? "bg-emerald-100 text-emerald-700 dark:bg-emerald-950/60 dark:text-emerald-300"
-      : status === "scheduled" || status === "draft_ready" || status === "revision"
+      : status === "scheduled" ||
+          status === "draft_ready" ||
+          status === "revision" ||
+          status === "to_be_continued"
         ? "bg-amber-100 text-amber-800 dark:bg-amber-950/60 dark:text-amber-300"
         : status === "cancelled"
           ? "bg-rose-100 text-rose-700 dark:bg-rose-950/60 dark:text-rose-300"

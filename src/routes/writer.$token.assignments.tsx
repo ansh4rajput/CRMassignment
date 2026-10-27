@@ -310,6 +310,8 @@ function WriterAssignmentsPage() {
 
                 <option value="revision">Revision</option>
 
+                <option value="to_be_continued">To be continued</option>
+
                 <option value="completed">Completed</option>
 
                 <option value="cancelled">Cancelled</option>

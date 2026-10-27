@@ -731,19 +731,30 @@ export const getWriterPortalAssignment = createServerFn({
       throw approvedFilesError;
     }
 
-    const approvedFileMap = new Map((approvedFiles ?? []).map((file) => [file.id, file]));
-
     /*
      * Files attached to a message the Writer is already allowed to
      * see (visible_to_writer) are accessible from that chat too,
-     * even if they were never separately approved as a Document.
+     * even if they were never separately approved as a Document. Deleted
+     * message tombstones do not keep their attachments in the Documents tab.
      */
+    const visibleMessages = (messages ?? []).filter((message) => !message.deleted_at);
+    const messageIds = visibleMessages.map((message) => message.id);
+    const { data: extraJunctionRows, error: extraJunctionError } =
+      messageIds.length > 0
+        ? await supabase
+            .from("message_files")
+            .select("message_id, file_id")
+            .in("message_id", messageIds)
+        : { data: [], error: null };
+    if (extraJunctionError) throw extraJunctionError;
+
     const chatAttachmentIds = [
-      ...new Set(
-        (messages ?? [])
+      ...new Set([
+        ...visibleMessages
           .map((message) => message.file_id)
           .filter((id): id is string => Boolean(id)),
-      ),
+        ...(extraJunctionRows ?? []).map((row) => row.file_id),
+      ]),
     ];
     const { data: chatFiles, error: chatFilesError } =
       chatAttachmentIds.length > 0
@@ -752,41 +763,40 @@ export const getWriterPortalAssignment = createServerFn({
             .select("*")
             .in("id", chatAttachmentIds)
             .eq("assignment_id", assignment.id)
+            .order("created_at", { ascending: false })
         : { data: [], error: null };
     if (chatFilesError) throw chatFilesError;
     const chatFileMap = new Map((chatFiles ?? []).map((file) => [file.id, file]));
 
     /*
      * Additional attachments (beyond the legacy singular file_id) live in
-     * message_files. Same access rule as above: any file attached to a
-     * visible-to-writer message is accessible from that chat.
+     * message_files. Resolve them from the full file rows loaded above so the
+     * Documents tab and chat use one consistent set of accessible files.
      */
-    const messageIds = (messages ?? []).map((m) => m.id);
-    const { data: extraJunctionRows, error: extraJunctionError } =
-      messageIds.length > 0
-        ? await supabase
-            .from("message_files")
-            .select("message_id, files(id, file_name, file_size, mime_type)")
-            .in("message_id", messageIds)
-        : { data: [], error: null };
-    if (extraJunctionError) throw extraJunctionError;
     const extraByMessageId = new Map<
       string,
       { id: string; file_name: string; file_size: number; mime_type: string | null }[]
     >();
     for (const row of extraJunctionRows ?? []) {
-      if (!row.files) continue;
+      const file = chatFileMap.get(row.file_id);
+      if (!file) continue;
       const list = extraByMessageId.get(row.message_id) ?? [];
-      list.push(
-        row.files as unknown as {
-          id: string;
-          file_name: string;
-          file_size: number;
-          mime_type: string | null;
-        },
-      );
+      list.push({
+        id: file.id,
+        file_name: file.file_name,
+        file_size: file.file_size,
+        mime_type: file.mime_type,
+      });
       extraByMessageId.set(row.message_id, list);
     }
+
+    const documentFiles = [
+      ...new Map(
+        [...(approvedFiles ?? []), ...(chatFiles ?? [])].map((file) => [file.id, file]),
+      ).values(),
+    ].sort(
+      (left, right) => new Date(right.created_at).getTime() - new Date(left.created_at).getTime(),
+    );
 
     return {
       writer: {
@@ -811,9 +821,8 @@ export const getWriterPortalAssignment = createServerFn({
       },
 
       messages: (messages ?? []).map((message) => {
-        const attachment = message.file_id
-          ? (approvedFileMap.get(message.file_id) ?? chatFileMap.get(message.file_id))
-          : null;
+        const attachment =
+          !message.deleted_at && message.file_id ? chatFileMap.get(message.file_id) : null;
         const legacyAttachment = attachment
           ? {
               id: attachment.id,
@@ -823,20 +832,25 @@ export const getWriterPortalAssignment = createServerFn({
             }
           : null;
 
+        const attachments = new Map(
+          [
+            ...(legacyAttachment ? [legacyAttachment] : []),
+            ...(!message.deleted_at ? (extraByMessageId.get(message.id) ?? []) : []),
+          ].map((file) => [file.id, file]),
+        );
+
         return {
           ...message,
           attachment: legacyAttachment,
-          attachments: [
-            ...(legacyAttachment ? [legacyAttachment] : []),
-            ...(extraByMessageId.get(message.id) ?? []),
-          ],
+          attachments: [...attachments.values()],
         };
       }),
 
       /*
-       * Documents selected by the administrator.
+       * Documents approved by the administrator or attached to visible Client
+       * Requirements messages.
        */
-      files: approvedFiles ?? [],
+      files: documentFiles,
 
       /*
        * Files submitted by this Writer.

@@ -1,11 +1,6 @@
-import {
-  AlertTriangle,
-  CheckCircle2,
-} from "lucide-react";
+import { AlertTriangle, CheckCircle2 } from "lucide-react";
 
-import type {
-  WriterAssignmentSummary,
-} from "@/lib/writerFun/writers.types";
+import type { WriterAssignmentSummary } from "@/lib/writerFun/writers.types";
 
 import { WriterAssignmentCard } from "@/components/writers/writer-assignment-card";
 import { cn } from "@/lib/utils";
@@ -16,28 +11,19 @@ interface AttentionAssignment {
   score: number;
 }
 
-function getAttentionItem(
-  assignment: WriterAssignmentSummary,
-): AttentionAssignment | null {
-  if (
-    ["completed", "cancelled"].includes(
-      assignment.status,
-    )
-  ) {
+function getAttentionItem(assignment: WriterAssignmentSummary): AttentionAssignment | null {
+  if (["to_be_continued", "completed", "cancelled"].includes(assignment.status)) {
     return null;
   }
 
   const reasons: string[] = [];
   let score = 0;
 
-  const deadlineTime = assignment.deadline
-    ? Date.parse(assignment.deadline)
-    : Number.NaN;
+  const deadlineTime = assignment.deadline ? Date.parse(assignment.deadline) : Number.NaN;
 
   const hoursUntilDue = Number.isNaN(deadlineTime)
     ? Number.POSITIVE_INFINITY
-    : (deadlineTime - Date.now()) /
-      (60 * 60 * 1000);
+    : (deadlineTime - Date.now()) / (60 * 60 * 1000);
 
   if (assignment.status === "revision") {
     reasons.push("Revision requested");
@@ -54,17 +40,10 @@ function getAttentionItem(
 
   if (assignment.unread_count > 0) {
     reasons.push(
-      `${assignment.unread_count} unread message${
-        assignment.unread_count === 1 ? "" : "s"
-      }`,
+      `${assignment.unread_count} unread message${assignment.unread_count === 1 ? "" : "s"}`,
     );
 
-    score +=
-      300 +
-      Math.min(
-        assignment.unread_count,
-        99,
-      );
+    score += 300 + Math.min(assignment.unread_count, 99);
   }
 
   if (assignment.status === "pending") {
@@ -90,30 +69,15 @@ export function WriterNeedsAttention({
 }) {
   const attentionItems = assignments
     .map(getAttentionItem)
-    .filter(
-      (
-        item,
-      ): item is AttentionAssignment =>
-        item !== null,
-    )
-    .sort(
-      (a, b) =>
-        b.score - a.score,
-    )
+    .filter((item): item is AttentionAssignment => item !== null)
+    .sort((a, b) => b.score - a.score)
     .slice(0, 5);
 
-  const hasAttention =
-    attentionItems.length > 0;
+  const hasAttention = attentionItems.length > 0;
 
-  const hasCriticalAttention =
-    attentionItems.some(({ reasons }) =>
-      reasons.some(
-        (reason) =>
-          reason === "Overdue" ||
-          reason ===
-            "Revision requested",
-      ),
-    );
+  const hasCriticalAttention = attentionItems.some(({ reasons }) =>
+    reasons.some((reason) => reason === "Overdue" || reason === "Revision requested"),
+  );
 
   return (
     <section
@@ -133,11 +97,7 @@ export function WriterNeedsAttention({
         className={cn(
           "absolute inset-x-0 top-0 h-[2px] origin-left scale-x-75 transition-transform duration-300 group-hover:scale-x-100",
 
-          hasCriticalAttention
-            ? "bg-destructive"
-            : hasAttention
-              ? "bg-warning"
-              : "bg-success",
+          hasCriticalAttention ? "bg-destructive" : hasAttention ? "bg-warning" : "bg-success",
         )}
       />
 
@@ -162,13 +122,10 @@ export function WriterNeedsAttention({
         </div>
 
         <div>
-          <h2 className="text-lg font-semibold">
-            Needs attention
-          </h2>
+          <h2 className="text-lg font-semibold">Needs attention</h2>
 
           <p className="mt-0.5 text-sm leading-6 text-muted-foreground">
-            Revisions, urgent deadlines, unread messages,
-            and work waiting to start.
+            Revisions, urgent deadlines, unread messages, and work waiting to start.
           </p>
         </div>
       </div>
@@ -182,9 +139,7 @@ export function WriterNeedsAttention({
             </div>
 
             <div>
-              <div className="font-medium">
-                You're all caught up
-              </div>
+              <div className="font-medium">You're all caught up</div>
 
               <div className="mt-0.5 text-xs text-muted-foreground">
                 Nothing needs immediate attention.
@@ -193,51 +148,32 @@ export function WriterNeedsAttention({
           </div>
         ) : (
           <div className="space-y-4">
-            {attentionItems.map(
-              ({
-                assignment,
-                reasons,
-              }) => (
-                <div
-                  key={assignment.id}
-                  className="space-y-2"
-                >
-                  <div className="flex flex-wrap gap-2 px-1">
-                    {reasons.map(
-                      (reason) => {
-                        const critical =
-                          reason ===
-                            "Overdue" ||
-                          reason ===
-                            "Revision requested";
+            {attentionItems.map(({ assignment, reasons }) => (
+              <div key={assignment.id} className="space-y-2">
+                <div className="flex flex-wrap gap-2 px-1">
+                  {reasons.map((reason) => {
+                    const critical = reason === "Overdue" || reason === "Revision requested";
 
-                        return (
-                          <span
-                            key={reason}
-                            className={cn(
-                              "rounded-full border px-2.5 py-1 text-xs font-medium",
+                    return (
+                      <span
+                        key={reason}
+                        className={cn(
+                          "rounded-full border px-2.5 py-1 text-xs font-medium",
 
-                              critical
-                                ? "border-destructive/30 bg-destructive/10 text-destructive"
-                                : "border-warning/30 bg-warning/10",
-                            )}
-                          >
-                            {reason}
-                          </span>
-                        );
-                      },
-                    )}
-                  </div>
-
-                  <WriterAssignmentCard
-                    token={token}
-                    assignment={
-                      assignment
-                    }
-                  />
+                          critical
+                            ? "border-destructive/30 bg-destructive/10 text-destructive"
+                            : "border-warning/30 bg-warning/10",
+                        )}
+                      >
+                        {reason}
+                      </span>
+                    );
+                  })}
                 </div>
-              ),
-            )}
+
+                <WriterAssignmentCard token={token} assignment={assignment} />
+              </div>
+            ))}
           </div>
         )}
       </div>

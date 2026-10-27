@@ -14,7 +14,13 @@ export const ACTIVITY_GROUPS = ["message", "payment", "file", "status", "writer"
 export type ReportingPeriod = (typeof REPORTING_PERIODS)[number];
 export type ActivityGroup = (typeof ACTIVITY_GROUPS)[number];
 export type DashboardAssignmentStatus =
-  "pending" | "in_progress" | "draft_ready" | "revision" | "completed" | "cancelled";
+  | "pending"
+  | "in_progress"
+  | "draft_ready"
+  | "revision"
+  | "to_be_continued"
+  | "completed"
+  | "cancelled";
 export type DashboardPriority = "low" | "normal" | "high" | "urgent";
 
 export interface DashboardSearch {
@@ -80,7 +86,7 @@ export interface DashboardOverview {
     amount: number;
     assignments: number;
   }>;
-  statuses: Array<{ status: string; count: number; percentage: number }>;
+  statuses: Array<{ status: DashboardAssignmentStatus; count: number; percentage: number }>;
 }
 
 export interface AttentionItem {

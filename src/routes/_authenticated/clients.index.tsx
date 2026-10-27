@@ -70,13 +70,20 @@ export const Route = createFileRoute("/_authenticated/clients/")({
  * Completed is shown in its own column.
  * Cancelled is shown separately and is NOT considered remaining.
  */
-const REMAINING_STATUS_ORDER = ["pending", "in_progress", "draft_ready", "revision"] as const;
+const REMAINING_STATUS_ORDER = [
+  "pending",
+  "in_progress",
+  "draft_ready",
+  "revision",
+  "to_be_continued",
+] as const;
 
 const STATUS_DOT_CLASS: Record<string, string> = {
   pending: "bg-warning",
   in_progress: "bg-info",
   draft_ready: "bg-chart-5",
   revision: "bg-warning",
+  to_be_continued: "bg-cyan-500",
   completed: "bg-success",
   cancelled: "bg-muted-foreground",
 };
