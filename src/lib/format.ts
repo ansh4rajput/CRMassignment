@@ -102,6 +102,7 @@ export const ASSIGNMENT_STATUSES = [
   "in_progress",
   "draft_ready",
   "revision",
+  "to_be_continued",
   "completed",
   "cancelled",
 ] as const;
@@ -112,6 +113,7 @@ export const STATUS_LABEL: Record<string, string> = {
   in_progress: "In Progress",
   draft_ready: "In Checking",
   revision: "Revision",
+  to_be_continued: "To be continued",
   completed: "Completed",
   cancelled: "Cancelled",
 };
@@ -121,6 +123,7 @@ export const STATUS_PROGRESS: Record<string, number> = {
   in_progress: 40,
   draft_ready: 70,
   revision: 85,
+  to_be_continued: 40,
   completed: 100,
   cancelled: 0,
 };

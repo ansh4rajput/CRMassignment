@@ -7,6 +7,7 @@ import type {
   AttentionItem,
   DashboardFilterOptions,
   DashboardOverview,
+  DashboardAssignmentStatus,
   DeadlineItem,
   OutstandingPaymentsDashboard,
   PaymentDashboard,
@@ -70,20 +71,20 @@ export async function findGlobalSearchResults(query: string): Promise<GlobalSear
   };
 }
 
-const CLOSED_STATUSES = new Set(["completed", "cancelled"]);
-// Assignments that have left the active work pipeline: completed or
-// cancelled. Operational widgets (active count, due-today/overdue,
+// Assignments that have left or paused the active work pipeline. Operational
+// widgets (active count, due-today/overdue,
 // needs-attention, workload) should only surface assignments still
 // being actively worked, so they exclude this set.
-const OUT_OF_PIPELINE_STATUSES = new Set(["completed", "cancelled"]);
+const OUT_OF_PIPELINE_STATUSES = new Set(["to_be_continued", "completed", "cancelled"]);
 const STATUS_ORDER = [
   "pending",
   "in_progress",
   "draft_ready",
   "revision",
+  "to_be_continued",
   "completed",
   "cancelled",
-];
+] satisfies readonly DashboardAssignmentStatus[];
 const PRIORITY_SCORE: Record<string, number> = { urgent: 4, high: 3, normal: 2, low: 1 };
 
 type AssignmentRecord = {
@@ -216,7 +217,7 @@ export async function findDashboardOverview(input: {
   return {
     active: active.length,
     createdInPeriod: periodAssignments.filter(
-      (assignment) => !CLOSED_STATUSES.has(assignment.status),
+      (assignment) => !OUT_OF_PIPELINE_STATUSES.has(assignment.status),
     ).length,
     dueToday: dueTodayRows.length,
     urgentToday: dueTodayRows.filter((assignment) => assignment.priority === "urgent").length,
@@ -314,6 +315,7 @@ export async function findNeedsAttention(input: {
     )
     .neq("status", "completed")
     .neq("status", "cancelled")
+    .neq("status", "to_be_continued")
     .limit(200);
   if (error) throw error;
   const assignments = data ?? [];
@@ -418,7 +420,11 @@ export async function findDashboardDeadlines(input: {
       "id, client_id, title, deadline, status, priority, assigned_writer_id, created_at, updated_at",
     );
   if (input.deadlineStatus) query = query.eq("status", input.deadlineStatus);
-  else query = query.neq("status", "completed").neq("status", "cancelled");
+  else
+    query = query
+      .neq("status", "completed")
+      .neq("status", "cancelled")
+      .neq("status", "to_be_continued");
   if (input.deadlinePriority) query = query.eq("priority", input.deadlinePriority);
   if (input.deadlineClientId) query = query.eq("client_id", input.deadlineClientId);
   if (input.deadlineWriterId === "unassigned") query = query.is("assigned_writer_id", null);
@@ -480,6 +486,7 @@ export async function findRecentOverdueAssignments(input: {
       { count: "exact" },
     )
     .lt("deadline", ranges.today.start)
+    .neq("status", "to_be_continued")
     .order("deadline", { ascending: false });
   if (error) throw error;
 
@@ -718,7 +725,8 @@ export async function findDashboardWorkload(input: {
       .select("assigned_writer_id, deadline, status")
       .not("assigned_writer_id", "is", null)
       .neq("status", "completed")
-      .neq("status", "cancelled"),
+      .neq("status", "cancelled")
+      .neq("status", "to_be_continued"),
   ]);
   if (writersResult.error) throw writersResult.error;
   if (assignmentsResult.error) throw assignmentsResult.error;

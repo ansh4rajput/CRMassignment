@@ -32,6 +32,7 @@ import { StatusBadge } from "@/components/status-badge";
 import { formatDate, formatPrice, formatRelative, STATUS_LABEL } from "@/lib/format";
 import { cn } from "@/lib/utils";
 import { getAdminWordCountReport } from "@/lib/word-count.functions";
+import { parseAssignmentDashboardSearch } from "@/features/assignment-dashboard/assignment-dashboard.filters";
 import {
   getAdminDashboardActivity,
   getAdminDashboardDeadlines,
@@ -422,15 +423,18 @@ export function AdminDashboardPage() {
           ) : (
             <div className="space-y-3 p-4">
               {overview.data?.statuses.map((item) => (
-                <div
+                <Link
                   key={item.status}
-                  className="grid grid-cols-[95px_1fr_28px_38px] items-center gap-2 text-xs"
+                  to="/assignments"
+                  search={parseAssignmentDashboardSearch({ status: item.status })}
+                  aria-label={`View ${STATUS_LABEL[item.status] ?? item.status} assignments`}
+                  className="grid grid-cols-[110px_1fr_28px_38px] items-center gap-2 rounded-md px-1 py-1 text-xs transition-colors hover:bg-muted/60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                 >
                   <span>{STATUS_LABEL[item.status] ?? item.status}</span>
                   <Progress value={(item.count / maxStatus) * 100} className="h-1.5" />
                   <span className="text-right font-medium">{item.count}</span>
                   <span className="text-right text-muted-foreground">{item.percentage}%</span>
-                </div>
+                </Link>
               ))}
             </div>
           )}

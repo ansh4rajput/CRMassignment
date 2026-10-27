@@ -7,6 +7,7 @@ const STATUS_CLS: Record<string, string> = {
   in_progress: "bg-info/15 border-info/30",
   draft_ready: "bg-chart-5/15 border-chart-5/30",
   revision: "bg-warning/15 border-warning/30",
+  to_be_continued: "bg-cyan-500/15 border-cyan-500/30 text-cyan-700 dark:text-cyan-300",
   completed: "bg-success/15 border-success/30",
   cancelled: "bg-muted border-border text-muted-foreground",
 };
@@ -16,6 +17,7 @@ const DOT_CLS: Record<string, string> = {
   in_progress: "bg-info",
   draft_ready: "bg-chart-5",
   revision: "bg-warning",
+  to_be_continued: "bg-cyan-500",
   completed: "bg-success",
   cancelled: "bg-muted-foreground",
 };

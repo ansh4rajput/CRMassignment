@@ -36,6 +36,36 @@ import { z } from "zod";
 
 const writerAssignmentTabSchema = z.enum(["chat", "admin-chat", "documents", "submissions"]);
 
+function safeDownloadName(value: string) {
+  return value
+    .replace(/[<>:"/\\|?*]/g, "-")
+    .split("")
+    .filter((character) => character.charCodeAt(0) >= 32)
+    .join("")
+    .replace(/\s+/g, " ")
+    .trim();
+}
+
+function uniqueZipEntryName(fileName: string, usedNames: Set<string>) {
+  const safeName = safeDownloadName(fileName) || "document";
+  if (!usedNames.has(safeName.toLowerCase())) {
+    usedNames.add(safeName.toLowerCase());
+    return safeName;
+  }
+
+  const dotIndex = safeName.lastIndexOf(".");
+  const baseName = dotIndex > 0 ? safeName.slice(0, dotIndex) : safeName;
+  const extension = dotIndex > 0 ? safeName.slice(dotIndex) : "";
+  let copyNumber = 2;
+  let candidate = `${baseName} (${copyNumber})${extension}`;
+  while (usedNames.has(candidate.toLowerCase())) {
+    copyNumber += 1;
+    candidate = `${baseName} (${copyNumber})${extension}`;
+  }
+  usedNames.add(candidate.toLowerCase());
+  return candidate;
+}
+
 export const Route = createFileRoute("/writer/$token/assignment/$aid")({
   validateSearch: z.object({ tab: writerAssignmentTabSchema.optional().catch(undefined) }),
   ssr: false,
@@ -431,6 +461,52 @@ function WriterAssignmentPage() {
     }
   }
 
+  async function downloadFilesAsZip(files: FileRow[]) {
+    try {
+      const [zipModule, signedFiles] = await Promise.all([
+        import("jszip"),
+        Promise.all(
+          files.map(async (file) => ({
+            file,
+            signed: await getFileUrl({
+              data: { token, assignmentId: aid, fileId: file.id },
+            }),
+          })),
+        ),
+      ]);
+      const contents = await Promise.all(
+        signedFiles.map(async ({ file, signed }) => {
+          const response = await fetch(signed.url);
+          if (!response.ok) throw new Error(`Unable to download ${file.file_name}`);
+          return { file, content: await response.arrayBuffer() };
+        }),
+      );
+
+      const zip = new zipModule.default();
+      const usedNames = new Set<string>();
+      for (const { file, content } of contents) {
+        zip.file(uniqueZipEntryName(file.file_name, usedNames), content);
+      }
+
+      const archive = await zip.generateAsync({ type: "blob", compression: "STORE" });
+      const archiveUrl = URL.createObjectURL(archive);
+      const anchor = document.createElement("a");
+      const assignmentName =
+        safeDownloadName(data?.assignment.title ?? "assignment") || "assignment";
+      anchor.href = archiveUrl;
+      anchor.download = `${assignmentName}-documents.zip`;
+      document.body.appendChild(anchor);
+      anchor.click();
+      anchor.remove();
+      window.setTimeout(() => URL.revokeObjectURL(archiveUrl), 1_000);
+      toast.success(`${files.length} files downloaded as one ZIP`);
+      return true;
+    } catch (fileError) {
+      toast.error(fileError instanceof Error ? fileError.message : "Unable to create ZIP download");
+      return false;
+    }
+  }
+
   if (isLoading) {
     return (
       <div className="grid min-h-screen place-items-center bg-background">
@@ -627,6 +703,7 @@ function WriterAssignmentPage() {
               submissions={data.submissions ?? []}
               onPreview={previewFile}
               onDownload={downloadFile}
+              onDownloadSelected={downloadFilesAsZip}
             />
           </TabsContent>
 

@@ -74,7 +74,8 @@ async function getSummary(offsetMinutes: number): Promise<AssignmentDashboardSum
       .from("assignments")
       .select("id", { count: "exact", head: true })
       .neq("status", "completed")
-      .neq("status", "cancelled");
+      .neq("status", "cancelled")
+      .neq("status", "to_be_continued");
   }
 
   async function countRange(range: { start?: string; end?: string }) {
@@ -104,6 +105,7 @@ export async function findDueTodayStats(offsetMinutes: number): Promise<{ unassi
     .select("id", { count: "exact", head: true })
     .neq("status", "completed")
     .neq("status", "cancelled")
+    .neq("status", "to_be_continued")
     .is("assigned_writer_id", null);
   if (range.start) query = query.gte("deadline", range.start);
   if (range.end) query = query.lt("deadline", range.end);
@@ -121,6 +123,7 @@ export async function findOverdueStats(
     .select("id, price, priority")
     .neq("status", "completed")
     .neq("status", "cancelled")
+    .neq("status", "to_be_continued")
     .not("deadline", "is", null)
     .limit(2000);
   if (range.end) query = query.lt("deadline", range.end);
@@ -296,7 +299,12 @@ export async function findAssignmentDashboard(
 
   let query = supabase.from("assignments").select("*", { count: "exact" });
   if (searchIds) query = query.in("id", searchIds);
-  if (filters.activeOnly) query = query.neq("status", "completed").neq("status", "cancelled");
+  if (filters.activeOnly) {
+    query = query
+      .neq("status", "completed")
+      .neq("status", "cancelled")
+      .neq("status", "to_be_continued");
+  }
   if (filters.status) query = query.eq("status", filters.status);
   if (filters.priority) query = query.eq("priority", filters.priority);
   if (filters.clientId) query = query.eq("client_id", filters.clientId);
@@ -346,7 +354,12 @@ export async function findAssignmentDashboard(
   if (range.start) query = query.gte("deadline", range.start);
   if (range.end) query = query.lt("deadline", range.end);
   if (filters.deadline === "overdue") {
-    query = query.neq("status", "completed").neq("status", "cancelled");
+    query = query
+      .neq("status", "completed")
+      .neq("status", "cancelled")
+      .neq("status", "to_be_continued");
+  } else if (filters.deadline === "past_deadline_history") {
+    query = query.neq("status", "to_be_continued");
   }
 
   switch (filters.sort) {

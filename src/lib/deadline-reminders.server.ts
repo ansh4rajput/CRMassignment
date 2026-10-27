@@ -90,6 +90,7 @@ export async function sendDeadlineReminderOverview(slot: DeadlineReminderSlot, n
     .select("id, client_id, assigned_writer_id, title, deadline, priority, status")
     .neq("status", "completed")
     .neq("status", "cancelled")
+    .neq("status", "to_be_continued")
     .gt("deadline", now.toISOString())
     .lte("deadline", deadlineLimit.toISOString())
     .order("deadline", { ascending: true });

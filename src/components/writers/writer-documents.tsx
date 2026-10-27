@@ -7,6 +7,7 @@ import {
   File as FileIcon,
   FileText,
   ImageIcon,
+  Loader2,
   Search,
   X,
 } from "lucide-react";
@@ -28,8 +29,10 @@ function iconForFile(file: FileRow) {
 }
 
 function badgeForFile(file: FileRow) {
-  if (file.uploader_type === "staff") return { label: "Admin file", className: "bg-violet-100 text-violet-800" };
-  if (file.uploader_type === "writer") return { label: "Your file", className: "bg-emerald-100 text-emerald-800" };
+  if (file.uploader_type === "staff")
+    return { label: "Admin file", className: "bg-violet-100 text-violet-800" };
+  if (file.uploader_type === "writer")
+    return { label: "Your file", className: "bg-emerald-100 text-emerald-800" };
   return { label: "Client file", className: "bg-blue-100 text-blue-800" };
 }
 
@@ -38,11 +41,13 @@ export function WriterDocuments({
   submissions,
   onPreview,
   onDownload,
+  onDownloadSelected,
 }: {
   files: FileRow[];
   submissions: FileRow[];
   onPreview: (file: FileRow) => Promise<void>;
   onDownload: (fileId: string, fileName: string) => Promise<void>;
+  onDownloadSelected: (files: FileRow[]) => Promise<boolean>;
 }) {
   const [sourceFilter, setSourceFilter] = useState<SourceFilter>("all");
   const [search, setSearch] = useState("");
@@ -50,42 +55,49 @@ export function WriterDocuments({
   const [page, setPage] = useState(1);
   const [selectMode, setSelectMode] = useState(false);
   const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set());
+  const [downloading, setDownloading] = useState(false);
 
-  const allSelectable = useMemo(() => [...files, ...submissions], [files, submissions]);
-
-  const counts = useMemo(
-    () => ({
-      all: files.length,
-      client: files.filter((f) => f.uploader_type === "client").length,
-      staff: files.filter((f) => f.uploader_type === "staff").length,
-      mine: submissions.length,
-    }),
+  const allDocuments = useMemo(
+    () => [...new Map([...files, ...submissions].map((file) => [file.id, file])).values()],
     [files, submissions],
   );
 
+  const counts = useMemo(
+    () => ({
+      all: allDocuments.length,
+      client: allDocuments.filter((file) => file.uploader_type === "client").length,
+      staff: allDocuments.filter((file) => file.uploader_type === "staff").length,
+      mine: allDocuments.filter((file) => file.uploader_type === "writer").length,
+    }),
+    [allDocuments],
+  );
+
   const filtered = useMemo(() => {
-    let result: FileRow[];
-    if (sourceFilter === "mine") {
-      result = submissions;
-    } else if (sourceFilter === "all") {
-      result = files;
-    } else {
-      result = files.filter((f) => f.uploader_type === sourceFilter);
-    }
+    const result =
+      sourceFilter === "all"
+        ? allDocuments
+        : allDocuments.filter((file) =>
+            sourceFilter === "mine"
+              ? file.uploader_type === "writer"
+              : file.uploader_type === sourceFilter,
+          );
 
     const query = search.trim().toLowerCase();
-    if (query) {
-      result = result.filter((f) => f.file_name.toLowerCase().includes(query));
-    }
-    return [...result].sort((a, b) => {
+    const searched = query
+      ? result.filter((file) => file.file_name.toLowerCase().includes(query))
+      : result;
+    return [...searched].sort((a, b) => {
       const diff = new Date(a.created_at).getTime() - new Date(b.created_at).getTime();
       return sortDir === "asc" ? diff : -diff;
     });
-  }, [files, submissions, sourceFilter, search, sortDir]);
+  }, [allDocuments, sourceFilter, search, sortDir]);
 
   const totalPages = Math.max(1, Math.ceil(filtered.length / PAGE_SIZE));
   const currentPage = Math.min(page, totalPages);
   const pageItems = filtered.slice((currentPage - 1) * PAGE_SIZE, currentPage * PAGE_SIZE);
+  const selectedFiles = allDocuments.filter((file) => selectedIds.has(file.id));
+  const allFilteredSelected =
+    filtered.length > 0 && filtered.every((file) => selectedIds.has(file.id));
 
   function toggleSelected(id: string) {
     setSelectedIds((prev) => {
@@ -101,15 +113,30 @@ export function WriterDocuments({
     setSelectedIds(new Set());
   }
 
-  async function downloadSelected() {
-    const selectedFiles = allSelectable.filter((f) => selectedIds.has(f.id));
-    for (const file of selectedFiles) {
-      await onDownload(file.id, file.file_name);
-    }
-    exitSelectMode();
+  function toggleAllFiltered() {
+    setSelectedIds((previous) => {
+      const next = new Set(previous);
+      if (allFilteredSelected) {
+        for (const file of filtered) next.delete(file.id);
+      } else {
+        for (const file of filtered) next.add(file.id);
+      }
+      return next;
+    });
   }
 
-  if (files.length === 0 && submissions.length === 0) {
+  async function downloadSelected() {
+    if (selectedFiles.length === 0) return;
+    setDownloading(true);
+    try {
+      const downloaded = await onDownloadSelected(selectedFiles);
+      if (downloaded) exitSelectMode();
+    } finally {
+      setDownloading(false);
+    }
+  }
+
+  if (allDocuments.length === 0) {
     return (
       <div className="card-soft p-10 text-center text-sm text-muted-foreground">
         No documents have been assigned to you yet.
@@ -125,15 +152,32 @@ export function WriterDocuments({
           <p className="text-sm text-muted-foreground">All files shared in this assignment</p>
         </div>
         <div className="flex items-center gap-3">
-          <span className="text-sm text-muted-foreground">{files.length} files</span>
+          <span className="text-sm text-muted-foreground">{allDocuments.length} files</span>
           {selectMode ? (
-            <div className="flex items-center gap-2">
-              <span className="text-sm text-muted-foreground">{selectedIds.size} selected</span>
-              <Button variant="outline" size="sm" onClick={exitSelectMode}>
+            <div className="flex flex-wrap items-center justify-end gap-2">
+              <span className="text-sm text-muted-foreground">{selectedFiles.length} selected</span>
+              <Button
+                variant="outline"
+                size="sm"
+                disabled={downloading}
+                onClick={toggleAllFiltered}
+              >
+                {allFilteredSelected ? "Clear shown" : `Select all ${filtered.length}`}
+              </Button>
+              <Button variant="outline" size="sm" disabled={downloading} onClick={exitSelectMode}>
                 <X className="size-3.5" /> Cancel
               </Button>
-              <Button size="sm" disabled={selectedIds.size === 0} onClick={downloadSelected}>
-                <Download className="size-3.5" /> Download selected
+              <Button
+                size="sm"
+                disabled={selectedFiles.length === 0 || downloading}
+                onClick={downloadSelected}
+              >
+                {downloading ? (
+                  <Loader2 className="size-3.5 animate-spin" />
+                ) : (
+                  <Download className="size-3.5" />
+                )}
+                {downloading ? "Creating ZIP..." : "Download selected"}
               </Button>
             </div>
           ) : (
@@ -235,7 +279,10 @@ export function WriterDocuments({
                   </div>
                   <span>
                     <span
-                      className={cn("rounded-full px-2 py-0.5 text-[10px] font-medium", badge.className)}
+                      className={cn(
+                        "rounded-full px-2 py-0.5 text-[10px] font-medium",
+                        badge.className,
+                      )}
                     >
                       {badge.label}
                     </span>
