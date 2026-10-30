@@ -516,6 +516,48 @@ export async function findRecentOverdueAssignments(input: {
   };
 }
 
+export async function findToBeContinuedAssignments(): Promise<DeadlineItem[]> {
+  const chunkSize = 1_000;
+  const assignments: AssignmentRecord[] = [];
+
+  for (let from = 0; ; from += chunkSize) {
+    const { data, error } = await supabase
+      .from("assignments")
+      .select(
+        "id, client_id, title, deadline, status, priority, assigned_writer_id, created_at, updated_at",
+      )
+      .eq("status", "to_be_continued")
+      .order("updated_at", { ascending: false })
+      .range(from, from + chunkSize - 1);
+    if (error) throw error;
+
+    const page = (data ?? []) as AssignmentRecord[];
+    assignments.push(...page);
+    if (page.length < chunkSize) break;
+  }
+
+  const [clients, writers] = await Promise.all([
+    clientNames(assignments.map((assignment) => assignment.client_id)),
+    writerNames(
+      assignments
+        .map((assignment) => assignment.assigned_writer_id)
+        .filter((id): id is string => Boolean(id)),
+    ),
+  ]);
+
+  return assignments.map((assignment) => ({
+    assignmentId: assignment.id,
+    title: assignment.title,
+    clientName: clients.get(assignment.client_id) ?? "Unknown client",
+    writerName: assignment.assigned_writer_id
+      ? (writers.get(assignment.assigned_writer_id)?.name ?? null)
+      : null,
+    deadline: assignment.deadline,
+    status: assignment.status,
+    priority: assignment.priority,
+  }));
+}
+
 function computedPaymentStatus(price: number | null, paid: number) {
   if (price == null) return "no_price";
   if (paid === 0 && price > 0) return "unpaid";

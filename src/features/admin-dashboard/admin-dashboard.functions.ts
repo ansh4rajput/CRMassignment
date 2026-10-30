@@ -56,6 +56,14 @@ export const getAdminRecentOverdueAssignments = createServerFn({ method: "GET" }
     return repository.findRecentOverdueAssignments(data);
   });
 
+export const getAdminToBeContinuedAssignments = createServerFn({ method: "GET" }).handler(
+  async () => {
+    const { requireStaffUser, repository } = await deps();
+    await requireStaffUser();
+    return repository.findToBeContinuedAssignments();
+  },
+);
+
 export const getAdminDashboardPayments = createServerFn({ method: "GET" })
   .validator(paymentRequestSchema)
   .handler(async ({ data }) => {
