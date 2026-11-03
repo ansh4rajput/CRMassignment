@@ -423,6 +423,43 @@ export function AdminDashboardPage() {
             <UpcomingDeadlinesList items={deadlines.data} />
           )}
         </Widget>
+        <Widget title="To be continued" count={toBeContinued.data?.length}>
+          {toBeContinued.isLoading ? (
+            <LoadingRows />
+          ) : !toBeContinued.data?.length ? (
+            <Empty text="No assignments are marked To be continued." />
+          ) : (
+            <div className="max-h-[300px] divide-y overflow-y-auto overscroll-contain">
+              {toBeContinued.data.map((item) => (
+                <Link
+                  key={item.assignmentId}
+                  to="/assignments/$id"
+                  params={{ id: item.assignmentId }}
+                  className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-3 px-4 py-3 text-xs transition-colors [contain-intrinsic-size:auto_52px] [content-visibility:auto] hover:bg-muted/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
+                >
+                  <div className="min-w-0">
+                    <div className="truncate font-medium">{item.title}</div>
+                    <div className="truncate text-[10px] text-muted-foreground">
+                      {item.clientName} · {item.writerName ?? "Unassigned"}
+                    </div>
+                  </div>
+                  <div className="text-right text-[10px] text-muted-foreground">
+                    {item.deadline ? (
+                      <>
+                        <span className="block">Due</span>
+                        <span className="font-medium text-foreground">
+                          {formatDate(item.deadline, { month: "short", day: "numeric" })}
+                        </span>
+                      </>
+                    ) : (
+                      "No deadline"
+                    )}
+                  </div>
+                </Link>
+              ))}
+            </div>
+          )}
+        </Widget>
         <Widget title="Assignment status breakdown">
           {overview.isLoading ? (
             <LoadingRows />
@@ -651,43 +688,6 @@ export function AdminDashboardPage() {
                 </Button>
               </div>
             </>
-          )}
-        </Widget>
-        <Widget title="To be continued" count={toBeContinued.data?.length}>
-          {toBeContinued.isLoading ? (
-            <LoadingRows />
-          ) : !toBeContinued.data?.length ? (
-            <Empty text="No assignments are marked To be continued." />
-          ) : (
-            <div className="max-h-[300px] divide-y overflow-y-auto overscroll-contain">
-              {toBeContinued.data.map((item) => (
-                <Link
-                  key={item.assignmentId}
-                  to="/assignments/$id"
-                  params={{ id: item.assignmentId }}
-                  className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-3 px-4 py-3 text-xs transition-colors [contain-intrinsic-size:auto_52px] [content-visibility:auto] hover:bg-muted/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
-                >
-                  <div className="min-w-0">
-                    <div className="truncate font-medium">{item.title}</div>
-                    <div className="truncate text-[10px] text-muted-foreground">
-                      {item.clientName} · {item.writerName ?? "Unassigned"}
-                    </div>
-                  </div>
-                  <div className="text-right text-[10px] text-muted-foreground">
-                    {item.deadline ? (
-                      <>
-                        <span className="block">Due</span>
-                        <span className="font-medium text-foreground">
-                          {formatDate(item.deadline, { month: "short", day: "numeric" })}
-                        </span>
-                      </>
-                    ) : (
-                      "No deadline"
-                    )}
-                  </div>
-                </Link>
-              ))}
-            </div>
           )}
         </Widget>
       </div>
