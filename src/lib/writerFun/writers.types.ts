@@ -175,23 +175,40 @@ export interface WordCountTypeBreakdown {
   other: number;
 }
 
+export type MonthlyProgressStatus = "planned" | "ongoing" | "completed" | "delayed";
+
+export interface MonthlyProgressDetail {
+  id: string;
+  assignmentId: string;
+  assignmentTitle: string;
+  assessmentType: AssessmentType;
+  section: string;
+  month: string;
+  words: number;
+  status: MonthlyProgressStatus;
+  canAccessAssignment: boolean;
+}
+
 export interface WriterWordCountSummary {
   writerId: string;
   writerCode: string;
   writerName: string;
   assignedWords: number;
   completedWords: number;
+  monthlyTrackedWords: number;
   assessmentCount: number;
   completedCount: number;
   breakdown: WordCountTypeBreakdown;
   completedWordsByType: WordCountTypeBreakdown;
   assignments: WordCountAssignmentItem[];
+  monthlyProgress: MonthlyProgressDetail[];
 }
 
 export interface AdminWordCountReport {
   month: string;
   totalWords: number;
   completedWords: number;
+  monthlyTrackedWords: number;
   totalAssessments: number;
   writers: WriterWordCountSummary[];
 }
@@ -201,10 +218,12 @@ export interface WriterWordCountReport {
   writer: Pick<WriterRow, "id" | "writer_code" | "name" | "email" | "status">;
   assignedWords: number;
   completedWords: number;
+  monthlyTrackedWords: number;
   inProgressWords: number;
   assessmentCount: number;
   breakdown: WordCountTypeBreakdown;
   assignments: WordCountAssignmentItem[];
+  monthlyProgress: MonthlyProgressDetail[];
   submissions: WriterSubmissionWordCountItem[];
 }
 

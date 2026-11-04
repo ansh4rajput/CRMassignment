@@ -58,7 +58,7 @@ function words(value: number) {
 
 function WordCountPage() {
   const [month, setMonth] = useState(currentMonth);
-  const [metric, setMetric] = useState<"completed" | "assigned">("completed");
+  const [metric, setMetric] = useState<"completed" | "assigned" | "monthly">("completed");
   const [type, setType] = useState<AssessmentType | "all">("all");
   const [selectedWriterId, setSelectedWriterId] = useState<string | null>(null);
   const [editing, setEditing] = useState<WordCountAssignmentItem | null>(null);
@@ -66,6 +66,7 @@ function WordCountPage() {
   const report = useQuery({
     queryKey: ["word-count-report", month],
     queryFn: () => reportFn({ data: { month } }),
+    refetchOnWindowFocus: "always",
   });
 
   const ranked = useMemo(() => {
@@ -73,8 +74,18 @@ function WordCountPage() {
       type === "all" ? writer : filterWriter(writer, type),
     );
     return summaries.sort((a, b) => {
-      const aValue = metric === "completed" ? a.completedWords : a.assignedWords;
-      const bValue = metric === "completed" ? b.completedWords : b.assignedWords;
+      const aValue =
+        metric === "completed"
+          ? a.completedWords
+          : metric === "monthly"
+            ? a.monthlyTrackedWords
+            : a.assignedWords;
+      const bValue =
+        metric === "completed"
+          ? b.completedWords
+          : metric === "monthly"
+            ? b.monthlyTrackedWords
+            : b.assignedWords;
       return bValue - aValue || a.writerName.localeCompare(b.writerName);
     });
   }, [metric, report.data?.writers, type]);
@@ -84,9 +95,10 @@ function WordCountPage() {
     (result, writer) => ({
       words: result.words + writer.assignedWords,
       completed: result.completed + writer.completedWords,
+      monthly: result.monthly + writer.monthlyTrackedWords,
       assessments: result.assessments + writer.assessmentCount,
     }),
-    { words: 0, completed: 0, assessments: 0 },
+    { words: 0, completed: 0, monthly: 0, assessments: 0 },
   );
 
   return (
@@ -118,9 +130,10 @@ function WordCountPage() {
         </div>
       </div>
 
-      <div className="grid gap-3 sm:grid-cols-3">
+      <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
         <SummaryCard label={`${monthLabel(month)} assigned`} value={words(totals.words)} />
         <SummaryCard label="Completed words" value={words(totals.completed)} />
+        <SummaryCard label="Monthly work recorded" value={words(totals.monthly)} />
         <SummaryCard label="Assessments" value={totals.assessments.toLocaleString()} />
       </div>
 
@@ -143,6 +156,7 @@ function WordCountPage() {
               <SelectContent>
                 <SelectItem value="completed">Completed words</SelectItem>
                 <SelectItem value="assigned">Assigned words</SelectItem>
+                <SelectItem value="monthly">Monthly progress</SelectItem>
               </SelectContent>
             </Select>
             <Select value={type} onValueChange={(value) => setType(value as typeof type)}>
@@ -175,13 +189,14 @@ function WordCountPage() {
           </div>
         ) : (
           <div className="overflow-x-auto">
-            <table className="w-full min-w-[850px] text-left text-sm">
+            <table className="w-full min-w-[950px] text-left text-sm">
               <thead className="bg-muted/40 text-xs text-muted-foreground">
                 <tr>
                   <th className="px-4 py-3">Rank</th>
                   <th className="px-4 py-3">Writer</th>
                   <th className="px-4 py-3 text-right">Completed</th>
                   <th className="px-4 py-3 text-right">Assigned</th>
+                  <th className="px-4 py-3 text-right">Monthly progress</th>
                   <th className="px-4 py-3 text-right">Assessments</th>
                   <th className="px-4 py-3">Work breakdown</th>
                   <th className="px-4 py-3" />
@@ -202,6 +217,9 @@ function WordCountPage() {
                     </td>
                     <td className="px-4 py-3 text-right">
                       {writer.assignedWords.toLocaleString()}
+                    </td>
+                    <td className="px-4 py-3 text-right font-medium">
+                      {writer.monthlyTrackedWords.toLocaleString()}
                     </td>
                     <td className="px-4 py-3 text-right">{writer.assessmentCount}</td>
                     <td className="px-4 py-3 text-xs text-muted-foreground">
@@ -240,6 +258,11 @@ function WordCountPage() {
             </p>
           </header>
           <div className="divide-y divide-border">
+            {selectedWriter.assignments.length === 0 ? (
+              <div className="px-5 py-4 text-sm text-muted-foreground">
+                No new assignment allocation was recorded for this month.
+              </div>
+            ) : null}
             {selectedWriter.assignments.map((assignment) => (
               <div
                 key={`${assignment.id}-${assignment.assignedAt}`}
@@ -276,6 +299,47 @@ function WordCountPage() {
               </div>
             ))}
           </div>
+          <div className="border-t border-border">
+            <div className="bg-muted/20 px-5 py-3">
+              <h3 className="text-sm font-semibold">Monthly progress recorded</h3>
+              <p className="mt-1 text-xs text-muted-foreground">
+                Every section is listed separately; totals include all entries for the month.
+              </p>
+            </div>
+            {selectedWriter.monthlyProgress.length === 0 ? (
+              <div className="px-5 py-4 text-sm text-muted-foreground">
+                No monthly progress was recorded.
+              </div>
+            ) : (
+              <div className="divide-y divide-border">
+                {selectedWriter.monthlyProgress.map((progress) => (
+                  <div
+                    key={progress.id}
+                    className="flex flex-col gap-3 px-5 py-4 sm:flex-row sm:items-center sm:justify-between"
+                  >
+                    <div className="min-w-0">
+                      <Link
+                        to="/assignments/$id"
+                        params={{ id: progress.assignmentId }}
+                        className="font-medium hover:text-primary"
+                      >
+                        {progress.assignmentTitle}
+                      </Link>
+                      <div className="mt-1 text-xs text-muted-foreground">
+                        {progress.section} · {TYPE_LABELS[progress.assessmentType]}
+                      </div>
+                    </div>
+                    <div className="flex items-center gap-2">
+                      <span className="font-semibold">{words(progress.words)}</span>
+                      <span className="rounded-full bg-muted px-2.5 py-1 text-xs capitalize text-muted-foreground">
+                        {progress.status}
+                      </span>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
         </section>
       )}
 
@@ -292,19 +356,28 @@ function filterWriter(writer: WriterWordCountSummary, type: AssessmentType) {
   const assignments = writer.assignments.filter(
     (item) => item.isCurrent && item.status !== "cancelled" && item.assessmentType === type,
   );
+  const monthlyProgress = writer.monthlyProgress.filter(
+    (progress) => progress.assessmentType === type,
+  );
+  const assessmentIds = new Set([
+    ...assignments.map((assignment) => assignment.id),
+    ...monthlyProgress.map((progress) => progress.assignmentId),
+  ]);
   return {
     ...writer,
     assignedWords: assignments.reduce((sum, item) => sum + item.wordCount, 0),
     completedWords: writer.completedWordsByType[type],
-    assessmentCount: assignments.length,
+    monthlyTrackedWords: monthlyProgress.reduce((sum, progress) => sum + progress.words, 0),
+    assessmentCount: assessmentIds.size,
     completedCount: assignments.filter((item) => item.status === "completed").length,
     breakdown: {
-      dissertation: type === "dissertation" ? assignments.length : 0,
-      ppt: type === "ppt" ? assignments.length : 0,
-      poster: type === "poster" ? assignments.length : 0,
-      other: type === "other" ? assignments.length : 0,
+      dissertation: type === "dissertation" ? assessmentIds.size : 0,
+      ppt: type === "ppt" ? assessmentIds.size : 0,
+      poster: type === "poster" ? assessmentIds.size : 0,
+      other: type === "other" ? assessmentIds.size : 0,
     },
     assignments,
+    monthlyProgress,
   };
 }
 

@@ -13,6 +13,7 @@ import type {
   WriterReportedWordCountData,
   WriterWordCountReport,
   AssessmentType,
+  MonthlyProgressDetail,
   WordCountTypeBreakdown,
   WriterStatus,
 } from "@/lib/writerFun/writers.types";
@@ -243,59 +244,77 @@ export const getWriterWordCountReport = createServerFn({ method: "GET" })
     const start = new Date(Date.UTC(year, monthNumber - 1, 1)).toISOString();
     const end = new Date(Date.UTC(year, monthNumber, 1)).toISOString();
 
-    const [historyResult, uploadedResult, completedResult] = await Promise.all([
-      supabase
-        .from("writer_assignment_history")
-        .select("assignment_id, word_count, assessment_type, assigned_at")
-        .eq("writer_id", writer.id)
-        .is("ended_at", null)
-        .gte("assigned_at", start)
-        .lt("assigned_at", end)
-        .order("assigned_at", { ascending: false }),
-      supabase
-        .from("files")
-        .select(
-          "id, assignment_id, file_name, submission_type, reported_word_count, verified_word_count, counts_toward_completed_total, created_at, word_count_verified_at",
-        )
-        .eq("uploaded_by_writer_id", writer.id)
-        .eq("uploader_type", "writer")
-        .not("reported_word_count", "is", null)
-        .gte("created_at", start)
-        .lt("created_at", end)
-        .order("created_at", { ascending: false }),
-      supabase
-        .from("files")
-        .select(
-          "id, assignment_id, file_name, submission_type, reported_word_count, verified_word_count, counts_toward_completed_total, created_at, word_count_verified_at",
-        )
-        .eq("uploaded_by_writer_id", writer.id)
-        .eq("counts_toward_completed_total", true)
-        .gte("word_count_verified_at", start)
-        .lt("word_count_verified_at", end),
-    ]);
+    const progressMonth = `${data.month}-01`;
+    const [historyResult, uploadedResult, completedResult, monthlyProgressResult] =
+      await Promise.all([
+        supabase
+          .from("writer_assignment_history")
+          .select("assignment_id, word_count, assessment_type, assigned_at")
+          .eq("writer_id", writer.id)
+          .is("ended_at", null)
+          .gte("assigned_at", start)
+          .lt("assigned_at", end)
+          .order("assigned_at", { ascending: false }),
+        supabase
+          .from("files")
+          .select(
+            "id, assignment_id, file_name, submission_type, reported_word_count, verified_word_count, counts_toward_completed_total, created_at, word_count_verified_at",
+          )
+          .eq("uploaded_by_writer_id", writer.id)
+          .eq("uploader_type", "writer")
+          .not("reported_word_count", "is", null)
+          .gte("created_at", start)
+          .lt("created_at", end)
+          .order("created_at", { ascending: false }),
+        supabase
+          .from("files")
+          .select(
+            "id, assignment_id, file_name, submission_type, reported_word_count, verified_word_count, counts_toward_completed_total, created_at, word_count_verified_at",
+          )
+          .eq("uploaded_by_writer_id", writer.id)
+          .eq("counts_toward_completed_total", true)
+          .gte("word_count_verified_at", start)
+          .lt("word_count_verified_at", end),
+        supabase
+          .from("assignment_monthly_progress")
+          .select(
+            "id, assignment_id, writer_id, progress_month, section_title, words_completed, status, created_at",
+          )
+          .eq("writer_id", writer.id)
+          .eq("progress_month", progressMonth)
+          .order("created_at", { ascending: false }),
+      ]);
     const { data: history, error: historyError } = historyResult;
     if (historyError) throw historyError;
     if (uploadedResult.error) throw uploadedResult.error;
     if (completedResult.error) throw completedResult.error;
+    if (monthlyProgressResult.error) throw monthlyProgressResult.error;
 
     const allSubmissionRows = [...(uploadedResult.data ?? []), ...(completedResult.data ?? [])];
     const submissionRows = [...new Map(allSubmissionRows.map((file) => [file.id, file])).values()];
+    const monthlyProgressRows = monthlyProgressResult.data ?? [];
     const assignmentIds = [
       ...new Set([
         ...(history ?? []).map((row) => row.assignment_id),
         ...submissionRows.map((file) => file.assignment_id),
+        ...monthlyProgressRows.map((progress) => progress.assignment_id),
       ]),
     ];
     const { data: assignments, error: assignmentsError } = assignmentIds.length
       ? await supabase
           .from("assignments")
-          .select("id, title, client_id, status, assigned_writer_id")
+          .select("id, title, client_id, status, assigned_writer_id, assessment_type")
           .in("id", assignmentIds)
-          .eq("assigned_writer_id", writer.id)
       : { data: [], error: null };
     if (assignmentsError) throw assignmentsError;
 
-    const clientIds = [...new Set((assignments ?? []).map((assignment) => assignment.client_id))];
+    const clientIds = [
+      ...new Set(
+        (assignments ?? [])
+          .filter((assignment) => assignment.assigned_writer_id === writer.id)
+          .map((assignment) => assignment.client_id),
+      ),
+    ];
     const { data: clients, error: clientsError } = clientIds.length
       ? await supabase.from("clients").select("id, name").in("id", clientIds)
       : { data: [], error: null };
@@ -313,10 +332,9 @@ export const getWriterWordCountReport = createServerFn({ method: "GET" })
     };
     const items = (history ?? []).flatMap((row) => {
       const assignment = assignmentMap.get(row.assignment_id);
-      if (!assignment) return [];
+      if (!assignment || assignment.assigned_writer_id !== writer.id) return [];
       const wordCount = row.word_count == null ? 0 : Number(row.word_count);
       const assessmentType = row.assessment_type as AssessmentType;
-      if (assignment.status !== "cancelled") breakdown[assessmentType] += 1;
       return [
         {
           id: assignment.id,
@@ -336,6 +354,34 @@ export const getWriterWordCountReport = createServerFn({ method: "GET" })
       (sum, file) => sum + Number(file.verified_word_count ?? 0),
       0,
     );
+    const monthlyProgress: MonthlyProgressDetail[] = monthlyProgressRows.flatMap((progress) => {
+      const assignment = assignmentMap.get(progress.assignment_id);
+      if (!assignment) return [];
+      return [
+        {
+          id: progress.id,
+          assignmentId: assignment.id,
+          assignmentTitle: assignment.title,
+          assessmentType: (assignment.assessment_type ?? "other") as AssessmentType,
+          section: progress.section_title,
+          month: progress.progress_month,
+          words: Number(progress.words_completed ?? 0),
+          status: progress.status as MonthlyProgressDetail["status"],
+          canAccessAssignment: assignment.assigned_writer_id === writer.id,
+        },
+      ];
+    });
+    const monthlyTrackedWords = monthlyProgress.reduce((sum, progress) => sum + progress.words, 0);
+
+    const assessmentTypes = new Map<string, AssessmentType>();
+    for (const item of included) assessmentTypes.set(item.id, item.assessmentType);
+    for (const progress of monthlyProgress) {
+      if (!assessmentTypes.has(progress.assignmentId)) {
+        assessmentTypes.set(progress.assignmentId, progress.assessmentType);
+      }
+    }
+    for (const type of assessmentTypes.values()) breakdown[type] += 1;
+
     const submissions = submissionRows.map((file) => ({
       fileId: file.id,
       assignmentId: file.assignment_id,
@@ -360,10 +406,12 @@ export const getWriterWordCountReport = createServerFn({ method: "GET" })
       },
       assignedWords,
       completedWords,
+      monthlyTrackedWords,
       inProgressWords: Math.max(assignedWords - completedWords, 0),
-      assessmentCount: included.length,
+      assessmentCount: assessmentTypes.size,
       breakdown,
       assignments: items,
+      monthlyProgress,
       submissions,
     };
   });

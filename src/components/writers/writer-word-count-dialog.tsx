@@ -26,6 +26,7 @@ import { cn } from "@/lib/utils";
 export type WriterWordCountView =
   | "total"
   | "completed"
+  | "monthlyProgress"
   | "inProgress"
   | "assessments";
 
@@ -53,6 +54,15 @@ const VIEW_CONFIG = {
     icon: BadgeCheck,
     iconClassName: "bg-success/10 text-success",
     accentClassName: "bg-success",
+  },
+
+  monthlyProgress: {
+    title: "Monthly Work Recorded",
+    description:
+      "Actual assignment sections and words recorded for this reporting month.",
+    icon: FileCheck2,
+    iconClassName: "bg-info/10 text-info",
+    accentClassName: "bg-info",
   },
 
   inProgress: {
@@ -111,6 +121,8 @@ export function WriterWordCountDialog({
       ? `${report.assignedWords.toLocaleString()} words`
       : view === "completed"
         ? `${report.completedWords.toLocaleString()} words`
+        : view === "monthlyProgress"
+          ? `${report.monthlyTrackedWords.toLocaleString()} words`
         : view === "inProgress"
           ? `${report.inProgressWords.toLocaleString()} words`
           : `${report.assessmentCount} assessments`;
@@ -162,7 +174,9 @@ export function WriterWordCountDialog({
         </DialogHeader>
 
         <div className="min-h-0 flex-1 overflow-y-auto p-4 sm:p-5">
-          {view === "completed" ? (
+          {view === "monthlyProgress" ? (
+            <MonthlyProgressList token={token} progress={report.monthlyProgress} />
+          ) : view === "completed" ? (
             officialCompletedFiles.length === 0 ? (
               <EmptyState
                 icon={FileCheck2}
@@ -254,6 +268,63 @@ export function WriterWordCountDialog({
         </div>
       </DialogContent>
     </Dialog>
+  );
+}
+
+function MonthlyProgressList({
+  token,
+  progress,
+}: {
+  token: string;
+  progress: WriterWordCountReport["monthlyProgress"];
+}) {
+  if (progress.length === 0) {
+    return (
+      <EmptyState
+        icon={FileCheck2}
+        message="No monthly assignment progress was recorded for this month."
+      />
+    );
+  }
+
+  return (
+    <div className="space-y-3">
+      {progress.map((item) => {
+        const content = (
+          <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+            <div className="min-w-0">
+              <div className="font-medium">{item.assignmentTitle}</div>
+              <div className="mt-1 text-xs text-muted-foreground">
+                {item.section} · {TYPE_LABELS[item.assessmentType]}
+                {!item.canAccessAssignment ? " · Historical contribution" : ""}
+              </div>
+            </div>
+            <div className="flex flex-wrap items-center gap-2">
+              <span className="font-semibold">{item.words.toLocaleString()} words</span>
+              <span className="rounded-full border border-border bg-muted/30 px-2.5 py-1 text-xs capitalize">
+                {item.status}
+              </span>
+            </div>
+          </div>
+        );
+
+        const className =
+          "block rounded-xl border border-border bg-card/50 p-4 shadow-sm transition-all duration-200";
+        return item.canAccessAssignment ? (
+          <a
+            key={item.id}
+            href={`/writer/${token}/assignment/${item.assignmentId}`}
+            className={`${className} hover:-translate-y-0.5 hover:border-info/35 hover:shadow-md`}
+          >
+            {content}
+          </a>
+        ) : (
+          <div key={item.id} className={className}>
+            {content}
+          </div>
+        );
+      })}
+    </div>
   );
 }
 

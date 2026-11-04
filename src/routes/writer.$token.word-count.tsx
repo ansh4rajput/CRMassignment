@@ -193,6 +193,10 @@ function WriterWordCountPage() {
       home.data &&
         !home.data.locked,
     ),
+
+    refetchOnWindowFocus: "always",
+
+    refetchInterval: 60_000,
   });
 
   const completionPercent =
@@ -312,7 +316,7 @@ function WriterWordCountPage() {
             </h1>
 
             <p className="mt-2 text-sm text-muted-foreground">
-              Your monthly assigned and completed
+              Your monthly assigned, tracked, and completed
               word-count summary.
             </p>
           </div>
@@ -378,7 +382,7 @@ function WriterWordCountPage() {
         ) : (
           <>
             {/* SUMMARY CARDS */}
-            <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+            <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-5">
               <SummaryCard
                 label={`${monthLabel(
                   month,
@@ -419,6 +423,27 @@ function WriterWordCountPage() {
                 onClick={() =>
                   setSelectedView(
                     "completed",
+                  )
+                }
+              />
+
+              <SummaryCard
+                label="Monthly work recorded"
+                description="Actual progress this month"
+                value={
+                  report.data
+                    .monthlyTrackedWords
+                }
+                icon={FileCheck2}
+                view="monthlyProgress"
+                active={
+                  selectedView ===
+                  "monthlyProgress"
+                }
+                color="info"
+                onClick={() =>
+                  setSelectedView(
+                    "monthlyProgress",
                   )
                 }
               />
@@ -521,6 +546,81 @@ function WriterWordCountPage() {
                   assigned
                 </span>
               </div>
+            </section>
+
+            {/* MONTHLY TRACKED WORK */}
+            <section className="group relative overflow-hidden rounded-2xl border border-border bg-card/40 shadow-sm transition-all duration-200 hover:border-info/25 hover:shadow-md">
+              <div className="absolute inset-x-0 top-0 h-[2px] origin-left scale-x-50 bg-info transition-transform duration-300 group-hover:scale-x-100" />
+
+              <header className="border-b border-border px-5 py-5">
+                <h2 className="font-semibold">
+                  Monthly work recorded
+                </h2>
+
+                <p className="mt-1 text-xs text-muted-foreground">
+                  Actual assignment sections recorded for {monthLabel(month)}. These words are
+                  separate from assigned targets and verified completed words.
+                </p>
+              </header>
+
+              {report.data.monthlyProgress.length === 0 ? (
+                <div className="p-10 text-center text-sm text-muted-foreground">
+                  No monthly progress was recorded in {monthLabel(month)}.
+                </div>
+              ) : (
+                <div className="space-y-3 p-3 sm:p-4">
+                  {report.data.monthlyProgress.map((progress) => {
+                    const content = (
+                      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+                        <div className="min-w-0">
+                          <div className="font-medium">
+                            {progress.assignmentTitle}
+                          </div>
+
+                          <div className="mt-1 text-xs text-muted-foreground">
+                            {progress.section} · {TYPE_LABELS[progress.assessmentType]}
+                            {!progress.canAccessAssignment ? " · Historical contribution" : ""}
+                          </div>
+                        </div>
+
+                        <div className="flex shrink-0 flex-wrap items-center gap-2">
+                          <span className="font-semibold">
+                            {progress.words.toLocaleString()} words
+                          </span>
+
+                          <span className="rounded-full border border-border bg-muted/30 px-2.5 py-1 text-xs capitalize">
+                            {progress.status}
+                          </span>
+
+                          {progress.canAccessAssignment ? (
+                            <ChevronRight className="size-4 text-muted-foreground" />
+                          ) : null}
+                        </div>
+                      </div>
+                    );
+                    const className =
+                      "block rounded-xl border border-border bg-background/60 px-4 py-4 shadow-sm transition-all duration-200";
+
+                    return progress.canAccessAssignment ? (
+                      <Link
+                        key={progress.id}
+                        to="/writer/$token/assignment/$aid"
+                        params={{
+                          token,
+                          aid: progress.assignmentId,
+                        }}
+                        className={`${className} hover:-translate-y-0.5 hover:border-info/35 hover:bg-accent/20 hover:shadow-md`}
+                      >
+                        {content}
+                      </Link>
+                    ) : (
+                      <div key={progress.id} className={className}>
+                        {content}
+                      </div>
+                    );
+                  })}
+                </div>
+              )}
             </section>
 
             {/* ASSESSMENT BREAKDOWN */}
