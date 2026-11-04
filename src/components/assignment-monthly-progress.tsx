@@ -322,6 +322,11 @@ function MonthlyProgressDialog({
           queryKey: ["assignment-monthly-progress", assignmentId],
         }),
         queryClient.invalidateQueries({ queryKey: ["assignment-timeline", assignmentId] }),
+        queryClient.invalidateQueries({ queryKey: ["word-count-report"] }),
+        queryClient.invalidateQueries({ queryKey: ["writer-word-count"] }),
+        queryClient.invalidateQueries({
+          queryKey: ["admin-dashboard", "word-count-ranking"],
+        }),
       ]);
     },
     onError: (error) => {

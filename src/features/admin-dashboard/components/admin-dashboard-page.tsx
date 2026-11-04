@@ -152,7 +152,9 @@ export function AdminDashboardPage() {
   const { filters, update } = useAdminDashboardFilters();
   const [drawer, setDrawer] = useState<Drawer>(null);
   const [rankingMonth, setRankingMonth] = useState(dashboardMonth);
-  const [rankingMetric, setRankingMetric] = useState<"completed" | "assigned">("completed");
+  const [rankingMetric, setRankingMetric] = useState<"completed" | "assigned" | "monthly">(
+    "completed",
+  );
   const [activeModal, setActiveModal] = useState<"active" | "due-today" | "overdue" | null>(null);
   const timezoneOffsetMinutes = new Date().getTimezoneOffset();
   const overviewFn = useServerFn(getAdminDashboardOverview),
@@ -262,14 +264,28 @@ export function AdminDashboardPage() {
   const wordCount = useQuery({
     queryKey: ["admin-dashboard", "word-count-ranking", rankingMonth],
     queryFn: () => wordCountFn({ data: { month: rankingMonth } }),
+    refetchOnWindowFocus: "always",
   });
   const wordCountRanking = [...(wordCount.data?.writers ?? [])]
-    .filter((writer) => writer.assignedWords > 0 || writer.completedWords > 0)
-    .sort((a, b) =>
-      rankingMetric === "completed"
-        ? b.completedWords - a.completedWords
-        : b.assignedWords - a.assignedWords,
+    .filter(
+      (writer) =>
+        writer.assignedWords > 0 || writer.completedWords > 0 || writer.monthlyTrackedWords > 0,
     )
+    .sort((a, b) => {
+      const aValue =
+        rankingMetric === "completed"
+          ? a.completedWords
+          : rankingMetric === "monthly"
+            ? a.monthlyTrackedWords
+            : a.assignedWords;
+      const bValue =
+        rankingMetric === "completed"
+          ? b.completedWords
+          : rankingMetric === "monthly"
+            ? b.monthlyTrackedWords
+            : b.assignedWords;
+      return bValue - aValue;
+    })
     .slice(0, 5);
 
   const deadlineCount = FilterCount({
@@ -632,6 +648,7 @@ export function AdminDashboardPage() {
             >
               <option value="completed">Completed words</option>
               <option value="assigned">Assigned words</option>
+              <option value="monthly">Monthly progress</option>
             </select>
           </div>
           {wordCount.isLoading ? (
@@ -643,7 +660,11 @@ export function AdminDashboardPage() {
               <div className="divide-y">
                 {wordCountRanking.map((writer, index) => {
                   const value =
-                    rankingMetric === "completed" ? writer.completedWords : writer.assignedWords;
+                    rankingMetric === "completed"
+                      ? writer.completedWords
+                      : rankingMetric === "monthly"
+                        ? writer.monthlyTrackedWords
+                        : writer.assignedWords;
                   const breakdown = [
                     writer.breakdown.dissertation
                       ? `${writer.breakdown.dissertation} Dissertation`

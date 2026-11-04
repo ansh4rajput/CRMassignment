@@ -3,6 +3,7 @@ import { z } from "zod";
 import type {
   AdminWordCountReport,
   AssessmentType,
+  MonthlyProgressDetail,
   WordCountAssignmentItem,
   WordCountTypeBreakdown,
   WriterWordCountSummary,
@@ -31,6 +32,27 @@ function emptyBreakdown(): WordCountTypeBreakdown {
   return { dissertation: 0, ppt: 0, poster: 0, other: 0 };
 }
 
+function createWriterSummary(writer: {
+  id: string;
+  writer_code: string;
+  name: string;
+}): WriterWordCountSummary {
+  return {
+    writerId: writer.id,
+    writerCode: writer.writer_code,
+    writerName: writer.name,
+    assignedWords: 0,
+    completedWords: 0,
+    monthlyTrackedWords: 0,
+    assessmentCount: 0,
+    completedCount: 0,
+    breakdown: emptyBreakdown(),
+    completedWordsByType: emptyBreakdown(),
+    assignments: [],
+    monthlyProgress: [],
+  };
+}
+
 export const getAdminWordCountReport = createServerFn({ method: "GET" })
   .validator(z.object({ month: monthSchema }))
   .handler(async ({ data }): Promise<AdminWordCountReport> => {
@@ -38,38 +60,52 @@ export const getAdminWordCountReport = createServerFn({ method: "GET" })
     await requireStaffUser();
     const range = monthRange(data.month);
 
-    const { data: history, error: historyError } = await supabase
-      .from("writer_assignment_history")
-      .select(
-        "assignment_id, writer_id, word_count, contributed_word_count, assessment_type, assigned_at, ended_at",
-      )
-      .gte("assigned_at", range.start)
-      .lt("assigned_at", range.end)
-      .order("assigned_at", { ascending: false });
-    if (historyError) throw historyError;
+    const progressMonth = `${data.month}-01`;
+    const [historyResult, completedFilesResult, monthlyProgressResult] = await Promise.all([
+      supabase
+        .from("writer_assignment_history")
+        .select(
+          "assignment_id, writer_id, word_count, contributed_word_count, assessment_type, assigned_at, ended_at",
+        )
+        .gte("assigned_at", range.start)
+        .lt("assigned_at", range.end)
+        .order("assigned_at", { ascending: false }),
+      supabase
+        .from("files")
+        .select("assignment_id, uploaded_by_writer_id, verified_word_count, word_count_verified_at")
+        .eq("uploader_type", "writer")
+        .eq("counts_toward_completed_total", true)
+        .gte("word_count_verified_at", range.start)
+        .lt("word_count_verified_at", range.end),
+      supabase
+        .from("assignment_monthly_progress")
+        .select(
+          "id, assignment_id, writer_id, progress_month, section_title, words_completed, status, created_at",
+        )
+        .eq("progress_month", progressMonth)
+        .order("created_at", { ascending: false }),
+    ]);
+    if (historyResult.error) throw historyResult.error;
+    if (completedFilesResult.error) throw completedFilesResult.error;
+    if (monthlyProgressResult.error) throw monthlyProgressResult.error;
 
-    const { data: completedFiles, error: completedFilesError } = await supabase
-      .from("files")
-      .select("assignment_id, uploaded_by_writer_id, verified_word_count, word_count_verified_at")
-      .eq("uploader_type", "writer")
-      .eq("counts_toward_completed_total", true)
-      .gte("word_count_verified_at", range.start)
-      .lt("word_count_verified_at", range.end);
-    if (completedFilesError) throw completedFilesError;
-
-    const historyRows = history ?? [];
+    const historyRows = historyResult.data ?? [];
+    const completedFiles = completedFilesResult.data ?? [];
+    const monthlyProgressRows = monthlyProgressResult.data ?? [];
     const assignmentIds = [
       ...new Set([
         ...historyRows.map((row) => row.assignment_id),
-        ...(completedFiles ?? []).map((file) => file.assignment_id),
+        ...completedFiles.map((file) => file.assignment_id),
+        ...monthlyProgressRows.map((progress) => progress.assignment_id),
       ]),
     ];
     const writerIds = [
       ...new Set([
         ...historyRows.map((row) => row.writer_id),
-        ...(completedFiles ?? [])
+        ...completedFiles
           .map((file) => file.uploaded_by_writer_id)
           .filter((writerId): writerId is string => Boolean(writerId)),
+        ...monthlyProgressRows.map((progress) => progress.writer_id),
       ]),
     ];
 
@@ -98,11 +134,37 @@ export const getAdminWordCountReport = createServerFn({ method: "GET" })
     const writerMap = new Map((writersResult.data ?? []).map((writer) => [writer.id, writer]));
     const clientMap = new Map((clientsResult.data ?? []).map((client) => [client.id, client.name]));
     const grouped = new Map<string, WriterWordCountSummary>();
+    const assessmentIdsByWriter = new Map<string, Set<string>>();
+
+    function getSummary(writerId: string) {
+      const writer = writerMap.get(writerId);
+      if (!writer) return null;
+      let summary = grouped.get(writer.id);
+      if (!summary) {
+        summary = createWriterSummary(writer);
+        grouped.set(writer.id, summary);
+      }
+      return summary;
+    }
+
+    function countAssessment(writerId: string, assignmentId: string, type: AssessmentType) {
+      let assessmentIds = assessmentIdsByWriter.get(writerId);
+      if (!assessmentIds) {
+        assessmentIds = new Set<string>();
+        assessmentIdsByWriter.set(writerId, assessmentIds);
+      }
+      if (assessmentIds.has(assignmentId)) return;
+      assessmentIds.add(assignmentId);
+      const summary = grouped.get(writerId);
+      if (!summary) return;
+      summary.assessmentCount += 1;
+      summary.breakdown[type] += 1;
+    }
 
     for (const row of historyRows) {
-      const writer = writerMap.get(row.writer_id);
       const assignment = assignmentMap.get(row.assignment_id);
-      if (!writer || !assignment) continue;
+      const summary = getSummary(row.writer_id);
+      if (!summary || !assignment) continue;
       const isCurrent = row.ended_at == null && assignment.assigned_writer_id === row.writer_id;
       // Active allocations use the assignment target. Once reassigned, show
       // only the actual contribution entered through Edit contribution so the
@@ -115,22 +177,6 @@ export const getAdminWordCountReport = createServerFn({ method: "GET" })
           ? 0
           : Number(row.contributed_word_count);
       const type = row.assessment_type as AssessmentType;
-      let summary = grouped.get(writer.id);
-      if (!summary) {
-        summary = {
-          writerId: writer.id,
-          writerCode: writer.writer_code,
-          writerName: writer.name,
-          assignedWords: 0,
-          completedWords: 0,
-          assessmentCount: 0,
-          completedCount: 0,
-          breakdown: emptyBreakdown(),
-          completedWordsByType: emptyBreakdown(),
-          assignments: [],
-        };
-        grouped.set(writer.id, summary);
-      }
 
       const item: WordCountAssignmentItem = {
         id: assignment.id,
@@ -146,30 +192,13 @@ export const getAdminWordCountReport = createServerFn({ method: "GET" })
 
       if (!isCurrent || assignment.status === "cancelled") continue;
       summary.assignedWords += words;
-      summary.assessmentCount += 1;
-      summary.breakdown[type] += 1;
+      countAssessment(row.writer_id, assignment.id, type);
     }
 
-    for (const file of completedFiles ?? []) {
+    for (const file of completedFiles) {
       if (!file.uploaded_by_writer_id) continue;
-      const writer = writerMap.get(file.uploaded_by_writer_id);
-      if (!writer) continue;
-      let summary = grouped.get(writer.id);
-      if (!summary) {
-        summary = {
-          writerId: writer.id,
-          writerCode: writer.writer_code,
-          writerName: writer.name,
-          assignedWords: 0,
-          completedWords: 0,
-          assessmentCount: 0,
-          completedCount: 0,
-          breakdown: emptyBreakdown(),
-          completedWordsByType: emptyBreakdown(),
-          assignments: [],
-        };
-        grouped.set(writer.id, summary);
-      }
+      const summary = getSummary(file.uploaded_by_writer_id);
+      if (!summary) continue;
       const completedWords = Number(file.verified_word_count ?? 0);
       const assignment = assignmentMap.get(file.assignment_id);
       const completedType = (assignment?.assessment_type ?? "other") as AssessmentType;
@@ -178,13 +207,39 @@ export const getAdminWordCountReport = createServerFn({ method: "GET" })
       summary.completedCount += 1;
     }
 
+    for (const progress of monthlyProgressRows) {
+      const summary = getSummary(progress.writer_id);
+      const assignment = assignmentMap.get(progress.assignment_id);
+      if (!summary || !assignment) continue;
+      const assessmentType = (assignment.assessment_type ?? "other") as AssessmentType;
+      const words = Number(progress.words_completed ?? 0);
+      const detail: MonthlyProgressDetail = {
+        id: progress.id,
+        assignmentId: assignment.id,
+        assignmentTitle: assignment.title,
+        assessmentType,
+        section: progress.section_title,
+        month: progress.progress_month,
+        words,
+        status: progress.status as MonthlyProgressDetail["status"],
+        canAccessAssignment: true,
+      };
+      summary.monthlyTrackedWords += words;
+      summary.monthlyProgress.push(detail);
+      countAssessment(progress.writer_id, assignment.id, assessmentType);
+    }
+
     const writers = [...grouped.values()].sort(
-      (a, b) => b.completedWords - a.completedWords || b.assignedWords - a.assignedWords,
+      (a, b) =>
+        b.completedWords - a.completedWords ||
+        b.monthlyTrackedWords - a.monthlyTrackedWords ||
+        b.assignedWords - a.assignedWords,
     );
     return {
       month: data.month,
       totalWords: writers.reduce((sum, writer) => sum + writer.assignedWords, 0),
       completedWords: writers.reduce((sum, writer) => sum + writer.completedWords, 0),
+      monthlyTrackedWords: writers.reduce((sum, writer) => sum + writer.monthlyTrackedWords, 0),
       totalAssessments: writers.reduce((sum, writer) => sum + writer.assessmentCount, 0),
       writers,
     };
