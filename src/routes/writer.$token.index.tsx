@@ -58,6 +58,7 @@ function WriterPortalPage() {
    * Total Assignments
    * Open
    * In Progress
+   * To be continued
    * Completed
    */
   const [dashboardView, setDashboardView] = useState<WriterDashboardView | null>(null);
@@ -73,6 +74,10 @@ function WriterPortalPage() {
       }),
 
     retry: false,
+
+    refetchOnWindowFocus: "always",
+
+    refetchInterval: 60_000,
   });
 
   /**
@@ -94,6 +99,10 @@ function WriterPortalPage() {
         ["in_progress", "draft_ready", "revision"].includes(assignment.status),
       ).length,
 
+      toBeContinued: activeAssignments.filter(
+        (assignment) => assignment.status === "to_be_continued",
+      ).length,
+
       completed: activeAssignments.filter((assignment) => assignment.status === "completed").length,
     };
   }, [data?.assignments]);
@@ -101,7 +110,8 @@ function WriterPortalPage() {
   /**
    * Dashboard shows maximum five recent assignments.
    *
-   * The server already returns assignments newest first.
+   * The server returns assignments by the time they were assigned to this Writer,
+   * so a newly reassigned older assignment still appears here.
    */
   const recentAssignments = useMemo(() => {
     return (data?.assignments ?? [])

@@ -130,12 +130,15 @@ export const getWriterPortalHome = createServerFn({
     const assignments = assignmentResult.data ?? [];
 
     const assignmentIds = assignments.map((assignment) => assignment.id);
+    const clientIds = [...new Set(assignments.map((assignment) => assignment.client_id))];
     const sharedAssignmentIds = assignments
       .filter((assignment) => assignment.client_chat_visible_to_writer)
       .map((assignment) => assignment.id);
 
-    const [adminUnreadResult, clientUnreadResult] = locked
+    const [adminUnreadResult, clientUnreadResult, assignmentHistoryResult, clientsResult] = locked
       ? [
+          { data: [], error: null },
+          { data: [], error: null },
           { data: [], error: null },
           { data: [], error: null },
         ]
@@ -159,10 +162,24 @@ export const getWriterPortalHome = createServerFn({
                 .is("writer_seen_at", null)
                 .is("deleted_at", null)
             : Promise.resolve({ data: [], error: null }),
+          assignmentIds.length > 0
+            ? supabase
+                .from("writer_assignment_history")
+                .select("assignment_id, assigned_at")
+                .eq("writer_id", writer.id)
+                .is("ended_at", null)
+                .in("assignment_id", assignmentIds)
+                .order("assigned_at", { ascending: true })
+            : Promise.resolve({ data: [], error: null }),
+          clientIds.length > 0
+            ? supabase.from("clients").select("id, name").in("id", clientIds)
+            : Promise.resolve({ data: [], error: null }),
         ]);
 
     if (adminUnreadResult.error) throw adminUnreadResult.error;
     if (clientUnreadResult.error) throw clientUnreadResult.error;
+    if (assignmentHistoryResult.error) throw assignmentHistoryResult.error;
+    if (clientsResult.error) throw clientsResult.error;
 
     const adminUnreadCounts = new Map<string, number>();
     for (const message of adminUnreadResult.data ?? []) {
@@ -180,35 +197,17 @@ export const getWriterPortalHome = createServerFn({
       );
     }
 
-    const clientIds = [...new Set(assignments.map((assignment) => assignment.client_id))];
-
-    const { data: clients, error: clientError } =
-      clientIds.length > 0
-        ? await supabase.from("clients").select("id, name").in("id", clientIds)
-        : {
-            data: [] as {
-              id: string;
-              name: string;
-            }[],
-            error: null,
-          };
-
-    if (clientError) throw clientError;
-
-    const clientNames = new Map((clients ?? []).map((client) => [client.id, client.name]));
-
-    return {
-      writer: {
-        id: writer.id,
-        writer_code: writer.writer_code,
-        name: writer.name,
-        email: writer.email,
-        status: writer.status as WriterStatus,
-      },
-
-      locked,
-
-      assignments: assignments.map((assignment) => {
+    const clientNames = new Map(
+      (clientsResult.data ?? []).map((client) => [client.id, client.name]),
+    );
+    const assignedAtByAssignment = new Map(
+      (assignmentHistoryResult.data ?? []).map((history) => [
+        history.assignment_id,
+        history.assigned_at,
+      ]),
+    );
+    const assignmentSummaries = assignments
+      .map((assignment) => {
         const adminUnreadCount = adminUnreadCounts.get(assignment.id) ?? 0;
         const clientUnreadCount = clientUnreadCounts.get(assignment.id) ?? 0;
 
@@ -221,12 +220,27 @@ export const getWriterPortalHome = createServerFn({
           assessment_type: assignment.assessment_type as AssessmentType,
           deadline: assignment.deadline,
           created_at: assignment.created_at,
+          assigned_at: assignedAtByAssignment.get(assignment.id) ?? assignment.created_at,
           client_name: clientNames.get(assignment.client_id) ?? null,
           admin_unread_count: adminUnreadCount,
           client_unread_count: clientUnreadCount,
           unread_count: adminUnreadCount + clientUnreadCount,
         };
-      }),
+      })
+      .sort((a, b) => Date.parse(b.assigned_at) - Date.parse(a.assigned_at));
+
+    return {
+      writer: {
+        id: writer.id,
+        writer_code: writer.writer_code,
+        name: writer.name,
+        email: writer.email,
+        status: writer.status as WriterStatus,
+      },
+
+      locked,
+
+      assignments: assignmentSummaries,
     };
   });
 

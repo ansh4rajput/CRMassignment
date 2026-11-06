@@ -1,6 +1,7 @@
 import { useMemo } from "react";
 import {
   CheckCircle2,
+  CirclePause,
   Clock3,
   FolderKanban,
   LoaderCircle,
@@ -90,6 +91,27 @@ const VIEW_CONFIG = {
       "border-destructive/25 bg-destructive/10 text-destructive",
   },
 
+  toBeContinued: {
+    title: "To Be Continued",
+
+    description:
+      "Paused assignments that remain assigned to you and can be resumed later.",
+
+    empty:
+      "You do not currently have any assignments marked To be continued.",
+
+    icon: CirclePause,
+
+    iconClassName:
+      "bg-info/10 text-info",
+
+    accentClassName:
+      "bg-info",
+
+    countClassName:
+      "border-info/25 bg-info/10 text-info",
+  },
+
   completed: {
     title: "Completed Assignments",
 
@@ -152,6 +174,10 @@ export function WriterAssignmentSummaryDialog({
           "draft_ready",
           "revision",
         ].includes(assignment.status);
+      }
+
+      if (view === "toBeContinued") {
+        return assignment.status === "to_be_continued";
       }
 
       if (view === "completed") {
