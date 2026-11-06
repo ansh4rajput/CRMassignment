@@ -28,6 +28,7 @@ export interface WriterAssignmentSummary {
   priority: string;
   deadline: string | null;
   created_at: string;
+  assigned_at?: string;
   word_count?: number | null;
   assessment_type?: AssessmentType;
   client_name?: string | null;
@@ -101,6 +102,7 @@ export interface WriterDashboardStats {
   total: number;
   pending: number;
   inProgress: number;
+  toBeContinued: number;
   completed: number;
 }
 

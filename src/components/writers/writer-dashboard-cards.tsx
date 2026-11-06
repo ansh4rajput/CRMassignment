@@ -1,5 +1,6 @@
 import {
   CheckCircle2,
+  CirclePause,
   Clock3,
   FolderKanban,
   LoaderCircle,
@@ -12,6 +13,7 @@ export type WriterDashboardView =
   | "total"
   | "open"
   | "inProgress"
+  | "toBeContinued"
   | "completed";
 
 export function WriterDashboardCards({
@@ -76,6 +78,23 @@ export function WriterDashboardCards({
     },
 
     {
+      key: "toBeContinued" as const,
+      label: "To be continued",
+      description: "Paused work waiting to resume",
+      value: stats.toBeContinued,
+      icon: CirclePause,
+
+      cardClassName:
+        "border-info/25 bg-info/[0.02] hover:border-info/55 hover:bg-info/[0.05]",
+
+      iconClassName:
+        "bg-info/10 text-info",
+
+      accentClassName:
+        "bg-info",
+    },
+
+    {
       key: "completed" as const,
       label: "Completed",
       description: "Finished assignments",
@@ -94,7 +113,7 @@ export function WriterDashboardCards({
   ];
 
   return (
-    <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+    <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-5">
       {cards.map((card) => {
         const Icon = card.icon;
         const active = activeView === card.key;

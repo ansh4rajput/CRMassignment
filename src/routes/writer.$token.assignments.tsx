@@ -62,6 +62,10 @@ function WriterAssignmentsPage() {
       }),
 
     retry: false,
+
+    refetchOnWindowFocus: "always",
+
+    refetchInterval: 60_000,
   });
 
   const filteredAssignments = useMemo(() => {
