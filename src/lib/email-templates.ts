@@ -386,3 +386,63 @@ export function deadlineReminderOverviewEmail(params: {
     ].join("\n"),
   };
 }
+
+export function discountUnlockedEmail(params: { name: string; percent: number; portalUrl: string }): EmailContent {
+  const subject = `Your ${params.percent}% discount is unlocked`;
+  const html =
+    paragraph(`Hi ${params.name},`) +
+    paragraph(
+      `Thank you for referring your contacts — they have been verified, and a ${params.percent}% discount now applies to your next payment. It is applied automatically when you pay online from your portal.`,
+    ) +
+    button(params.portalUrl, "Open my portal");
+  return {
+    subject,
+    html: layout(subject, html),
+    text: `${subject}\n\nHi ${params.name},\n\nYour referred contacts were verified and a ${params.percent}% discount now applies to your next payment. It is applied automatically when you pay online.\n\n${params.portalUrl}`,
+  };
+}
+
+export interface PaymentReminderItem {
+  title: string;
+  currency: CurrencyCode;
+  remaining: number;
+  note: string;
+}
+
+export function paymentReminderEmail(params: {
+  name: string;
+  items: PaymentReminderItem[];
+  portalUrl: string;
+  discountPercent: number | null;
+}): EmailContent {
+  const subject =
+    params.items.length === 1 ? "Payment reminder" : `Payment reminder — ${params.items.length} assignments`;
+  const rows = params.items
+    .map(
+      (item) =>
+        `<tr><td style="padding:8px 0;border-bottom:1px solid #e4e4e7;font-size:14px;">${escapeHtml(item.title)}<br /><span style="font-size:12px;color:#71717a;">${escapeHtml(item.note)}</span></td><td style="padding:8px 0;border-bottom:1px solid #e4e4e7;font-size:14px;text-align:right;white-space:nowrap;">${escapeHtml(formatPrice(item.remaining, item.currency))}</td></tr>`,
+    )
+    .join("");
+  const discount =
+    params.discountPercent != null
+      ? paragraph(`Good news: your ${params.discountPercent}% referral discount is applied automatically when you pay online.`)
+      : "";
+  const html =
+    paragraph(`Hi ${params.name},`) +
+    paragraph("This is a friendly reminder about the payment due on your account:") +
+    `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin:0 0 16px;">${rows}</table>` +
+    discount +
+    button(params.portalUrl, "Pay securely online");
+  const text = [
+    subject,
+    "",
+    `Hi ${params.name},`,
+    "",
+    "Payment due on your account:",
+    ...params.items.map((i) => `- ${i.title}: ${formatPrice(i.remaining, i.currency)} (${i.note})`),
+    "",
+    params.discountPercent != null ? `Your ${params.discountPercent}% referral discount is applied automatically when you pay online.\n` : "",
+    `Pay online: ${params.portalUrl}`,
+  ].join("\n");
+  return { subject, html: layout(subject, html), text };
+}

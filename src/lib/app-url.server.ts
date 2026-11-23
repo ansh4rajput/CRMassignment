@@ -17,3 +17,11 @@ export function writerPortalUrl(token: string): string {
 export function staffDashboardUrl(): string {
   return `${appBaseUrl()}/dashboard`;
 }
+
+export function clientAssignmentUrl(token: string, assignmentId: string): string {
+  return `${appBaseUrl()}/client/${token}/assignment/${assignmentId}`;
+}
+
+export function appBaseOrigin(): string {
+  return appBaseUrl();
+}

@@ -4,6 +4,7 @@ import { useQuery } from "@tanstack/react-query";
 import { useMemo, useState } from "react";
 import { getClientPortal } from "@/lib/portal.functions";
 import { StatusBadge } from "@/components/status-badge";
+import { ClientContactsCard } from "@/components/client-contacts-card";
 import { ClientBottomNav } from "@/components/client-bottom-nav";
 import { Input } from "@/components/ui/input";
 import { formatDate, formatPrice } from "@/lib/format";
@@ -96,6 +97,8 @@ function ClientPortalPage() {
           </h1>
           <p className="mt-2 text-sm text-muted-foreground">Choose an assignment to continue.</p>
         </div>
+
+        <ClientContactsCard token={token} />
 
         <section className="space-y-3">
           <h2 className="text-sm font-medium uppercase tracking-wide text-muted-foreground">

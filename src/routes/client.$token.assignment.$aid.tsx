@@ -11,6 +11,7 @@ import {
   clientEditMessage,
 } from "@/lib/portal.functions";
 import { StatusBadge } from "@/components/status-badge";
+import { PayNowCard } from "@/components/pay-now-card";
 import { ChatPanel, type ChatAttachment } from "@/components/chat-panel";
 import { ChatUnreadBadge } from "@/components/chat-unread-badge";
 import { FilesPanel } from "@/components/files-panel";
@@ -214,6 +215,8 @@ function ClientAssignmentPage() {
             if (file) uploadFile(file);
           }}
         />
+        <div className="mb-5"><PayNowCard token={token} assignmentId={aid} /></div>
+
         <Tabs value={tab} onValueChange={setTab}>
           <TabsList className="w-full justify-start rounded-full bg-muted p-1">
             <TabsTrigger value="chat" className="relative flex-1 rounded-full">

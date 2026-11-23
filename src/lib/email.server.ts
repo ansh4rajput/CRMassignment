@@ -35,7 +35,9 @@ export type EmailType =
   | "payment_updated"
   | "assignment_status_changed"
   | "new_staff_message"
-  | "deadline_reminder";
+  | "deadline_reminder"
+  | "discount_unlocked"
+  | "payment_reminder";
 
 export interface SendEmailParams {
   to: string | null;

@@ -18,6 +18,7 @@ import { Route as AuthenticatedMessagesRouteImport } from './routes/_authenticat
 import { Route as AuthenticatedPaymentsRouteImport } from './routes/_authenticated/payments'
 import { Route as AuthenticatedSettingsRouteImport } from './routes/_authenticated/settings'
 import { Route as AuthenticatedWordCountRouteImport } from './routes/_authenticated/word-count'
+import { Route as ApiCashfreeWebhookRouteImport } from './routes/api/cashfree-webhook'
 import { Route as ApiMessagePurgeRouteImport } from './routes/api/message-purge'
 import { Route as ApiPartnerSupportUploadRouteImport } from './routes/api/partner-support-upload'
 import { Route as ApiUploadRouteImport } from './routes/api/upload'
@@ -36,6 +37,8 @@ import { Route as AuthenticatedWritersIndexRouteImport } from './routes/_authent
 import { Route as AuthenticatedWritersIdRouteImport } from './routes/_authenticated/writers.$id'
 import { Route as ApiDeadlineRemindersEveningRouteImport } from './routes/api/deadline-reminders.evening'
 import { Route as ApiDeadlineRemindersMorningRouteImport } from './routes/api/deadline-reminders.morning'
+import { Route as ApiPaymentRemindersEveningRouteImport } from './routes/api/payment-reminders.evening'
+import { Route as ApiPaymentRemindersMorningRouteImport } from './routes/api/payment-reminders.morning'
 import { Route as ClientTokenIndexRouteImport } from './routes/client.$token.index'
 import { Route as ClientTokenProfileRouteImport } from './routes/client.$token.profile'
 import { Route as PartnerTokenIndexRouteImport } from './routes/partner.$token.index'
@@ -98,6 +101,11 @@ const AuthenticatedWordCountRoute = AuthenticatedWordCountRouteImport.update({
   id: '/word-count',
   path: '/word-count',
   getParentRoute: () => AuthenticatedRouteRoute,
+} as any)
+const ApiCashfreeWebhookRoute = ApiCashfreeWebhookRouteImport.update({
+  id: '/api/cashfree-webhook',
+  path: '/api/cashfree-webhook',
+  getParentRoute: () => rootRouteImport,
 } as any)
 const ApiMessagePurgeRoute = ApiMessagePurgeRouteImport.update({
   id: '/api/message-purge',
@@ -195,6 +203,18 @@ const ApiDeadlineRemindersMorningRoute =
   ApiDeadlineRemindersMorningRouteImport.update({
     id: '/api/deadline-reminders/morning',
     path: '/api/deadline-reminders/morning',
+    getParentRoute: () => rootRouteImport,
+  } as any)
+const ApiPaymentRemindersEveningRoute =
+  ApiPaymentRemindersEveningRouteImport.update({
+    id: '/api/payment-reminders/evening',
+    path: '/api/payment-reminders/evening',
+    getParentRoute: () => rootRouteImport,
+  } as any)
+const ApiPaymentRemindersMorningRoute =
+  ApiPaymentRemindersMorningRouteImport.update({
+    id: '/api/payment-reminders/morning',
+    path: '/api/payment-reminders/morning',
     getParentRoute: () => rootRouteImport,
   } as any)
 const ClientTokenIndexRoute = ClientTokenIndexRouteImport.update({
@@ -304,6 +324,7 @@ export interface FileRoutesByFullPath {
   '/payments': typeof AuthenticatedPaymentsRoute
   '/settings': typeof AuthenticatedSettingsRoute
   '/word-count': typeof AuthenticatedWordCountRoute
+  '/api/cashfree-webhook': typeof ApiCashfreeWebhookRoute
   '/api/message-purge': typeof ApiMessagePurgeRoute
   '/api/partner-support-upload': typeof ApiPartnerSupportUploadRoute
   '/api/upload': typeof ApiUploadRoute
@@ -318,6 +339,8 @@ export interface FileRoutesByFullPath {
   '/writers/$id': typeof AuthenticatedWritersIdRoute
   '/api/deadline-reminders/evening': typeof ApiDeadlineRemindersEveningRoute
   '/api/deadline-reminders/morning': typeof ApiDeadlineRemindersMorningRoute
+  '/api/payment-reminders/evening': typeof ApiPaymentRemindersEveningRoute
+  '/api/payment-reminders/morning': typeof ApiPaymentRemindersMorningRoute
   '/client/$token/profile': typeof ClientTokenProfileRoute
   '/partner/$token/clients': typeof PartnerTokenClientsRouteWithChildren
   '/partner/$token/commissions': typeof PartnerTokenCommissionsRoute
@@ -350,6 +373,7 @@ export interface FileRoutesByTo {
   '/payments': typeof AuthenticatedPaymentsRoute
   '/settings': typeof AuthenticatedSettingsRoute
   '/word-count': typeof AuthenticatedWordCountRoute
+  '/api/cashfree-webhook': typeof ApiCashfreeWebhookRoute
   '/api/message-purge': typeof ApiMessagePurgeRoute
   '/api/partner-support-upload': typeof ApiPartnerSupportUploadRoute
   '/api/upload': typeof ApiUploadRoute
@@ -361,6 +385,8 @@ export interface FileRoutesByTo {
   '/writers/$id': typeof AuthenticatedWritersIdRoute
   '/api/deadline-reminders/evening': typeof ApiDeadlineRemindersEveningRoute
   '/api/deadline-reminders/morning': typeof ApiDeadlineRemindersMorningRoute
+  '/api/payment-reminders/evening': typeof ApiPaymentRemindersEveningRoute
+  '/api/payment-reminders/morning': typeof ApiPaymentRemindersMorningRoute
   '/client/$token/profile': typeof ClientTokenProfileRoute
   '/partner/$token/commissions': typeof PartnerTokenCommissionsRoute
   '/partner/$token/contact-admin': typeof PartnerTokenContactAdminRoute
@@ -394,6 +420,7 @@ export interface FileRoutesById {
   '/_authenticated/payments': typeof AuthenticatedPaymentsRoute
   '/_authenticated/settings': typeof AuthenticatedSettingsRoute
   '/_authenticated/word-count': typeof AuthenticatedWordCountRoute
+  '/api/cashfree-webhook': typeof ApiCashfreeWebhookRoute
   '/api/message-purge': typeof ApiMessagePurgeRoute
   '/api/partner-support-upload': typeof ApiPartnerSupportUploadRoute
   '/api/upload': typeof ApiUploadRoute
@@ -408,6 +435,8 @@ export interface FileRoutesById {
   '/_authenticated/writers/$id': typeof AuthenticatedWritersIdRoute
   '/api/deadline-reminders/evening': typeof ApiDeadlineRemindersEveningRoute
   '/api/deadline-reminders/morning': typeof ApiDeadlineRemindersMorningRoute
+  '/api/payment-reminders/evening': typeof ApiPaymentRemindersEveningRoute
+  '/api/payment-reminders/morning': typeof ApiPaymentRemindersMorningRoute
   '/client/$token/profile': typeof ClientTokenProfileRoute
   '/partner/$token/clients': typeof PartnerTokenClientsRouteWithChildren
   '/partner/$token/commissions': typeof PartnerTokenCommissionsRoute
@@ -442,6 +471,7 @@ export interface FileRouteTypes {
     | '/payments'
     | '/settings'
     | '/word-count'
+    | '/api/cashfree-webhook'
     | '/api/message-purge'
     | '/api/partner-support-upload'
     | '/api/upload'
@@ -456,6 +486,8 @@ export interface FileRouteTypes {
     | '/writers/$id'
     | '/api/deadline-reminders/evening'
     | '/api/deadline-reminders/morning'
+    | '/api/payment-reminders/evening'
+    | '/api/payment-reminders/morning'
     | '/client/$token/profile'
     | '/partner/$token/clients'
     | '/partner/$token/commissions'
@@ -488,6 +520,7 @@ export interface FileRouteTypes {
     | '/payments'
     | '/settings'
     | '/word-count'
+    | '/api/cashfree-webhook'
     | '/api/message-purge'
     | '/api/partner-support-upload'
     | '/api/upload'
@@ -499,6 +532,8 @@ export interface FileRouteTypes {
     | '/writers/$id'
     | '/api/deadline-reminders/evening'
     | '/api/deadline-reminders/morning'
+    | '/api/payment-reminders/evening'
+    | '/api/payment-reminders/morning'
     | '/client/$token/profile'
     | '/partner/$token/commissions'
     | '/partner/$token/contact-admin'
@@ -531,6 +566,7 @@ export interface FileRouteTypes {
     | '/_authenticated/payments'
     | '/_authenticated/settings'
     | '/_authenticated/word-count'
+    | '/api/cashfree-webhook'
     | '/api/message-purge'
     | '/api/partner-support-upload'
     | '/api/upload'
@@ -545,6 +581,8 @@ export interface FileRouteTypes {
     | '/_authenticated/writers/$id'
     | '/api/deadline-reminders/evening'
     | '/api/deadline-reminders/morning'
+    | '/api/payment-reminders/evening'
+    | '/api/payment-reminders/morning'
     | '/client/$token/profile'
     | '/partner/$token/clients'
     | '/partner/$token/commissions'
@@ -573,6 +611,7 @@ export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
   AuthenticatedRouteRoute: typeof AuthenticatedRouteRouteWithChildren
   AuthRoute: typeof AuthRoute
+  ApiCashfreeWebhookRoute: typeof ApiCashfreeWebhookRoute
   ApiMessagePurgeRoute: typeof ApiMessagePurgeRoute
   ApiPartnerSupportUploadRoute: typeof ApiPartnerSupportUploadRoute
   ApiUploadRoute: typeof ApiUploadRoute
@@ -583,6 +622,8 @@ export interface RootRouteChildren {
   WriterTokenRoute: typeof WriterTokenRouteWithChildren
   ApiDeadlineRemindersEveningRoute: typeof ApiDeadlineRemindersEveningRoute
   ApiDeadlineRemindersMorningRoute: typeof ApiDeadlineRemindersMorningRoute
+  ApiPaymentRemindersEveningRoute: typeof ApiPaymentRemindersEveningRoute
+  ApiPaymentRemindersMorningRoute: typeof ApiPaymentRemindersMorningRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -649,6 +690,13 @@ declare module '@tanstack/react-router' {
       fullPath: '/word-count'
       preLoaderRoute: typeof AuthenticatedWordCountRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
+    }
+    '/api/cashfree-webhook': {
+      id: '/api/cashfree-webhook'
+      path: '/api/cashfree-webhook'
+      fullPath: '/api/cashfree-webhook'
+      preLoaderRoute: typeof ApiCashfreeWebhookRouteImport
+      parentRoute: typeof rootRouteImport
     }
     '/api/message-purge': {
       id: '/api/message-purge'
@@ -774,6 +822,20 @@ declare module '@tanstack/react-router' {
       path: '/api/deadline-reminders/morning'
       fullPath: '/api/deadline-reminders/morning'
       preLoaderRoute: typeof ApiDeadlineRemindersMorningRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/payment-reminders/evening': {
+      id: '/api/payment-reminders/evening'
+      path: '/api/payment-reminders/evening'
+      fullPath: '/api/payment-reminders/evening'
+      preLoaderRoute: typeof ApiPaymentRemindersEveningRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/payment-reminders/morning': {
+      id: '/api/payment-reminders/morning'
+      path: '/api/payment-reminders/morning'
+      fullPath: '/api/payment-reminders/morning'
+      preLoaderRoute: typeof ApiPaymentRemindersMorningRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/client/$token/': {
@@ -1022,6 +1084,7 @@ const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
   AuthenticatedRouteRoute: AuthenticatedRouteRouteWithChildren,
   AuthRoute: AuthRoute,
+  ApiCashfreeWebhookRoute: ApiCashfreeWebhookRoute,
   ApiMessagePurgeRoute: ApiMessagePurgeRoute,
   ApiPartnerSupportUploadRoute: ApiPartnerSupportUploadRoute,
   ApiUploadRoute: ApiUploadRoute,
@@ -1032,6 +1095,8 @@ const rootRouteChildren: RootRouteChildren = {
   WriterTokenRoute: WriterTokenRouteWithChildren,
   ApiDeadlineRemindersEveningRoute: ApiDeadlineRemindersEveningRoute,
   ApiDeadlineRemindersMorningRoute: ApiDeadlineRemindersMorningRoute,
+  ApiPaymentRemindersEveningRoute: ApiPaymentRemindersEveningRoute,
+  ApiPaymentRemindersMorningRoute: ApiPaymentRemindersMorningRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)

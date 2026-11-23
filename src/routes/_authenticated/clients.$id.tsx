@@ -10,6 +10,7 @@ import {
   deleteAssignment,
   type AssignmentRow,
 } from "@/lib/assignments.functions";
+import { StaffContactVerification } from "@/components/staff-contact-verification";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -154,6 +155,8 @@ function UserDetailPage() {
       )}
 
       {client && <UserEditDialog user={client} open={isEditOpen} onOpenChange={setIsEditOpen} />}
+
+      <StaffContactVerification clientId={id} />
 
       <section className="space-y-4">
         <div className="flex items-center justify-between">

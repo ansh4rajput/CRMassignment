@@ -12,6 +12,14 @@
     {
       "path": "/api/message-purge",
       "schedule": "0 * * * *"
+    },
+    {
+      "path": "/api/payment-reminders/morning",
+      "schedule": "30 3 * * *"
+    },
+    {
+      "path": "/api/payment-reminders/evening",
+      "schedule": "30 12 * * *"
     }
   ]
 }

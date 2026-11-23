@@ -8,6 +8,7 @@ import { clientPortalUrl, writerPortalUrl } from "@/lib/app-url.server";
 import {
   assignmentStatusChangedEmail,
   clientWelcomeEmail,
+  discountUnlockedEmail,
   newStaffMessageEmail,
   paymentRecordedEmail,
   paymentUpdatedEmail,
@@ -193,6 +194,30 @@ export function notifyPaymentChange(params: {
       ...content,
       type,
       relatedId: params.assignmentId,
+    });
+    return result.ok;
+  });
+}
+
+export function notifyDiscountUnlocked(params: {
+  clientId: string;
+  name: string;
+  email: string | null;
+  clientToken: string;
+  percent: number;
+}): Promise<boolean> {
+  return attempt("discount_unlocked", async () => {
+    if (!params.email) return false;
+    const content = discountUnlockedEmail({
+      name: params.name,
+      percent: params.percent,
+      portalUrl: clientPortalUrl(params.clientToken),
+    });
+    const result = await sendEmail({
+      to: params.email,
+      ...content,
+      type: "discount_unlocked",
+      relatedId: params.clientId,
     });
     return result.ok;
   });
