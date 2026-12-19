@@ -6,7 +6,7 @@
 - An isolated Supabase project with an appropriate base database schema and the `assignment-files` storage bucket.
 - Optional sandbox/test accounts for external services.
 
-Install locked dependencies with `npm ci`. Copy `.env.example` to a local `.env` file. Never commit the populated file. Start Vite with `npm run dev`.
+Install locked dependencies with `npm ci`. The initial clean-install check identified a lockfile mismatch (missing `lru-cache@11.6.3`); maintainers must regenerate and review the lockfile and verify a clean install before the setup can be treated as reproducible. Copy `.env.example` to a local `.env` file. Never commit the populated file. Start Vite with `npm run dev`.
 
 ## Environment variables
 
