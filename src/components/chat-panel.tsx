@@ -1,3 +1,5 @@
+import { SecureDeliveryCard, SecureDeliveryComposer, type DeliveryChatContext } from "@/components/secure-delivery-chat";
+import type { SecureDelivery } from "@/lib/secure-delivery";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
@@ -111,6 +113,7 @@ export type ChatMessage = {
   /** @deprecated use `attachments` */
   attachment?: ChatAttachment | null;
   attachments?: ChatAttachment[];
+  secureDelivery?: SecureDelivery;
   created_at: string;
 };
 
@@ -144,6 +147,7 @@ export function ChatPanel({
   restoreMessage,
   editMessage,
   conversationActivity,
+  secureDeliveryContext,
 }: {
   me: { type: "staff" | "client" | "writer"; name: string };
   send: (body: string, fileIds?: string[], replyToMessageId?: string | null) => Promise<void>;
@@ -171,6 +175,8 @@ export function ChatPanel({
   editMessage?: (messageId: string, body: string) => Promise<void>;
   /** Secure online/last-active and typing state for this assignment conversation. */
   conversationActivity?: ConversationActivityConfig;
+  /** Enabled exclusively for the staff/client assignment conversation. */
+  secureDeliveryContext?: DeliveryChatContext;
 }) {
   const [messages, setMessages] = useState<ChatMessage[]>(initialMessages);
   const [text, setText] = useState("");
@@ -756,6 +762,9 @@ export function ChatPanel({
                         )}
                       </>
                     )}
+                    {!message.deleted_at && message.secureDelivery && secureDeliveryContext && (
+                      <SecureDeliveryCard delivery={message.secureDelivery} context={secureDeliveryContext} refresh={refetch} isStaff={me.type === "staff"} />
+                    )}
                     {!message.deleted_at &&
                       attachments.map((attachment) => {
                         const asThumbnail =
@@ -858,7 +867,7 @@ export function ChatPanel({
                         );
                       })}
                     <div className="mt-1.5 flex flex-wrap items-center justify-end gap-2">
-                      {onSetWriterVisibility && !message.deleted_at && (
+                      {onSetWriterVisibility && !message.deleted_at && !message.secureDelivery && (
                         <button
                           type="button"
                           disabled={changingVisibility}
@@ -1002,6 +1011,11 @@ export function ChatPanel({
           </div>
         )}
 
+        {me.type === "staff" && secureDeliveryContext && (
+          <div className="mb-2 flex justify-start">
+            <SecureDeliveryComposer key={secureDeliveryContext.assignmentId} assignmentId={secureDeliveryContext.assignmentId} refresh={refetch} />
+          </div>
+        )}
         <div className="flex items-end gap-2">
           {(uploadAttachment || onRequestAttachment) && (
             <Button

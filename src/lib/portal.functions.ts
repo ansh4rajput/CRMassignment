@@ -140,6 +140,8 @@ export const getClientAssignment = createServerFn({ method: "GET" })
       extraByMessageId.set(row.message_id, list);
     }
 
+    const { deliveryMetadata } = await import("./secure-delivery.server");
+    const deliveries = await deliveryMetadata(messageIds);
     return {
       client,
       assignment: { ...assignmentWithoutWriterName, writer_code: writerCode },
@@ -156,6 +158,7 @@ export const getClientAssignment = createServerFn({ method: "GET" })
         return {
           ...message,
           attachment: legacyAttachment,
+          secureDelivery: message.deleted_at ? undefined : deliveries.get(message.id),
           attachments: [
             ...(legacyAttachment ? [legacyAttachment] : []),
             ...(extraByMessageId.get(message.id) ?? []),
