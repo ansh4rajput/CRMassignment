@@ -10,7 +10,8 @@
     "preview": "vite preview",
     "push:generate-keys": "node scripts/generate-vapid-keys.mjs",
     "lint": "eslint .",
-    "format": "prettier --write ."
+    "format": "prettier --write .",
+    "test:secure-delivery": "node --test tests/secure-delivery*.test.*"
   },
   "dependencies": {
     "@aiden0z/pptx-renderer": "^1.2.4",
@@ -19,6 +20,7 @@
     "@fontsource-variable/geist": "^5.2.9",
     "@fontsource-variable/geist-mono": "^5.2.8",
     "@hookform/resolvers": "^5.2.2",
+    "@napi-rs/canvas": "1.2.1",
     "@radix-ui/react-accordion": "^1.2.12",
     "@radix-ui/react-alert-dialog": "^1.1.15",
     "@radix-ui/react-aspect-ratio": "^1.1.8",
@@ -62,6 +64,7 @@
     "jszip": "^3.10.1",
     "lucide-react": "^0.575.0",
     "nanoid": "^5.1.16",
+    "pdfjs-dist": "6.5.438",
     "react": "^19.2.0",
     "react-day-picker": "^9.14.0",
     "react-dom": "^19.2.0",
@@ -80,6 +83,7 @@
     "zod": "^3.24.2"
   },
   "devDependencies": {
+    "@electric-sql/pglite": "0.6.3",
     "@eslint/js": "^9.32.0",
     "@types/node": "^22.16.5",
     "@types/react": "^19.2.0",

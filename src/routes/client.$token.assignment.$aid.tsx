@@ -233,6 +233,7 @@ function ClientAssignmentPage() {
 
           <TabsContent value="chat" className="mt-5 space-y-4">
             <ChatPanel
+              secureDeliveryContext={{ assignmentId: aid, token }}
               me={{ type: "client", name: client.name }}
               conversationActivity={{
                 role: "client",

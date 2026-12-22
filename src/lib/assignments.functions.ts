@@ -1,5 +1,6 @@
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
+import type { SecureDelivery } from "./secure-delivery";
 import type { ClientRow } from "@/lib/clients.functions";
 import type { supabase as SupabaseAdminClient } from "@/lib/supabase.server";
 import { CURRENCIES, formatPrice, type CurrencyCode } from "@/lib/format";
@@ -75,6 +76,7 @@ export interface MessageRow {
   /** @deprecated use `attachments` */
   attachment?: ChatAttachmentRow | null;
   attachments?: ChatAttachmentRow[];
+  secureDelivery?: SecureDelivery;
 }
 
 export interface TimelineEventRow {
@@ -657,6 +659,8 @@ export const getMessages = createServerFn({ method: "GET" })
       extraByMessageId.set(row.message_id, list);
     }
 
+    const { deliveryMetadata } = await import("./secure-delivery.server");
+    const deliveries = await deliveryMetadata(messageIds);
     return (messages ?? []).map((message) => {
       const legacy = message.file_id ? legacyFileMap.get(message.file_id) : undefined;
       const attachments = [
@@ -667,6 +671,7 @@ export const getMessages = createServerFn({ method: "GET" })
         ...message,
         attachment: legacy ?? null,
         attachments,
+        secureDelivery: message.deleted_at ? undefined : deliveries.get(message.id),
       };
     }) as MessageRow[];
   });

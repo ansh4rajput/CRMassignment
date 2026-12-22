@@ -621,6 +621,7 @@ function AssignmentDetailPage() {
             />
           </div>
           <ChatPanel
+            secureDeliveryContext={{ assignmentId: id }}
             me={{ type: "staff", name: staffName }}
             conversationActivity={{
               role: "staff",

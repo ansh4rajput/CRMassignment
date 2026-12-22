@@ -1,4 +1,3 @@
-// Redeploy marker: TanStack Start security patch verified.
 import { tanstackStart } from "@tanstack/react-start/plugin/vite";
 import { nitro } from "nitro/vite";
 import viteReact from "@vitejs/plugin-react";
@@ -10,6 +9,18 @@ export default defineConfig({
     tsconfigPaths: true,
   },
 
+  optimizeDeps: {
+    exclude: [
+      "@napi-rs/canvas",
+      "pdfjs-dist",
+      "pdfjs-dist/legacy/build/pdf.mjs",
+    ],
+  },
+
+  ssr: {
+    external: ["@napi-rs/canvas", "pdfjs-dist"],
+  },
+
   plugins: [
     tailwindcss(),
 
@@ -19,9 +30,9 @@ export default defineConfig({
       },
     }),
 
-    // Keep Nitro after TanStack Start and before the React plugin.
     nitro({
       preset: "vercel",
+      traceDeps: ["pdfjs-dist*"],
     }),
 
     viteReact(),
