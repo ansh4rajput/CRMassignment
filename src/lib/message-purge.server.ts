@@ -25,7 +25,8 @@ export async function handleMessagePurgeRequest(request: Request) {
 
   try {
     const result = await purgeExpiredWriterMessages();
-    return Response.json({ ok: true, ...result }, { headers: { "cache-control": "no-store" } });
+    const recycle = await (await import("./crm-admin.server")).purgeExpiredCrmItems();
+    return Response.json({ ok: recycle.failed === 0 && recycle.storage.failed === 0, ...result, recycle }, { headers: { "cache-control": "no-store" } });
   } catch (caught) {
     console.error("Expired writer message purge failed", caught);
     return Response.json(

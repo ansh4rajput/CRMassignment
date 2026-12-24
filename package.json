@@ -11,7 +11,8 @@
     "push:generate-keys": "node scripts/generate-vapid-keys.mjs",
     "lint": "eslint .",
     "format": "prettier --write .",
-    "test:secure-delivery": "node --test tests/secure-delivery*.test.*"
+    "test:secure-delivery": "node --test tests/secure-delivery*.test.*",
+    "test:crm-admin": "node --test tests/crm-admin*.test.*"
   },
   "dependencies": {
     "@aiden0z/pptx-renderer": "^1.2.4",

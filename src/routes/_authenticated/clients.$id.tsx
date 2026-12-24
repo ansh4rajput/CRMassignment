@@ -322,8 +322,7 @@ function AssignmentRowMenu({
           <AlertDialogHeader className="text-center sm:text-center">
             <AlertDialogTitle>Delete this assignment?</AlertDialogTitle>
             <AlertDialogDescription>
-              This cannot be undone. &quot;{assignment.title}&quot;, its chats, payments, timeline,
-              and files will be permanently deleted.
+              &quot;{assignment.title}&quot; and its related records will move to the Recycle Bin for 30 days.
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter className="sm:justify-center">

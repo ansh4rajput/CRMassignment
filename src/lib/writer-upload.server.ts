@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { supabase } from "@/lib/supabase.server";
+import { supabase, rawCrmDatabase } from "@/lib/supabase.server";
 import * as storage from "@/lib/storage.server";
 import * as writerAuth from "@/lib/writerFun/writer-auth.server";
 import {
@@ -175,22 +175,24 @@ export async function handleWriterDirectUpload(request: Request, mode: UploadMod
       });
     }
 
-    const { data: existing, error: existingError } = await supabase
+    const { data: existing, error: existingError } = await rawCrmDatabase()
       .from("files")
-      .select("id, file_name, file_size, mime_type")
+      .select("id, file_name, file_size, mime_type, crm_hidden, uploaded_by_writer_id")
       .eq("storage_path", input.storagePath)
       .maybeSingle();
 
     if (existingError) throw existingError;
 
     if (existing) {
+      if (existing.crm_hidden || existing.uploaded_by_writer_id !== writer.id) return new Response("File unavailable", {status:409});
+      const {crm_hidden: _hidden, uploaded_by_writer_id: _owner, ...visibleFile}=existing;
       return Response.json(
         mode === "submission"
           ? {
               ok: true,
-              file: existing,
+              file: visibleFile,
             }
-          : existing,
+          : visibleFile,
       );
     }
 
@@ -233,6 +235,8 @@ export async function handleWriterDirectUpload(request: Request, mode: UploadMod
 
     if (mode === "submission" && input.screenshots) {
       for (const screenshot of input.screenshots) {
+        const refs=await rawCrmDatabase().from("files").select("id",{count:"exact",head:true}).eq("storage_path",screenshot.storagePath);
+        if(refs.error || refs.count!==0) throw new Error("Screenshot already finalized or unavailable");
         pathsToClean.push(screenshot.storagePath);
 
         const screenshotInfo = await storage.getFileInfo(screenshot.storagePath);
@@ -315,7 +319,12 @@ export async function handleWriterDirectUpload(request: Request, mode: UploadMod
     );
   } catch (error) {
     if (pathsToClean.length > 0) {
-      await storage.deleteFiles(pathsToClean).catch(() => undefined);
+      for(const path of pathsToClean) {
+        try {
+          const refs=await rawCrmDatabase().from("files").select("id",{count:"exact",head:true}).eq("storage_path",path);
+          if(!refs.error && refs.count===0) await storage.deleteFiles([path]).catch(()=>undefined);
+        } catch { /* keep the retained object private */ }
+      }
     }
 
     console.error(`Writer ${mode} upload failed:`, error);

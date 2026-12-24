@@ -12,5 +12,8 @@ export function invalidateAssignmentDashboards(queryClient: QueryClient) {
     queryClient.invalidateQueries({ queryKey: ["assignments", "dashboard"] }),
     queryClient.invalidateQueries({ queryKey: ["admin-dashboard"] }),
     queryClient.invalidateQueries({ queryKey: ["writer-portal"] }),
+    queryClient.invalidateQueries({ queryKey: ["crm-recycle"] }),
+    queryClient.invalidateQueries({ queryKey: ["crm-activity"] }),
+    queryClient.invalidateQueries({ queryKey: ["clients"] }),
   ]);
 }

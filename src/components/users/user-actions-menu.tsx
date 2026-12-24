@@ -111,8 +111,7 @@ export function UserActionsMenu({ user }: { user: ClientRow }) {
           <AlertDialogHeader className="text-center sm:text-center">
             <AlertDialogTitle>Delete this client?</AlertDialogTitle>
             <AlertDialogDescription>
-              This cannot be undone. {user.name}&apos;s account, portal access, and general chat
-              will be permanently deleted.
+              {user.name}&apos;s account, assignments, and related records will move to the Recycle Bin for 30 days.
               {(user.assignment_count ?? 0) > 0 && (
                 <>
                   {" "}

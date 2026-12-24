@@ -31,9 +31,8 @@ test("original requires both verified payment and explicit approval", () => {
 });
 
 test("automatic preview authorization rejects all pages beyond 30% even if a bad row lists extra pages", () => {
-  for (const page of [1, 2, 3])
-    assert.ok(canPreviewDeliveryPage(pending, page));
-  for (const page of [0, 4, 5, 6, 7, 8, 1.1, -1]) {
+  for (const page of [1, 2]) assert.ok(canPreviewDeliveryPage(pending, page));
+  for (const page of [0, 3, 4, 5, 6, 7, 8, 1.1, -1]) {
     assert.equal(canPreviewDeliveryPage(pending, page), false);
   }
   assert.equal(
@@ -45,46 +44,44 @@ test("automatic preview authorization rejects all pages beyond 30% even if a bad
     preview_mode: "manual",
     preview_pages: [1, 5],
   };
-  assert.ok(canPreviewDeliveryPage(legacy, 5));
+  assert.ok(canPreviewDeliveryPage(legacy, 1));
+  assert.equal(canPreviewDeliveryPage(legacy, 5), false);
   assert.equal(canPreviewDeliveryPage(legacy, 2), false);
 });
 
-test("preview plan is exactly 30% in page equivalents for every supported length", () => {
+test("preview plan limits every supported PDF to the first 30% of whole pages", () => {
   for (let count = 1; count <= 200; count++) {
     const plan = automaticPreviewPlan(count);
+    const visible = Math.floor((count * 30) / 100);
     assert.equal(
       plan.reduce((sum, p) => sum + p.percent, 0),
-      count * 30,
+      visible * 100,
     );
-    assert.equal(plan.length, Math.ceil(count * 0.3));
+    assert.equal(plan.length, visible);
     assert.deepEqual(
       plan.map((p) => p.page),
-      Array.from({ length: plan.length }, (_, i) => i + 1),
+      Array.from({ length: visible }, (_, i) => i + 1),
     );
-    assert.ok(plan.slice(0, -1).every((p) => p.percent === 100));
-    assert.ok(
-      plan[plan.length - 1].percent >= 10 &&
-        plan[plan.length - 1].percent <= 100,
-    );
+    assert.ok(plan.every((p) => p.percent === 100));
   }
-  assert.deepEqual(automaticPreviewPlan(1), [{ page: 1, percent: 30 }]);
+  assert.deepEqual(automaticPreviewPlan(1), []);
   assert.deepEqual(automaticPreviewPlan(7), [
     { page: 1, percent: 100 },
     { page: 2, percent: 100 },
-    { page: 3, percent: 10 },
   ]);
   assert.deepEqual(automaticPreviewPlan(10), [
     { page: 1, percent: 100 },
     { page: 2, percent: 100 },
     { page: 3, percent: 100 },
   ]);
-  assert.equal(describeAutomaticPreview(7), "pages 1–2 and top 10% of page 3");
+  assert.equal(describeAutomaticPreview(7), "Pages 1–2");
+  assert.equal(describeAutomaticPreview(1), "No complete pages");
   for (const count of [0, 201, -1, 2.5])
     assert.throws(() => automaticPreviewPlan(count));
 });
 
 // Self-contained PDF with distinct colored pages and a bright blue strip at
-// each page bottom. The partial preview must never include the bottom strip.
+// the bottom. An allowed whole page must retain that strip.
 function samplePdf(count = 6) {
   const objects: string[] = [];
   objects.push("<< /Type /Catalog /Pages 2 0 R >>");
@@ -140,42 +137,43 @@ async function pixelStats(bytes: Buffer) {
   };
 }
 
-test("six-page PDF renders one full page and the top 80% of page two as watermarked JPEGs, preserving original", async () => {
+test("six-page PDF renders one full watermarked JPEG, preserving the original", async () => {
   const original = samplePdf();
   const saved = Buffer.from(original);
   assert.equal(await inspectDeliveryPdf(original), 6);
-  const result = await renderDeliveryPreviews(original, "test");
+  const result = await renderDeliveryPreviews(original);
   assert.equal(result.pageCount, 6);
   assert.deepEqual(
     result.previews.map((p) => p.page),
-    [1, 2],
+    [1],
   );
   assert.deepEqual(original, saved);
   const full = await pixelStats(result.previews[0].bytes);
-  const crop = await pixelStats(result.previews[1].bytes);
-  assert.equal(crop.width, full.width);
-  assert.equal(crop.height, Math.floor(full.height * 0.8));
+  assert.equal(full.height, 1400);
   assert.ok(full.blue > 1000, "full page contains blue bottom strip");
-  assert.equal(crop.blue, 0, "hidden bottom strip must not be in the JPEG");
-  assert.ok(crop.watermark > 100, "cropped page includes baked-in watermark");
-  assert.ok(full.red < crop.red, "different real pages rendered");
+  assert.ok(full.watermark > 100, "page includes baked-in watermark");
 });
 
-test("even a one-page PDF never exposes the entire page", async () => {
-  const { previews } = await renderDeliveryPreviews(samplePdf(1), "test");
+test("ten-page PDF renders distinct complete pages 1–3", async () => {
+  const result = await renderDeliveryPreviews(samplePdf(10));
   assert.deepEqual(
-    previews.map((p) => p.page),
-    [1],
+    result.previews.map((p) => p.page),
+    [1, 2, 3],
   );
-  const stats = await pixelStats(previews[0].bytes);
-  assert.equal(stats.height, 420); // 30% of 1400-pixel full page
-  assert.equal(stats.blue, 0);
-  assert.ok(stats.watermark > 100);
+  const stats = await Promise.all(
+    result.previews.map((p) => pixelStats(p.bytes)),
+  );
+  assert.ok(stats.every((page) => page.height === 1400 && page.blue > 1000));
+  assert.ok(stats[0].red < stats[1].red && stats[1].red < stats[2].red);
+});
+
+test("a one-page PDF remains locked until approval", async () => {
+  const { pageCount, previews } = await renderDeliveryPreviews(samplePdf(1));
+  assert.equal(pageCount, 1);
+  assert.deepEqual(previews, []);
 });
 
 test("malformed PDF cannot be rendered", async () => {
   await assert.rejects(inspectDeliveryPdf(Buffer.from("not a PDF")));
-  await assert.rejects(
-    renderDeliveryPreviews(Buffer.from("not a PDF"), "test"),
-  );
+  await assert.rejects(renderDeliveryPreviews(Buffer.from("not a PDF")));
 });

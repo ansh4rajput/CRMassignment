@@ -1,7 +1,7 @@
 import { keepPreviousData, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { useEffect, useState } from "react";
-import { AlertCircle, Loader2, RefreshCw, Trash2, TriangleAlert, X } from "lucide-react";
+import { AlertCircle, Loader2, RefreshCw, Trash2, TriangleAlert, X, Kanban, Table2 } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import {
@@ -14,7 +14,7 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
-import { getStaffFileDownloadUrl, deleteAssignment } from "@/lib/assignments.functions";
+import { getStaffFileDownloadUrl, deleteAssignment, updateAssignmentStatus } from "@/lib/assignments.functions";
 import { invalidateAssignmentDashboards } from "@/lib/dashboard-invalidation";
 import { quickAssignWriterToAssignment } from "@/lib/writerFun/writer-assignments.functions";
 import {
@@ -26,9 +26,10 @@ import { useAssignmentDashboardFilters } from "../hooks/use-assignment-dashboard
 import { AssignmentEmptyState } from "./assignment-empty-state";
 import { AssignmentFilterBar } from "./assignment-filter-bar";
 import { AssignmentPagination } from "./assignment-pagination";
+import { AssignmentBoard } from "./assignment-board";
 import { AssignmentTable } from "./assignment-table";
 import { AssignmentTableSkeleton } from "./assignment-table-skeleton";
-import type { AssignmentPageSize, AssignmentSort } from "../assignment-dashboard.types";
+import type { AssignmentPageSize, AssignmentSort, AssignmentDashboardStatus } from "../assignment-dashboard.types";
 
 export function AssignmentDashboardPage() {
   const { filters, update, setDeadline, setDateRange, setYear, setMonth, clear } =
@@ -40,6 +41,15 @@ export function AssignmentDashboardPage() {
   const doQuickAssign = useServerFn(quickAssignWriterToAssignment);
   const doExport = useServerFn(getAssignmentsExport);
   const doDeleteAssignment = useServerFn(deleteAssignment);
+  const changeStatus = useServerFn(updateAssignmentStatus);
+  const boardView = filters.view === "board";
+  async function moveAssignment(id: string, status: AssignmentDashboardStatus) {
+    try {
+      await changeStatus({data:{id,status}});
+      await queryClient.invalidateQueries();
+      toast.success("Assignment status updated");
+    } catch (error) { toast.error(error instanceof Error ? error.message : "Cannot move assignment"); }
+  }
   const [exporting, setExporting] = useState(false);
   const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set());
   const [isBulkDeleteOpen, setIsBulkDeleteOpen] = useState(false);
@@ -199,6 +209,10 @@ export function AssignmentDashboardPage() {
         )}
       </div>
 
+      <div className="flex gap-1 rounded-lg border bg-card p-1 w-fit" role="group" aria-label="Assignment view">
+        <Button size="sm" variant={boardView?"ghost":"default"} onClick={()=>update({view:"table"},{preservePage:true})}><Table2 className="size-4"/>Table</Button>
+        <Button size="sm" variant={boardView?"default":"ghost"} onClick={()=>update({view:"board"},{preservePage:true})}><Kanban className="size-4"/>Board</Button>
+      </div>
       <AssignmentFilterBar
         filters={filters}
         options={options.data}
@@ -257,7 +271,7 @@ export function AssignmentDashboardPage() {
           </>
         ) : (
           <>
-            <AssignmentTable
+            {boardView ? <AssignmentBoard rows={dashboard.data.items} total={dashboard.data.total} sort={filters.sort} onSortChange={(sort)=>update({sort})} onExport={exportAssignments} exporting={exporting} onMove={moveAssignment} selectedIds={selectedIds} onToggleSelect={toggleSelected} onToggleSelectAll={toggleSelectAll}/> : <AssignmentTable
               rows={dashboard.data.items}
               total={dashboard.data.total}
               sort={filters.sort}
@@ -270,7 +284,7 @@ export function AssignmentDashboardPage() {
               selectedIds={selectedIds}
               onToggleSelect={toggleSelected}
               onToggleSelectAll={toggleSelectAll}
-            />
+            />}
             <AssignmentPagination
               page={dashboard.data.page}
               pageSize={dashboard.data.pageSize}
@@ -296,8 +310,7 @@ export function AssignmentDashboardPage() {
               Delete {selectedIds.size} assignment{selectedIds.size === 1 ? "" : "s"}?
             </AlertDialogTitle>
             <AlertDialogDescription>
-              This cannot be undone. Each assignment&apos;s chats, payments, timeline, and files
-              will be permanently deleted.
+              Assignments and related records will move to the Recycle Bin for 30 days.
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter className="sm:justify-center">

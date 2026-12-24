@@ -57,6 +57,7 @@ import { ThemeMenu } from "@/components/theme-menu";
 import { UpcomingDeadlinesList } from "./upcoming-deadlines-list";
 import { OverdueAssignmentsList } from "./overdue-assignments-list";
 import { StorageUsageIndicators } from "./storage-usage-indicators";
+import { RecentCrmActivity } from "@/features/crm-admin/components/crm-admin-pages";
 
 type Drawer = "deadlines" | "payments" | "activity" | "workload" | null;
 const periodLabels: Record<ReportingPeriod, string> = {
@@ -348,6 +349,7 @@ export function AdminDashboardPage() {
         </div>
       </div>
       <GlobalSearchBar />
+      <div className="flex justify-end"><Button variant="outline" size="sm" asChild><Link to="/assignments" search={parseAssignmentDashboardSearch({view:"board"})}>Open assignment board</Link></Button></div>
       {overview.isError && (
         <div className="flex items-center gap-2 rounded-xl border border-destructive/30 bg-destructive/5 p-3 text-sm text-destructive">
           <AlertCircle className="size-4" />
@@ -726,6 +728,7 @@ export function AdminDashboardPage() {
         options={options.data}
         onApply={update}
       />
+      <RecentCrmActivity />
       <ActivityFilterSheet
         open={drawer === "activity"}
         onOpenChange={(v) => setDrawer(v ? "activity" : null)}

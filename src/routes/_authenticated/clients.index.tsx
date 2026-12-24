@@ -768,8 +768,7 @@ function ClientsPage() {
             </AlertDialogTitle>
 
             <AlertDialogDescription>
-              This cannot be undone. Each client&apos;s account, portal access, and general chat
-              will be permanently deleted.
+              Selected clients and their related records will move to the Recycle Bin for 30 days.
               {selectedAssignmentCount > 0 && (
                 <>
                   {" "}

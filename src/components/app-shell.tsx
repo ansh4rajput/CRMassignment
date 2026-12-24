@@ -14,6 +14,8 @@ import {
   Menu,
   MessageSquare,
   MoreHorizontal,
+  History,
+  Trash2,
 } from "lucide-react";
 import { useServerFn } from "@tanstack/react-start";
 import { logout } from "@/lib/staff-auth.functions";
@@ -36,6 +38,8 @@ const NAV = [
   { to: "/partners", label: "Partners", icon: BadgeDollarSign },
   { to: "/messages", label: "Messages", icon: MessageSquare },
   { to: "/payments", label: "Payments", icon: CircleDollarSign },
+  { to: "/activity-log", label: "Activity Log", icon: History },
+  { to: "/recycle-bin", label: "Recycle Bin", icon: Trash2 },
   { to: "/settings", label: "Settings", icon: SettingsIcon },
 ] as const;
 
@@ -80,7 +84,7 @@ export function AppShell({
       <PushNotificationManager role="staff" />
       {/* Desktop sidebar */}
       <aside className="fixed inset-y-0 left-0 z-30 hidden w-64 flex-col border-r border-border bg-sidebar md:flex">
-        <div className="flex h-16 items-center gap-2.5 px-6">
+        <div className="flex h-16 shrink-0 items-center gap-2.5 px-6">
           <div className="grid size-9 place-items-center rounded-xl bg-primary text-primary-foreground">
             <img src="/images/logo.jpeg" className="size-9" />
           </div>
@@ -89,7 +93,7 @@ export function AppShell({
             <div className="text-xs text-muted-foreground">Client portal</div>
           </div>
         </div>
-        <nav className="flex-1 space-y-1 px-3 py-4">
+        <nav className="min-h-0 min-w-0 flex-1 space-y-1 overflow-x-hidden overflow-y-auto px-3 py-4 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
           {NAV.map((item) => {
             const active = pathname === item.to || pathname.startsWith(item.to + "/");
             const Icon = item.icon;
@@ -132,7 +136,7 @@ export function AppShell({
             );
           })}
         </nav>
-        <div className="border-t border-border p-4">
+        <div className="shrink-0 border-t border-border p-4">
           <div className="mb-2 truncate text-xs text-muted-foreground">{userEmail}</div>
           <div className="mb-2">
             <ThemeMenu showLabel identityKey={userId ?? undefined} />

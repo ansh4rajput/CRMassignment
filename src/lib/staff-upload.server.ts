@@ -1,5 +1,6 @@
 import { z } from "zod";
-import { supabase } from "@/lib/supabase.server";
+import { identifyCrmStaff } from "./crm-request.server";
+import { supabase, rawCrmDatabase } from "@/lib/supabase.server";
 import * as storage from "@/lib/storage.server";
 import {
   MAX_CHAT_FILE_SIZE,
@@ -78,6 +79,9 @@ async function resolveUploader(clientToken: string | undefined, assignmentId: st
     });
   }
 
+  identifyCrmStaff(staffUser.id);
+  const {data: assignment,error} = await supabase.from("assignments").select("id").eq("id",assignmentId).maybeSingle();
+  if(error || !assignment) throw new Response("Assignment unavailable", {status:404});
   return {
     uploaderType: "staff" as const,
     uploaderName: staffUser.name,
@@ -139,6 +143,9 @@ export async function handleStaffDirectUpload(request: Request) {
       });
     }
 
+    const existing = await rawCrmDatabase().from("files").select("id",{count:"exact",head:true}).eq("storage_path",input.storagePath);
+    if(existing.error) throw existing.error;
+    if(existing.count) return new Response("File has already been finalized", {status:409});
     const info = await storage.getFileInfo(input.storagePath);
 
     if (info.size != null && info.size !== input.fileSize) {
@@ -190,7 +197,12 @@ export async function handleStaffDirectUpload(request: Request) {
     });
   } catch (error) {
     if (pathsToClean.length > 0) {
-      await storage.deleteFiles(pathsToClean).catch(() => undefined);
+      for(const path of pathsToClean) {
+        try {
+          const refs=await rawCrmDatabase().from("files").select("id",{count:"exact",head:true}).eq("storage_path",path);
+          if(!refs.error && refs.count===0) await storage.deleteFiles([path]).catch(()=>undefined);
+        } catch { /* keep object private when reference check fails */ }
+      }
     }
 
     if (error instanceof Response) return error;

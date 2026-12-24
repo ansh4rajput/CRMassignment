@@ -19,11 +19,14 @@ function ClientProfilePage() {
   const { token } = Route.useParams();
   const fetchPortal = useServerFn(getClientPortal);
 
-  const { data, isLoading } = useQuery({
+  const { data, isLoading, error, refetch } = useQuery({
     queryKey: ["client-portal", token],
     queryFn: () => fetchPortal({ data: { token } }),
   });
 
+  if (error || (!isLoading && !data)) {
+    return <div className="grid min-h-screen place-items-center p-6"><div className="max-w-sm space-y-3 text-center"><h1 className="text-xl font-semibold">This page is unavailable</h1><p className="text-sm text-muted-foreground">The record may have been removed or your link is no longer valid.</p><button className="text-sm font-medium underline" onClick={()=>void refetch()}>Try again</button></div></div>;
+  }
   if (isLoading || !data) {
     return (
       <div className="grid min-h-screen place-items-center">
