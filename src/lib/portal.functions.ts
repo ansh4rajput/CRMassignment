@@ -57,7 +57,7 @@ export const getClientPortal = createServerFn({ method: "GET" })
     if (error) throw error;
     return {
       client,
-      assignments: await withPaymentTotals(supabase, assignments as AssignmentRow[]),
+      assignments: (await withPaymentTotals(supabase, assignments as AssignmentRow[])).map(a => ({ ...a, internal_notes: null, assigned_staff: null })),
     };
   });
 
@@ -144,7 +144,7 @@ export const getClientAssignment = createServerFn({ method: "GET" })
     const deliveries = await deliveryMetadata(messageIds);
     return {
       client,
-      assignment: { ...assignmentWithoutWriterName, writer_code: writerCode },
+      assignment: { ...assignmentWithoutWriterName, internal_notes: null, writer_code: writerCode },
       messages: (messages ?? []).map((message) => {
         const legacy = message.file_id ? fileMap.get(message.file_id) : undefined;
         const legacyAttachment = legacy

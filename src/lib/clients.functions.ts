@@ -237,63 +237,11 @@ export const updateClient = createServerFn({ method: "POST" })
   });
 
 export const deleteClient = createServerFn({ method: "POST" })
-  .validator(
-    z.object({
-      id: z.string().uuid(),
-    }),
-  )
+  .validator(z.object({ id: z.string().uuid() }))
   .handler(async ({ data }) => {
-    const { supabase, requireStaffUser, storage } = await serverDeps();
-
-    await requireStaffUser();
-
-    const { data: assignments, error: assignmentError } = await supabase
-      .from("assignments")
-      .select("id")
-      .eq("client_id", data.id);
-
-    if (assignmentError) {
-      throw new Error(`Unable to check assignments: ${assignmentError.message}`);
-    }
-
-    const assignmentIds = (assignments ?? []).map((assignment) => assignment.id);
-
-    if (assignmentIds.length > 0) {
-      const { data: files } = await supabase
-        .from("files")
-        .select("storage_path")
-        .in("assignment_id", assignmentIds);
-
-      const { error: deleteAssignmentsError } = await supabase
-        .from("assignments")
-        .delete()
-        .in("id", assignmentIds);
-
-      if (deleteAssignmentsError) {
-        throw new Error(`Failed to delete assignments: ${deleteAssignmentsError.message}`);
-      }
-
-      await storage.deleteFiles((files ?? []).map((file) => file.storage_path));
-    }
-
-    const { data: client, error } = await supabase
-      .from("clients")
-      .delete()
-      .eq("id", data.id)
-      .select("id")
-      .maybeSingle();
-
-    if (error) {
-      throw new Error(`Failed to delete client: ${error.message}`);
-    }
-
-    if (!client) {
-      throw new Error("Client not found");
-    }
-
-    return {
-      ok: true,
-    };
+    const { archiveCrmItem } = await import("./crm-admin.server");
+    await archiveCrmItem("client", data.id);
+    return { ok: true };
   });
 
 /*

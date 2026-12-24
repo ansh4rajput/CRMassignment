@@ -109,6 +109,10 @@ export interface FileRow {
   word_count_verified_at: string | null;
   /** Set on a marks-screenshot row to link it to the submission it documents. */
   related_submission_id: string | null;
+  crm_version_group?: string | null;
+  crm_version_number?: number | null;
+  crm_version_label?: "draft" | "revision" | "final" | null;
+  crm_version_current?: boolean;
 }
 
 export interface PaymentRow {
@@ -592,15 +596,8 @@ export const updateClientChatWriterVisibility = createServerFn({ method: "POST" 
 export const deleteAssignment = createServerFn({ method: "POST" })
   .validator(z.object({ id: z.string() }))
   .handler(async ({ data }) => {
-    const { supabase, requireStaffUser, storage } = await serverDeps();
-    await requireStaffUser();
-    const { data: files } = await supabase
-      .from("files")
-      .select("storage_path")
-      .eq("assignment_id", data.id);
-    const { error } = await supabase.from("assignments").delete().eq("id", data.id);
-    if (error) throw error;
-    await storage.deleteFiles((files ?? []).map((f) => f.storage_path));
+    const { archiveCrmItem } = await import("./crm-admin.server");
+    await archiveCrmItem("assignment", data.id);
     return { ok: true };
   });
 
@@ -994,17 +991,8 @@ export const getAssignmentFiles = createServerFn({ method: "GET" })
 export const deleteAssignmentFile = createServerFn({ method: "POST" })
   .validator(z.object({ fileId: z.string() }))
   .handler(async ({ data }) => {
-    const { supabase, requireStaffUser, storage } = await serverDeps();
-    await requireStaffUser();
-    const { data: file } = await supabase
-      .from("files")
-      .select("storage_path")
-      .eq("id", data.fileId)
-      .maybeSingle();
-    if (!file) throw new Error("File not found");
-    const { error } = await supabase.from("files").delete().eq("id", data.fileId);
-    if (error) throw error;
-    await storage.deleteFiles([file.storage_path]);
+    const { archiveCrmItem } = await import("./crm-admin.server");
+    await archiveCrmItem("file", data.fileId);
     return { ok: true };
   });
 

@@ -49,6 +49,7 @@ import {
   type ChatMessage,
 } from "@/components/chat-panel";
 import { FilesPanel, type FileItem } from "@/components/files-panel";
+import { DocumentVersions } from "@/features/crm-admin/components/document-versions";
 import { ChatUnreadBadge } from "@/components/chat-unread-badge";
 import { ClientFileSharePicker } from "@/components/files/client-file-share-picker";
 import { TimelinePanel } from "@/components/timeline-panel";
@@ -133,7 +134,7 @@ function AssignmentDetailPage() {
   const [isClientFilePickerOpen, setIsClientFilePickerOpen] = useState(false);
   const [clientAttachments, setClientAttachments] = useState<ChatAttachmentSelection[]>([]);
 
-  const { data: a, refetch: refetchA } = useQuery({
+  const { data: a, refetch: refetchA, isError: assignmentError } = useQuery({
     queryKey: ["assignment", id],
     queryFn: () => getDetail({ data: { id } }),
   });
@@ -385,10 +386,10 @@ function AssignmentDetailPage() {
   }
 
   async function deleteAssignment() {
-    if (!confirm("Delete this assignment permanently?")) return;
+    if (!confirm("Move this assignment and its related records to the Recycle Bin for 30 days?")) return;
     try {
       await doDeleteAssignment({ data: { id } });
-      toast.success("Deleted");
+      toast.success("Moved to Recycle Bin");
       qc.invalidateQueries({ queryKey: ["client-assignments"] });
       await invalidateAssignmentDashboards(qc);
       navigate({ to: "/clients" });
@@ -483,6 +484,7 @@ function AssignmentDetailPage() {
     await invalidateAssignmentDashboards(qc);
   }
 
+  if (assignmentError) return <div className="card-soft space-y-3 p-6"><h1 className="font-semibold">Assignment unavailable</h1><p className="text-sm text-muted-foreground">This assignment may be in the Recycle Bin or could not be loaded.</p><Button asChild variant="outline"><Link to="/recycle-bin">Recycle Bin</Link></Button></div>;
   if (!a)
     return (
       <div className="grid h-40 place-items-center">
@@ -701,6 +703,7 @@ function AssignmentDetailPage() {
         </TabsContent>
 
         <TabsContent value="files" className="mt-5">
+          <DocumentVersions assignmentId={id} files={files} onRefresh={refetchFiles} onDownload={async (fileId,inline)=>(await doGetDownloadUrl({data:{fileId,inline}})).url}/>
           <FilesPanel
             files={files}
             canUpload

@@ -64,6 +64,10 @@ export type FileItem = {
   figures_sourced?: boolean | null;
   justification?: string | null;
   related_submission_id?: string | null;
+  crm_version_group?: string | null;
+  crm_version_number?: number | null;
+  crm_version_label?: "draft" | "revision" | "final" | null;
+  crm_version_current?: boolean;
 };
 
 type Props = {
@@ -212,7 +216,7 @@ function FileRow({
             variant="ghost"
             size="icon"
             onClick={async () => {
-              if (!confirm(`Delete ${f.file_name}?`)) return;
+              if (!confirm(`Move ${f.file_name} to the Recycle Bin?`)) return;
               try {
                 await onDelete(f);
                 toast.success("Deleted");
@@ -446,7 +450,7 @@ function GroupedFileRow({
             variant="ghost"
             size="icon"
             onClick={async () => {
-              if (!confirm(`Delete ${file.file_name}?`)) return;
+              if (!confirm(`Move ${file.file_name} to the Recycle Bin?`)) return;
               try {
                 await onDelete(file);
                 toast.success("Deleted");
@@ -767,7 +771,7 @@ export function FilesPanel({
                           variant="ghost"
                           size="icon"
                           onClick={async () => {
-                            if (!confirm(`Delete ${latest.file_name}?`)) return;
+                            if (!confirm(`Move ${latest.file_name} to the Recycle Bin?`)) return;
                             try {
                               await onDelete(latest);
                               toast.success("Deleted");

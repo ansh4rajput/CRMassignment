@@ -47,6 +47,7 @@ export interface AssignmentDashboardFilters {
   pageSize: AssignmentPageSize;
   /** When true, excludes paused, completed, and cancelled assignments. */
   activeOnly: boolean;
+  view?: "table" | "board";
 }
 
 export interface AssignmentDashboardRow {

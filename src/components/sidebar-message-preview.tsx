@@ -2,6 +2,7 @@ import { useQueryClient } from "@tanstack/react-query";
 import { Link, useNavigate } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
 import { Loader2, Paperclip } from "lucide-react";
+import { useEffect, useRef } from "react";
 import {
   markStaffInboxMessageRead,
   type StaffInboxMessage,
@@ -104,6 +105,37 @@ export function SidebarMessagePreview({
   const navigate = useNavigate();
   const queryClient = useQueryClient();
   const markRead = useServerFn(markStaffInboxMessageRead);
+  const previewRef = useRef<HTMLElement>(null);
+
+  // Keep the hover preview outside the navigation's scrollable layout. An
+  // absolutely positioned preview contributes to its parent's scroll extent
+  // even while invisible, causing unwanted sidebar scrollbars.
+  useEffect(() => {
+    const preview = previewRef.current;
+    const anchor = preview?.parentElement;
+    if (!preview || !anchor) return;
+
+    function positionPreview() {
+      if (!preview || !anchor) return;
+      const rect = anchor.getBoundingClientRect();
+      const height = preview.getBoundingClientRect().height;
+      preview.style.left = `${rect.right}px`;
+      preview.style.top = `${Math.max(8, Math.min(rect.top, window.innerHeight - height - 8))}px`;
+    }
+
+    positionPreview();
+    const resizeObserver = new ResizeObserver(positionPreview);
+    resizeObserver.observe(anchor);
+    resizeObserver.observe(preview);
+    window.addEventListener("resize", positionPreview);
+    // Capture scroll events from the sidebar as well as the viewport.
+    window.addEventListener("scroll", positionPreview, { capture: true, passive: true });
+    return () => {
+      resizeObserver.disconnect();
+      window.removeEventListener("resize", positionPreview);
+      window.removeEventListener("scroll", positionPreview, true);
+    };
+  }, []);
 
   async function openMessage(message: StaffInboxMessage) {
     if (!message.readAt) {
@@ -138,8 +170,9 @@ export function SidebarMessagePreview({
 
   return (
     <section
+      ref={previewRef}
       aria-label="Message preview"
-      className="pointer-events-none invisible absolute left-full top-0 z-50 w-96 max-w-[calc(100vw-17rem)] translate-x-1 overflow-hidden rounded-2xl border bg-popover text-popover-foreground opacity-0 shadow-xl transition duration-150 group-hover/messages:pointer-events-auto group-hover/messages:visible group-hover/messages:translate-x-0 group-hover/messages:opacity-100 group-focus-within/messages:pointer-events-auto group-focus-within/messages:visible group-focus-within/messages:translate-x-0 group-focus-within/messages:opacity-100"
+      className="pointer-events-none invisible fixed left-[15rem] top-0 z-50 w-96 max-w-[calc(100vw-17rem)] translate-x-1 overflow-hidden rounded-2xl border bg-popover text-popover-foreground opacity-0 shadow-xl transition duration-150 group-hover/messages:pointer-events-auto group-hover/messages:visible group-hover/messages:translate-x-0 group-hover/messages:opacity-100 group-focus-within/messages:pointer-events-auto group-focus-within/messages:visible group-focus-within/messages:translate-x-0 group-focus-within/messages:opacity-100"
     >
       <header className="flex h-12 items-center justify-between border-b px-4">
         <div>

@@ -48,10 +48,10 @@ export function useAssignmentDashboardFilters() {
   const clear = useCallback(
     () =>
       void navigate({
-        search: parseAssignmentDashboardSearch({}),
+        search: parseAssignmentDashboardSearch({ view: filters.view }),
         replace: true,
       }),
-    [navigate],
+    [navigate, filters.view],
   );
 
   return { filters, update, setDeadline, setDateRange, setYear, setMonth, clear };
