@@ -5,22 +5,24 @@ import {
   canPreviewDeliveryPage,
   automaticPreviewPlan,
   describeAutomaticPreview,
+  deliveryFileFormat,
+  requireDownloadableDeliveryFile,
   type SecureDelivery,
+  type SecureDeliveryPdf,
 } from "../src/lib/secure-delivery.ts";
 import {
   inspectDeliveryPdf,
   renderDeliveryPreviews,
 } from "../src/lib/secure-delivery-pdf.server.ts";
 import { createCanvas, loadImage } from "@napi-rs/canvas";
+import JSZip from "jszip";
+import { validateOfficeFile } from "../src/lib/secure-delivery-office.server.ts";
 
-const pending: SecureDelivery = {
-  message_id: "test",
-  file_name: "test.pdf",
+const pending: SecureDeliveryPdf = {
+  format: "pdf",
   page_count: 7,
   preview_pages: [1, 2, 3],
   preview_mode: "automatic_30",
-  paid: false,
-  approved: false,
 };
 
 test("original requires both verified payment and explicit approval", () => {
@@ -30,16 +32,45 @@ test("original requires both verified payment and explicit approval", () => {
     }
 });
 
+test("a mixed delivery applies the same gate to every file and scopes access to the message", () => {
+  const delivery: SecureDelivery = {
+    message_id: "message",
+    paid: false,
+    approved: false,
+    files: [
+      { ...pending, id: "pdf", file_name: "final.pdf" },
+      { id: "word", file_name: "final.docx", format: "docx" },
+      { id: "powerpoint", file_name: "final.pptx", format: "pptx" },
+    ],
+  };
+  const unlocked = { ...delivery, paid: true, approved: true };
+  for (const file of delivery.files) {
+    for (const state of [delivery, { ...delivery, paid: true }, { ...delivery, approved: true }]) {
+      assert.throws(
+        () => requireDownloadableDeliveryFile(state, file.id, false, "download"),
+        /Payment and admin approval/,
+      );
+    }
+    assert.equal(requireDownloadableDeliveryFile(unlocked, file.id, false, "download"), file);
+  }
+  assert.throws(
+    () => requireDownloadableDeliveryFile(unlocked, "another-messages-file", false, "download"),
+    /not found/,
+  );
+  assert.throws(
+    () => requireDownloadableDeliveryFile(unlocked, "word", false, "inline"),
+    /Only PDFs/,
+  );
+  assert.equal(requireDownloadableDeliveryFile(unlocked, "pdf", false, "inline").format, "pdf");
+});
+
 test("automatic preview authorization rejects all pages beyond 30% even if a bad row lists extra pages", () => {
   for (const page of [1, 2]) assert.ok(canPreviewDeliveryPage(pending, page));
   for (const page of [0, 3, 4, 5, 6, 7, 8, 1.1, -1]) {
     assert.equal(canPreviewDeliveryPage(pending, page), false);
   }
-  assert.equal(
-    canPreviewDeliveryPage({ ...pending, preview_pages: [1, 2, 3, 4] }, 4),
-    false,
-  );
-  const legacy: SecureDelivery = {
+  assert.equal(canPreviewDeliveryPage({ ...pending, preview_pages: [1, 2, 3, 4] }, 4), false);
+  const legacy: SecureDeliveryPdf = {
     ...pending,
     preview_mode: "manual",
     preview_pages: [1, 5],
@@ -76,8 +107,7 @@ test("preview plan limits every supported PDF to the first 30% of whole pages", 
   ]);
   assert.equal(describeAutomaticPreview(7), "Pages 1–2");
   assert.equal(describeAutomaticPreview(1), "No complete pages");
-  for (const count of [0, 201, -1, 2.5])
-    assert.throws(() => automaticPreviewPlan(count));
+  for (const count of [0, 201, -1, 2.5]) assert.throws(() => automaticPreviewPlan(count));
 });
 
 // Self-contained PDF with distinct colored pages and a bright blue strip at
@@ -85,18 +115,14 @@ test("preview plan limits every supported PDF to the first 30% of whole pages", 
 function samplePdf(count = 6) {
   const objects: string[] = [];
   objects.push("<< /Type /Catalog /Pages 2 0 R >>");
-  const kids = Array.from({ length: count }, (_, i) => `${i * 2 + 3} 0 R`).join(
-    " ",
-  );
+  const kids = Array.from({ length: count }, (_, i) => `${i * 2 + 3} 0 R`).join(" ");
   objects.push(`<< /Type /Pages /Count ${count} /Kids [${kids}] >>`);
   for (let page = 1; page <= count; page++) {
     objects.push(
       `<< /Type /Page /Parent 2 0 R /MediaBox [0 0 250 300] /Resources << >> /Contents ${page * 2 + 2} 0 R >>`,
     );
     const content = `${page / count} 0.7 0.3 rg 0 0 250 300 re f\n0 0 1 rg 0 0 250 20 re f\n`;
-    objects.push(
-      `<< /Length ${Buffer.byteLength(content)} >>\nstream\n${content}endstream`,
-    );
+    objects.push(`<< /Length ${Buffer.byteLength(content)} >>\nstream\n${content}endstream`);
   }
   let pdf = "%PDF-1.4\n";
   const offsets = [0];
@@ -106,8 +132,7 @@ function samplePdf(count = 6) {
   }
   const crossRef = Buffer.byteLength(pdf);
   pdf += `xref\n0 ${offsets.length}\n0000000000 65535 f \n`;
-  for (const offset of offsets.slice(1))
-    pdf += `${String(offset).padStart(10, "0")} 00000 n \n`;
+  for (const offset of offsets.slice(1)) pdf += `${String(offset).padStart(10, "0")} 00000 n \n`;
   pdf += `trailer\n<< /Size ${offsets.length} /Root 1 0 R >>\nstartxref\n${crossRef}\n%%EOF\n`;
   return Buffer.from(pdf);
 }
@@ -160,9 +185,7 @@ test("ten-page PDF renders distinct complete pages 1–3", async () => {
     result.previews.map((p) => p.page),
     [1, 2, 3],
   );
-  const stats = await Promise.all(
-    result.previews.map((p) => pixelStats(p.bytes)),
-  );
+  const stats = await Promise.all(result.previews.map((p) => pixelStats(p.bytes)));
   assert.ok(stats.every((page) => page.height === 1400 && page.blue > 1000));
   assert.ok(stats[0].red < stats[1].red && stats[1].red < stats[2].red);
 });
@@ -176,4 +199,46 @@ test("a one-page PDF remains locked until approval", async () => {
 test("malformed PDF cannot be rendered", async () => {
   await assert.rejects(inspectDeliveryPdf(Buffer.from("not a PDF")));
   await assert.rejects(renderDeliveryPreviews(Buffer.from("not a PDF")));
+});
+
+test("secure file picker recognizes only supported filenames", () => {
+  for (const extension of ["PDF", "doc", "DOCX", "ppt", "PPTX"]) {
+    assert.equal(deliveryFileFormat(`Final.${extension}`), extension.toLowerCase());
+  }
+  for (const name of ["Final.xlsx", "Final.pdf.exe", "folder/Final.docx", "Final\n.pptx", ".pdf"]) {
+    assert.equal(deliveryFileFormat(name), undefined);
+  }
+});
+
+test("a PDF exceeding the remaining batch page limit is rejected", async () => {
+  await assert.rejects(renderDeliveryPreviews(samplePdf(10), 9), /200 pages combined/);
+});
+
+test("Office formats are checked against the uploaded bytes", async () => {
+  for (const [format, mainPart] of [
+    ["docx", "word/document.xml"],
+    ["pptx", "ppt/presentation.xml"],
+  ] as const) {
+    const zip = new JSZip();
+    zip.file("[Content_Types].xml", "<Types/>");
+    zip.file("_rels/.rels", "<Relationships/>");
+    zip.file(mainPart, "<Document/>");
+    const bytes = await zip.generateAsync({ type: "nodebuffer" });
+    await validateOfficeFile(bytes, format);
+    await assert.rejects(validateOfficeFile(bytes, format === "docx" ? "pptx" : "docx"), /valid/);
+    await assert.rejects(validateOfficeFile(samplePdf(), format), /valid/);
+  }
+  for (const [format, stream] of [
+    ["doc", "WordDocument"],
+    ["ppt", "PowerPoint Document"],
+  ] as const) {
+    const bytes = Buffer.alloc(1024);
+    bytes.write("d0cf11e0a1b11ae1", "hex");
+    const name = Buffer.from(`${stream}\0`, "utf16le");
+    name.copy(bytes, 512);
+    bytes.writeUInt16LE(name.length, 512 + 64);
+    bytes[512 + 66] = 2;
+    await validateOfficeFile(bytes, format);
+    await assert.rejects(validateOfficeFile(bytes, format === "doc" ? "ppt" : "doc"), /valid/);
+  }
 });

@@ -7,7 +7,7 @@ import {
   canDownloadDelivery,
   canPreviewDeliveryPage,
   PREVIEW_WATERMARK,
-  type SecureDelivery,
+  type SecureDeliveryPdf,
 } from "../src/lib/secure-delivery.ts";
 import {
   inspectDeliveryPdf,
@@ -50,20 +50,14 @@ function makePdf(pageCount: number): Uint8Array {
 
 function delivery(
   pageCount: number,
-  overrides: Partial<SecureDelivery> = {},
-): SecureDelivery {
+  overrides: Partial<SecureDeliveryPdf> = {},
+): SecureDeliveryPdf {
   return {
-    message_id: "fixture",
-    file_name: "assignment.pdf",
+    format: "pdf",
     page_count: pageCount,
     // Simulate the earlier SQL RPC, which stored the extra partial page.
-    preview_pages: Array.from(
-      { length: Math.ceil(pageCount * 0.3) },
-      (_, i) => i + 1,
-    ),
+    preview_pages: Array.from({ length: Math.ceil(pageCount * 0.3) }, (_, i) => i + 1),
     preview_mode: "automatic_30",
-    paid: false,
-    approved: false,
     ...overrides,
   };
 }
@@ -84,8 +78,7 @@ test("whole-page policy never exceeds 30% for any permitted PDF size", () => {
     }
   }
   assert.equal(automaticPreviewPlan(100).length, 30);
-  for (const count of [0, 201, 2.5, NaN])
-    assert.throws(() => automaticPreviewPlan(count));
+  for (const count of [0, 201, 2.5, NaN]) assert.throws(() => automaticPreviewPlan(count));
 });
 
 test("legacy/manual metadata cannot authorize a locked or invalid page", () => {

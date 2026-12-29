@@ -3,29 +3,80 @@ import { requireStaffUser } from "./auth-middleware.server";
 import { requireClient } from "./portal.functions";
 import {
   availablePreviewPages,
-  canDownloadDelivery,
+  automaticPreviewPlan,
   canPreviewDeliveryPage,
   MAX_DELIVERY_BYTES,
+  requireDownloadableDeliveryFile,
+  type DeliveryFileFormat,
   type SecureDelivery,
+  type SecureDeliveryFile,
+  type SecureDeliveryPdf,
 } from "./secure-delivery";
 
 export const DELIVERY_BUCKET = "secure-chat-deliveries";
 const metadataColumns =
-  "message_id, file_name, page_count, preview_pages, preview_mode, paid, approved";
+  "message_id, file_name, page_count, preview_pages, preview_mode, paid, approved, secure_chat_delivery_files(id, position, file_name, format, page_count)";
 const bucket = () => supabase.storage.from(DELIVERY_BUCKET);
+
+type DeliveryRow = Pick<SecureDelivery, "message_id" | "paid" | "approved"> & {
+  file_name: string | null;
+  page_count: number | null;
+  preview_pages: number[] | null;
+  preview_mode: SecureDeliveryPdf["preview_mode"] | null;
+  secure_chat_delivery_files: {
+    id: string;
+    position: number;
+    file_name: string;
+    format: DeliveryFileFormat;
+    page_count: number | null;
+  }[];
+};
+
+function toDelivery(row: DeliveryRow): SecureDelivery {
+  const files = row.secure_chat_delivery_files
+    .sort((a, b) => a.position - b.position)
+    .map(({ id, file_name, format, page_count }): SecureDeliveryFile => {
+      if (format !== "pdf") return { id, file_name, format };
+      if (page_count === null) throw new Error("Invalid delivery metadata");
+      return {
+        id,
+        file_name,
+        format,
+        page_count,
+        preview_mode: "automatic_30",
+        preview_pages: automaticPreviewPlan(page_count).map(({ page }) => page),
+      };
+    });
+  if (row.file_name && row.page_count && row.preview_pages && row.preview_mode) {
+    const legacy: SecureDeliveryFile = {
+      id: row.message_id,
+      file_name: row.file_name,
+      format: "pdf",
+      page_count: row.page_count,
+      preview_pages: row.preview_pages,
+      preview_mode: row.preview_mode,
+    };
+    files.unshift({ ...legacy, preview_pages: availablePreviewPages(legacy) });
+  }
+  return { message_id: row.message_id, paid: row.paid, approved: row.approved, files };
+}
 
 export function stagingPath(
   staffId: string,
   assignmentId: string,
   uploadId: string,
+  format: DeliveryFileFormat,
 ) {
-  return `staging/${staffId}/${assignmentId}/${uploadId}.pdf`;
+  return `staging/${staffId}/${assignmentId}/${uploadId}.${format}`;
 }
-export function originalPath(messageId: string) {
-  return `deliveries/${messageId}/original.pdf`;
+function deliveryFolder(messageId: string, fileId: string) {
+  return fileId === messageId ? `deliveries/${messageId}` : `deliveries/${messageId}/${fileId}`;
 }
-export function previewPath(messageId: string, page: number) {
-  return `deliveries/${messageId}/preview-${page}.jpg`;
+export function originalPath(messageId: string, fileId: string, format: DeliveryFileFormat) {
+  return `${deliveryFolder(messageId, fileId)}/original.${format}`;
+}
+export function previewPath(messageId: string, fileId: string, page: number) {
+  return `${deliveryFolder(messageId, fileId)}/preview-${page}.jpg`;
 }
 
 export async function deliveryMetadata(messageIds: string[]) {
@@ -38,23 +89,12 @@ export async function deliveryMetadata(messageIds: string[]) {
       .select(metadataColumns)
       .in("message_id", messageIds.slice(i, i + 100));
     if (error) throw error;
-    for (const row of data ?? []) {
-      const delivery = row as SecureDelivery;
-      // Existing DB records may contain the old extra fractional page.
-      // Expose only allowed whole-page metadata to both chat interfaces.
-      map.set(row.message_id, {
-        ...delivery,
-        preview_pages: availablePreviewPages(delivery),
-      });
-    }
+    for (const row of data ?? []) map.set(row.message_id, toDelivery(row as DeliveryRow));
   }
   return map;
 }
 
-export async function requireDeliveryAssignment(
-  assignmentId: string,
-  token?: string,
-) {
+export async function requireDeliveryAssignment(assignmentId: string, token?: string) {
   if (token !== undefined) {
     const { client } = await requireClient(token);
     const { data, error } = await supabase
@@ -76,11 +116,7 @@ export async function requireDeliveryAssignment(
   return staff;
 }
 
-export async function requireDelivery(
-  assignmentId: string,
-  messageId: string,
-  token?: string,
-) {
+export async function requireDelivery(assignmentId: string, messageId: string, token?: string) {
   const staff = await requireDeliveryAssignment(assignmentId, token);
   const { data: message, error: messageError } = await supabase
     .from("messages")
@@ -97,15 +133,15 @@ export async function requireDelivery(
     .eq("message_id", messageId)
     .maybeSingle();
   if (error || !data) throw new Error("Delivery not found");
-  return { delivery: data as SecureDelivery, staff };
+  return { delivery: toDelivery(data as DeliveryRow), staff };
 }
 
-export async function prepareDeliveryUpload(assignmentId: string) {
+export async function prepareDeliveryUpload(assignmentId: string, format: DeliveryFileFormat) {
   const staff = await requireDeliveryAssignment(assignmentId);
   if (!staff) throw new Error("Unauthorized");
   const uploadId = crypto.randomUUID();
   const { data, error } = await bucket().createSignedUploadUrl(
-    stagingPath(staff.id, assignmentId, uploadId),
+    stagingPath(staff.id, assignmentId, uploadId, format),
     { upsert: false },
   );
   if (error) throw error;
@@ -116,22 +152,19 @@ export async function readStagedDelivery(
   staffId: string,
   assignmentId: string,
   uploadId: string,
+  format: DeliveryFileFormat,
 ) {
-  const path = stagingPath(staffId, assignmentId, uploadId);
+  const path = stagingPath(staffId, assignmentId, uploadId, format);
   const { data: info, error: infoError } = await bucket().info(path);
   if (infoError || !info || !info.size || info.size > MAX_DELIVERY_BYTES)
-    throw new Error("PDF missing or too large.");
+    throw new Error("File missing or larger than 20 MB.");
   const { data, error } = await bucket().download(path);
-  if (error || !data || data.size > MAX_DELIVERY_BYTES)
-    throw new Error("PDF missing or too large.");
+  if (error || !data || !data.size || data.size > MAX_DELIVERY_BYTES)
+    throw new Error("File missing or larger than 20 MB.");
   return { path, bytes: Buffer.from(await data.arrayBuffer()) };
 }
 
-export async function uploadDeliveryObject(
-  path: string,
-  bytes: Buffer,
-  contentType: string,
-) {
+export async function uploadDeliveryObject(path: string, bytes: Buffer, contentType: string) {
   const { error } = await bucket().upload(path, bytes, {
     contentType,
     cacheControl: "0",
@@ -149,14 +182,16 @@ export async function removeDeliveryObjects(paths: string[]) {
 export async function getDeliveryPreviewUrl(
   assignmentId: string,
   messageId: string,
+  fileId: string,
   page: number,
   token?: string,
 ) {
   const { delivery } = await requireDelivery(assignmentId, messageId, token);
-  if (!canPreviewDeliveryPage(delivery, page))
+  const file = delivery.files.find((entry) => entry.id === fileId);
+  if (file?.format !== "pdf" || !canPreviewDeliveryPage(file, page))
     throw new Error("Page is not available for preview");
   const { data, error } = await bucket().createSignedUrl(
-    previewPath(messageId, page),
+    previewPath(messageId, file.id, page),
     120,
   );
   if (error) throw error;
@@ -166,20 +201,16 @@ export async function getDeliveryPreviewUrl(
 export async function getDeliveryOriginalUrl(
   assignmentId: string,
   messageId: string,
+  fileId: string,
   token?: string,
   disposition: "download" | "inline" = "download",
 ) {
-  const { delivery, staff } = await requireDelivery(
-    assignmentId,
-    messageId,
-    token,
-  );
-  if (!staff && !canDownloadDelivery(delivery))
-    throw new Error("Payment and admin approval required");
+  const { delivery, staff } = await requireDelivery(assignmentId, messageId, token);
+  const file = requireDownloadableDeliveryFile(delivery, fileId, !!staff, disposition);
   const { data, error } = await bucket().createSignedUrl(
-    originalPath(messageId),
+    originalPath(messageId, file.id, file.format),
     60,
-    disposition === "download" ? { download: delivery.file_name } : undefined,
+    disposition === "download" ? { download: file.file_name } : undefined,
   );
   if (error) throw error;
   return { url: data.signedUrl };

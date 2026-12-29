@@ -32,10 +32,7 @@ test("migration creates private storage, denies direct client access and enforce
       grant select, insert, update, delete on public.messages to service_role;
     `);
     const migration = await readFile(
-      new URL(
-        "../supabase/migrations/20261221130943_secure_chat_deliveries.sql",
-        import.meta.url,
-      ),
+      new URL("../supabase/migrations/20261221130943_secure_chat_deliveries.sql", import.meta.url),
       "utf8",
     );
     await db.exec(migration);
@@ -57,16 +54,12 @@ test("migration creates private storage, denies direct client access and enforce
       "select public.create_secure_chat_delivery($1,$2,$3,'Staff','New delivery','test.pdf',6,array[1,3,5],$4,$5)";
     for (const role of ["anon", "authenticated"]) {
       await db.exec("set role " + role);
-      assert.deepEqual(
-        (await db.query("select bucket_id from storage.objects")).rows,
-        [{ bucket_id: "regular" }],
-      );
+      assert.deepEqual((await db.query("select bucket_id from storage.objects")).rows, [
+        { bucket_id: "regular" },
+      ]);
       assert.equal(
-        (
-          await db.query(
-            "select id from storage.buckets where id = 'secure-chat-deliveries'",
-          )
-        ).rows.length,
+        (await db.query("select id from storage.buckets where id = 'secure-chat-deliveries'")).rows
+          .length,
         0,
       );
       await assert.rejects(
@@ -91,49 +84,35 @@ test("migration creates private storage, denies direct client access and enforce
       /check constraint/,
     );
     assert.equal(
-      (await db.query("select id from public.messages where id = $1", [badId]))
-        .rows.length,
+      (await db.query("select id from public.messages where id = $1", [badId])).rows.length,
       0,
     );
     await db.query(call, [id, assignmentId, staffId, false, false]);
     assert.deepEqual(
-      (
-        await db.query(
-          "select paid, approved, preview_pages from public.secure_chat_deliveries",
-        )
-      ).rows,
+      (await db.query("select paid, approved, preview_pages from public.secure_chat_deliveries"))
+        .rows,
       [{ paid: false, approved: false, preview_pages: [1, 3, 5] }],
     );
     assert.equal(
-      (
-        await db.query(
-          "select visible_to_writer from public.messages where id = $1",
-          [id],
-        )
-      ).rows[0].visible_to_writer,
+      (await db.query("select visible_to_writer from public.messages where id = $1", [id])).rows[0]
+        .visible_to_writer,
       false,
     );
     await assert.rejects(
-      db.query(
-        "update public.secure_chat_deliveries set approved = true where message_id = $1",
-        [id],
-      ),
+      db.query("update public.secure_chat_deliveries set approved = true where message_id = $1", [
+        id,
+      ]),
       /check constraint/,
     );
-    await db.query(
-      "update public.secure_chat_deliveries set paid = true where message_id = $1",
-      [id],
-    );
+    await db.query("update public.secure_chat_deliveries set paid = true where message_id = $1", [
+      id,
+    ]);
     await db.query(
       "update public.secure_chat_deliveries set approved = true where message_id = $1 and paid = true",
       [id],
     );
     assert.deepEqual(
-      (
-        await db.query(
-          "select paid, approved from public.secure_chat_deliveries",
-        )
-      ).rows,
+      (await db.query("select paid, approved from public.secure_chat_deliveries")).rows,
       [{ paid: true, approved: true }],
     );
     await db.query(
@@ -141,11 +120,7 @@ test("migration creates private storage, denies direct client access and enforce
       [id],
     );
     assert.deepEqual(
-      (
-        await db.query(
-          "select paid, approved from public.secure_chat_deliveries",
-        )
-      ).rows,
+      (await db.query("select paid, approved from public.secure_chat_deliveries")).rows,
       [{ paid: false, approved: false }],
     );
     // Simulate upgrading a previously deployed CRM with an existing manual delivery.
@@ -176,46 +151,21 @@ test("migration creates private storage, denies direct client access and enforce
     for (const role of ["anon", "authenticated"]) {
       await db.exec("set role " + role);
       await assert.rejects(
-        db.query(automaticCall, [
-          autoId,
-          assignmentId,
-          staffId,
-          20,
-          false,
-          false,
-        ]),
+        db.query(automaticCall, [autoId, assignmentId, staffId, 20, false, false]),
         /permission denied/,
       );
       await db.exec("reset role");
     }
     await db.exec("set role service_role");
     await assert.rejects(
-      db.query(automaticCall, [
-        autoBad,
-        assignmentId,
-        staffId,
-        20,
-        false,
-        true,
-      ]),
+      db.query(automaticCall, [autoBad, assignmentId, staffId, 20, false, true]),
       /check constraint/,
     );
     assert.equal(
-      (
-        await db.query("select id from public.messages where id = $1", [
-          autoBad,
-        ])
-      ).rows.length,
+      (await db.query("select id from public.messages where id = $1", [autoBad])).rows.length,
       0,
     );
-    await db.query(automaticCall, [
-      autoId,
-      assignmentId,
-      staffId,
-      20,
-      false,
-      false,
-    ]);
+    await db.query(automaticCall, [autoId, assignmentId, staffId, 20, false, false]);
     assert.deepEqual(
       (
         await db.query(
@@ -254,6 +204,143 @@ test("migration creates private storage, denies direct client access and enforce
         pages,
         Array.from({ length: Math.ceil(n * 0.3) }, (_, i) => i + 1),
       );
+  } finally {
+    await db.close();
+  }
+});
+
+test("batch migration preserves legacy deliveries and gates all mixed attachments in one message", async () => {
+  const db = new PGlite();
+  const id = (n) => `00000000-0000-4000-8000-${String(n).padStart(12, "0")}`;
+  try {
+    await db.exec(`
+      create role anon;
+      create role authenticated;
+      create role service_role bypassrls;
+      create schema storage;
+      create table storage.buckets (id text primary key, name text, public boolean, file_size_limit bigint, allowed_mime_types text[]);
+      create table storage.objects (bucket_id text);
+      create table public.messages (id uuid primary key, assignment_id uuid, sender_type text, sender_name text, body text, visible_to_writer boolean);
+      create table public.crm_storage_cleanup (bucket text, path text, unique (bucket, path));
+      grant select, insert, delete on public.messages, public.crm_storage_cleanup to service_role;
+    `);
+    for (const migration of [
+      "20261221130943_secure_chat_deliveries.sql",
+      "20261221133458_automatic_secure_delivery_preview.sql",
+    ]) {
+      await db.exec(
+        await readFile(new URL(`../supabase/migrations/${migration}`, import.meta.url), "utf8"),
+      );
+    }
+    await db.query(
+      "select public.create_automatic_secure_chat_delivery($1,$2,$3,'Staff','Legacy','old.pdf',6,true,true)",
+      [id(1), id(2), id(3)],
+    );
+    await db.exec(
+      await readFile(
+        new URL(
+          "../supabase/migrations/20261224120000_secure_delivery_multiple_files.sql",
+          import.meta.url,
+        ),
+        "utf8",
+      ),
+    );
+
+    const bucket = (await db.query("select public, allowed_mime_types from storage.buckets"))
+      .rows[0];
+    assert.equal(bucket.public, false);
+    assert.equal(bucket.allowed_mime_types.length, 6);
+    const call =
+      "select public.create_secure_chat_delivery_batch($1,$2,$3,'Staff','Mixed files',$4::jsonb,$5,$6)";
+    const files = [
+      { id: id(10), file_name: "assignment.pdf", format: "pdf", page_count: 7 },
+      { id: id(11), file_name: "assignment.docx", format: "docx", page_count: null },
+      { id: id(12), file_name: "slides.pptx", format: "pptx", page_count: null },
+    ];
+    const args = (messageId, attachments, paid = false, approved = false) => [
+      messageId,
+      id(2),
+      id(3),
+      JSON.stringify(attachments),
+      paid,
+      approved,
+    ];
+    for (const role of ["anon", "authenticated"]) {
+      await db.exec(`set role ${role}`);
+      await assert.rejects(db.query(call, args(id(4), files)), /permission denied/);
+      await assert.rejects(
+        db.query("select * from public.secure_chat_delivery_files"),
+        /permission denied/,
+      );
+      await db.exec("reset role");
+    }
+
+    await db.exec("set role service_role");
+    await assert.rejects(db.query(call, args(id(4), files, false, true)), /check constraint/);
+    await assert.rejects(db.query(call, args(id(4), [])), /1 to 10 files/);
+    await assert.rejects(
+      db.query(call, args(id(4), [{ ...files[1], page_count: 5 }])),
+      /check constraint/,
+    );
+    await assert.rejects(
+      db.query(
+        call,
+        args(id(4), [
+          { ...files[0], page_count: 198 },
+          { ...files[0], id: id(13) },
+        ]),
+      ),
+      /200 pages combined/,
+    );
+    assert.deepEqual((await db.query("select id from public.messages")).rows, [{ id: id(1) }]);
+
+    await db.query(call, args(id(4), files));
+    assert.deepEqual(
+      (await db.query("select visible_to_writer from public.messages where id=$1", [id(4)])).rows,
+      [{ visible_to_writer: false }],
+    );
+    assert.deepEqual(
+      (
+        await db.query(
+          "select id, file_name, format, page_count from public.secure_chat_delivery_files order by position",
+        )
+      ).rows,
+      files,
+    );
+    assert.deepEqual(
+      (
+        await db.query(
+          "select file_name, paid, approved from public.secure_chat_deliveries order by message_id",
+        )
+      ).rows,
+      [
+        { file_name: "old.pdf", paid: true, approved: true },
+        { file_name: null, paid: false, approved: false },
+      ],
+    );
+    await assert.rejects(
+      db.query("update public.secure_chat_deliveries set approved = true where message_id=$1", [
+        id(4),
+      ]),
+      /check constraint/,
+    );
+    await db.query(
+      "update public.secure_chat_deliveries set paid = true, approved = true where message_id=$1",
+      [id(4)],
+    );
+    await db.query("delete from public.messages where id=$1", [id(4)]);
+    assert.deepEqual(
+      (await db.query("select path from public.crm_storage_cleanup order by path")).rows.map(
+        ({ path }) => path,
+      ),
+      [
+        `deliveries/${id(4)}/${id(10)}/original.pdf`,
+        `deliveries/${id(4)}/${id(10)}/preview-1.jpg`,
+        `deliveries/${id(4)}/${id(10)}/preview-2.jpg`,
+        `deliveries/${id(4)}/${id(11)}/original.docx`,
+        `deliveries/${id(4)}/${id(12)}/original.pptx`,
+      ],
+    );
   } finally {
     await db.close();
   }

@@ -61,10 +61,16 @@ export async function inspectDeliveryPdf(bytes: Uint8Array) {
   }
 }
 
-export async function renderDeliveryPreviews(bytes: Uint8Array) {
+export async function renderDeliveryPreviews(
+  bytes: Uint8Array,
+  remainingPages = MAX_DELIVERY_PAGES,
+) {
   const { pdf, task } = await openPdf(bytes);
 
   try {
+    if (pdf.numPages > remainingPages) {
+      throw new Error(`PDFs can have up to ${MAX_DELIVERY_PAGES} pages combined.`);
+    }
     const selected = automaticPreviewPlan(pdf.numPages);
 
     if (selected.length === 0) {
